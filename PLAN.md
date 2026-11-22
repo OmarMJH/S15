@@ -1,7 +1,7 @@
 # Plan de desarrollo — Plataforma de análisis de acciones
 
 > Documento vivo: se amplía sección por sección.
-> Última actualización: 2026-11-21
+> Última actualización: 2026-11-22
 
 ## Índice
 
@@ -611,7 +611,7 @@ Las versiones exactas se fijan al crear el repositorio.
 | Perfiles y pares | Semanal | Perfil, industria y pares. |
 | Mantenimiento | Semanal | Limpieza de caché vencida y respaldo de la base (`pg_dump`). |
 
-- **Recuperación:** al arrancar, el worker compara con la última ejecución exitosa y corre los jobs que se perdieron, por ejemplo si la computadora estuvo apagada.
+- **Recuperación:** al arrancar, el worker compara con la última ejecución exitosa y corre los jobs que se perdieron, por ejemplo si la computadora estuvo apagada o WSL cerrado. Como WSL se abre a mano (6.3), esto pasa seguido, así que la recuperación es parte del flujo normal.
 - **Actualización manual:** un botón "Actualizar ahora" en la lista de interés deja una solicitud en la base y el worker la toma en menos de un minuto. Así nunca corren dos actualizaciones a la vez.
 
 ### 2.4 Capa de proveedores
@@ -666,7 +666,7 @@ Todas las fórmulas viven en Python (`analytics/`), en un solo lugar y con prueb
 
 | Etapa | Dónde | Notas |
 |-------|-------|-------|
-| **1 (elegida)** | Local, con Docker Compose: `db`, `api`, `worker` | Si la computadora está apagada a la hora del job, se recupera al encenderla (2.3). |
+| **1 (elegida)** | Local, con Docker Compose: `db`, `api`, `worker` | Docker arranca junto con WSL, que se abre a mano (6.3). Si WSL está cerrado a la hora del job, se recupera al abrirlo (2.3). |
 | **2 (opcional)** | El mismo `docker-compose.yml` en un servidor pequeño en la nube (VPS de 1–2 GB de RAM, del orden de US$5–10/mes) | El job corre aunque la computadora esté apagada y la app se puede consultar desde el celular. |
 
 **Entorno WSL2:** el proyecto está hoy en `/mnt/c/...`, el disco de Windows. Desde WSL2 ese disco es lento para instalar dependencias (`node_modules`, entornos virtuales) y la recarga automática puede no detectar cambios. **Decisión:** mover el repositorio al sistema de archivos de Linux, en `~/projects/S15`, y abrirlo con VS Code mediante la extensión WSL.
@@ -968,12 +968,12 @@ Tamaño relativo de cada entregable, en días de trabajo enfocado: **S** ≈ 1�
 
 ### 4.2 Fase 0 — Preparación
 
-Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y systemd activo en WSL. **Docker no está instalado.**
+Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y systemd activo en WSL (Ubuntu 24.04, WSL 2.4.11). Docker no estaba instalado; ese mismo día se instalaron Docker Engine 29.10 y Compose v5.8 (entregable 0.2).
 
 | # | Entregable | Tamaño | Criterio de terminado |
 |---|-----------|--------|-----------------------|
 | 0.1 | Mover el proyecto a `~/projects/S15`, inicializar git y crear el repo privado en GitHub | S | Repo con `PLAN.md` y primer commit |
-| 0.2 | Instalar Docker Engine en WSL y comprobar que los contenedores siguen corriendo con todas las terminales cerradas (ver 6.3) | S | `docker compose version` funciona y un contenedor de prueba sigue activo tras cerrar las terminales |
+| 0.2 | Instalar Docker Engine en WSL y activarlo con systemd para que arranque junto con WSL (ver 6.3) | S | `docker compose version` funciona y, al abrir WSL, Docker y un contenedor de prueba con `restart: unless-stopped` arrancan solos |
 | 0.3 | Esqueleto: `backend/` (uv, FastAPI con `/health`), `frontend/` (Vite + React + TS), `docker-compose.yml` con `db`, `api` y `worker` | S | `docker compose up` levanta los 3 servicios y el frontend muestra el estado de `/health` |
 | 0.4 | Calidad: Ruff, mypy, ESLint, Prettier, pytest, Vitest y GitHub Actions | S | El CI corre en cada push y pasa |
 | 0.5 | Spike de APIs: obtener las keys (FRED, Finnhub, Alpaca o Tiingo) y probar cada endpoint del plan | S | Tabla de cobertura confirmada que reemplaza al Anexo A |
@@ -1161,17 +1161,21 @@ La imagen se construye en dos etapas: una de Node compila el frontend y otra de 
 
 ### 6.3 Docker en WSL
 
-Docker no está instalado hoy. El job diario necesita que los contenedores estén corriendo a las 18:30 de Nueva York; las dos opciones difieren justo en eso:
+El job diario necesita que los contenedores estén corriendo a las 18:30 de Nueva York; las dos opciones difieren justo en eso:
 
 | Opción | Ventaja | Desventaja |
 |--------|---------|------------|
 | Docker Desktop (Windows, con integración WSL) | Arranca con Windows y mantiene los contenedores activos mientras la computadora esté encendida | Más pesado; corre como aplicación de Windows |
-| Docker Engine dentro de WSL (con systemd, que ya está activo) | Ligero; todo vive en Linux | WSL puede apagarse cuando no hay terminales abiertas; el job se recuperaría al volver a abrirlo |
+| Docker Engine dentro de WSL (con systemd, que ya está activo) | Ligero; todo vive en Linux | WSL se apaga cuando no hay terminales abiertas (comprobado en 0.2); el job se recupera al volver a abrirlo |
 
-**Decisión: Docker Engine dentro de WSL.** Para que el job diario corra aunque no haya terminales abiertas:
-1. Activar el servicio `docker` con systemd para que arranque junto con WSL.
-2. En el entregable 0.2, comprobar si WSL sigue activo con todas las terminales cerradas. Si se apaga, ajustar la configuración de inactividad de WSL o agregar una tarea de Windows que inicie WSL al iniciar sesión.
-3. Como último recurso, la recuperación del worker (2.3) corre los jobs perdidos en cuanto WSL vuelve a arrancar.
+**Decisión: Docker Engine dentro de WSL, y WSL se abre a mano cuando se quiere usar la app.**
+1. El servicio `docker` está activado con systemd: arranca junto con WSL y levanta los contenedores que tienen `restart: unless-stopped`.
+2. No se cambia la inactividad de WSL ni se agrega una tarea de inicio en Windows. Con todo cerrado, WSL se apaga y los contenedores también.
+3. Si WSL está cerrado a la hora de un job, la recuperación del worker (2.3) lo corre en cuanto WSL vuelve a arrancar. Este es el caso normal, no un último recurso. También está el botón "Actualizar ahora".
+
+**Prueba del 2026-11-22 (entregable 0.2):** sin `.wslconfig`, es decir, con la configuración por defecto, WSL se apagó en cuanto se cerraron todas las terminales. Al volver a abrirlo, Docker arrancó solo y el contenedor de prueba se levantó unos 30 s después.
+
+**Si más adelante se quiere que el job corra sin abrir WSL** (no probado): `instanceIdleTimeout=-1` en la sección `[general]` de `C:\Users\<usuario>\.wslconfig` mantiene la distro encendida, y un acceso directo en la carpeta de Inicio de Windows a `conhost.exe --headless wsl.exe -d Ubuntu-24.04 --exec /bin/true` la enciende al iniciar sesión. El cambio de `.wslconfig` se aplica después de un `wsl --shutdown`.
 
 ### 6.4 Configuración
 
@@ -1220,7 +1224,7 @@ docker compose up -d      # las migraciones se aplican al arrancar
 |---------|---------------|--------|
 | Los precios no se actualizan; yfinance devuelve 429 o vacío | Bloqueo o cambio en Yahoo | Subir Alpaca/Tiingo en `providers.yaml`; revisar la versión de yfinance |
 | La SEC responde 403 | Falta o es inválido el `User-Agent` | Revisar `SEC_USER_AGENT` en `.env` |
-| El job no corrió | Computadora o Docker apagados | Se recupera solo al arrancar; o usar "Actualizar ahora" |
+| El job no corrió | Computadora apagada o WSL cerrado | Abrir WSL: Docker arranca solo y el worker corre los jobs pendientes; o usar "Actualizar ahora" |
 | Un concepto financiero sale vacío | Tag XBRL no mapeado | Revisar `data_issues`, agregar el tag a `concepts.yaml` y reprocesar desde `raw_responses` |
 | La base de datos crece de más | No se está aplicando la retención | Revisar el job de mantenimiento y la retención (3.2) |
 
@@ -1246,7 +1250,8 @@ docker compose up -d      # las migraciones se aplican al arrancar
 
 | Pregunta | Decisión |
 |----------|----------|
-| Docker Desktop o Docker Engine en WSL | Docker Engine en WSL, con las medidas de 6.3 para que el job corra con las terminales cerradas |
+| Docker Desktop o Docker Engine en WSL | Docker Engine en WSL, activado con systemd para que arranque junto con WSL (6.3) |
+| Mantener WSL encendido sin terminales abiertas | No (2026-11-22). WSL se abre a mano; si está cerrado a la hora de un job, el worker lo recupera al arrancar (2.3) |
 | Copia de respaldos fuera de WSL | Copia automática a una carpeta de Windows (6.5) |
 
 Sin preguntas abiertas en esta sección.
