@@ -1,0 +1,1278 @@
+# Plan de desarrollo — Plataforma de análisis de acciones
+
+> Documento vivo: se amplía sección por sección.
+> Última actualización: 2026-11-21
+
+## Índice
+
+| # | Sección | Estado |
+|---|---------|--------|
+| 0 | Contexto y decisiones tomadas | Cerrada v1 |
+| 1 | Análisis, métricas, datos y visualización | **Cerrada v1** |
+| 2 | Arquitectura técnica (backend, frontend, base de datos, infraestructura) | **Cerrada v1** |
+| 3 | Modelo de datos y pipeline de ingesta | **Cerrada v1** |
+| 4 | Fases, entregables y roadmap | **Cerrada v1** |
+| 5 | Pruebas y validación de cálculos | **Cerrada v1** |
+| 6 | Despliegue y operación | **Cerrada v1** |
+
+---
+
+## 0. Contexto y decisiones tomadas
+
+- **Objetivo:** herramienta para analizar acciones que combine análisis técnico, fundamental, valoración, riesgo y sentimiento.
+- **Mercado:** acciones de EUA (NYSE / NASDAQ). Otros mercados, como la BMV, quedan fuera de alcance por ahora.
+- **Datos:** fuentes públicas o con plan gratuito en la primera etapa (ver Anexo A).
+- **Frecuencia:** datos de cierre diario (EOD). Sin intradía ni tiempo real.
+- **Idioma de la interfaz:** español.
+- **Fuera de alcance:** métricas propias para bancos, aseguradoras y REITs; fundamentales de emisores extranjeros que reportan 20-F (IFRS); exportación de reportes a PDF o Excel.
+- **Uso:** apoyo a la toma de decisiones. La herramienta no ejecuta operaciones.
+- **Usuarios:** un solo usuario (uso personal). No hace falta gestión de cuentas ni permisos.
+- **Lista de interés:** el usuario marca los tickers que le interesan. Esa lista es el universo del screener y de la actualización diaria automática; no se carga el S&P 500 completo. Cualquier otro ticker se consulta bajo demanda.
+- **Suscripción de pago:** opcional y a futuro. Se arranca con fuentes gratuitas, pero el diseño debe permitir agregar un proveedor de pago (ej. FMP Starter, ~US$29/mes) sin rehacer nada. Por eso los proveedores de datos se manejan como piezas intercambiables. Las métricas cuyos datos solo da un proveedor de pago se muestran como "N/A" mientras no haya uno activo.
+
+---
+
+## 1. Análisis, métricas, datos y visualización
+
+### 1.1 Mapa de módulos
+
+| Módulo | Pregunta que responde | Fase |
+|--------|----------------------|------|
+| **A. Resumen de empresa** | ¿Qué es la empresa y cómo está hoy? | MVP |
+| **B. Análisis técnico** | ¿Qué dicen el precio, la tendencia y el momentum? | MVP |
+| **C. Estados financieros** | ¿Cómo han evolucionado ingresos, utilidades y caja? | MVP |
+| **D. Ratios fundamentales** | ¿Es rentable, sana y eficiente? ¿Está cara o barata? | MVP |
+| **E. Riesgo y rendimiento** | ¿Cuánto ha rendido y con cuánto riesgo? | MVP |
+| **F. Scores de calidad** | ¿Mejora o empeora su calidad? ¿Tiene riesgo de quiebra? | Fase 2 |
+| **G. Valoración intrínseca** | ¿Cuánto vale realmente la acción? | Fase 2 |
+| **H. Comparativa con pares** | ¿Es mejor o peor que su industria? | Fase 2 |
+| **I. Lista de interés y screener** | ¿Cuáles de mis empresas de interés cumplen mis criterios? | Fase 2 |
+| **J. Sentimiento y flujos** | ¿Qué opinan analistas, insiders e institucionales? | Fase 2 |
+| **K. Eventos** | ¿Qué viene (earnings, dividendos)? | Fase 2 |
+| **L. Macro y mercado** | ¿En qué entorno económico y de mercado estamos? | Fase 2 |
+| **M. Portafolio** | ¿Cómo van mis posiciones? | Fase 3 |
+| **N. Alertas** | Avísame cuando pase X. | Fase 3 |
+| **O. Backtesting** | ¿Habría funcionado esta estrategia? | Fase 3 |
+
+### 1.2 Convenciones de cálculo (reglas que aplican a todos los módulos)
+
+| Regla | Definición |
+|-------|-----------|
+| **TTM** (últimos 12 meses) | Partidas de flujo (ingresos, utilidad, FCF): suma de los últimos 4 trimestres. Partidas de balance (activos, deuda, capital): último trimestre reportado. |
+| **Q4 derivado** | La SEC reporta el 4º trimestre dentro del 10-K anual. Para partidas de flujo, `Q4 = Año fiscal − (Q1 + Q2 + Q3)`. |
+| **Promedios** | ROE, ROA y las rotaciones usan el promedio del periodo: `(saldo inicial + saldo final) / 2`. |
+| **Precios** | Precio ajustado por splits y dividendos para rendimientos e indicadores técnicos. Precio ajustado solo por splits para múltiplos históricos (en la misma base que el EPS). |
+| **Acciones** | Se usan acciones diluidas para todo valor por acción. |
+| **Anualización** | 252 días hábiles por año. |
+| **Tasa libre de riesgo** | T-bill a 3 meses (FRED `DTB3`) para Sharpe y Sortino; Treasury a 10 años (`DGS10`) para CAPM y DCF. |
+| **Benchmark** | S&P 500 (`SPY`). Sectores: ETFs SPDR `XLK, XLF, XLV, XLE, XLI, XLY, XLP, XLU, XLB, XLRE, XLC`. |
+| **Normalización XBRL** | El mismo concepto aparece con distintos tags según la empresa. Ingresos, por ejemplo: `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `SalesRevenueNet`. Se necesita un mapeo de tags a concepto estándar, con prioridad y respaldo. |
+| **Reexpresiones** | Para mostrar datos se usa el valor más reciente reportado para cada periodo. Para backtesting se usa el valor *point-in-time*, es decir, el conocido en la fecha de publicación del filing. |
+| **Trazabilidad** | Cada valor muestra su fecha de corte y su fuente (ej. "Último 10-Q: Q3 FY2026, publicado 2026-10-30"). |
+| **No aplica** | Las métricas sin sentido se marcan "N/A" con su motivo, por ejemplo "P/E N/A (EPS < 0)". Bancos, aseguradoras y REITs no tienen métricas propias; sus ratios que no aplican (EBITDA, inventarios) se muestran como N/A. |
+
+---
+
+### 1.3 Módulo A — Resumen de empresa
+
+| Elemento | Contenido | Datos | Visualización |
+|----------|-----------|-------|---------------|
+| Encabezado | Nombre, ticker, exchange, sector/industria, precio, cambio del día ($ y %) | Perfil (D6), precio (D1) | Valores directos |
+| Lista de interés | Agregar o quitar el ticker de la lista | D16 | Botón con estado (en lista / fuera) |
+| Precio reciente | Precio con selector de rango 1M · 6M · YTD · 1A · 5A · Máx | D1 | Gráfica de línea o área |
+| KPIs clave | Market cap, EV, P/E TTM, EV/EBITDA, dividend yield, beta, volumen promedio | D1, D4, D5 | Tarjetas KPI (valor + contexto: percentil histórico o comparación con el sector) |
+| Rango 52 semanas | Mínimo / máximo y posición del precio actual | D1 | Barra de rango con marcador |
+| Señales resumidas | Tendencia técnica, F-Score, Z-Score, valoración vs. su historia | Módulos B, D, F | Insignias de estado (alcista/bajista, zona) |
+| Próximos eventos | Fecha de earnings, ex-dividendo | D9 | Valor directo |
+| Descripción | Negocio, sede, empleados, sitio web | D6 | Texto |
+
+Wireframe de referencia:
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│ TICKER · Nombre de la empresa · NASDAQ · Sector / Industria  $000.00 +x%│
+├─────────────────────────────────────────────────────────────────────────┤
+│ [Resumen] [Gráfica] [Financieros] [Ratios] [Valoración] [Riesgo] [Pares]│
+├────────────────────────────────────────────┬────────────────────────────┤
+│  Precio (línea)     1M 6M YTD 1A 5A Máx    │ Market cap    EV           │
+│                                            │ P/E TTM       EV/EBITDA    │
+│                                            │ Div. yield    Beta         │
+│                                            │ Rango 52s  ├────●───┤      │
+├────────────────────────────────────────────┴────────────────────────────┤
+│ Señales: [Tendencia ▲] [RSI neutral] [F-Score 7/9] [Altman Z: segura]   │
+│ Próximos eventos: Earnings dd-mmm · Ex-dividendo dd-mmm                 │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Descripción del negocio · sede · empleados · sitio web                  │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### 1.4 Módulo B — Análisis técnico
+
+| Indicador | Categoría | Definición (parámetros por defecto) | Lectura típica | Visualización |
+|-----------|-----------|-------------------------------------|----------------|---------------|
+| SMA 20 / 50 / 200 | Tendencia | Media simple del cierre de *n* días | Precio > SMA200 indica tendencia alcista. Cruce SMA50/SMA200: *golden cross* / *death cross* | Superpuesto a las velas |
+| EMA 12 / 26 | Tendencia | Media exponencial, `α = 2 / (n + 1)` | Reacciona más rápido que la SMA | Superpuesto |
+| MACD (12, 26, 9) | Momentum | `MACD = EMA12 − EMA26`; `Señal = EMA9(MACD)`; `Histograma = MACD − Señal` | Cruces MACD/señal, divergencias con el precio | Subpanel: 2 líneas + histograma |
+| RSI (14) | Momentum | `RSI = 100 − 100 / (1 + RS)`, `RS = ganancia prom. / pérdida prom.` (suavizado de Wilder) | > 70 sobrecompra, < 30 sobreventa | Subpanel con bandas 30/70 |
+| Estocástico (14, 3) | Momentum | `%K = (C − mín14) / (máx14 − mín14) × 100`; `%D = SMA3(%K)` | > 80 / < 20 | Subpanel |
+| ADX (14) | Fuerza de tendencia | Calculado a partir de +DI / −DI | ADX > 25 tendencia fuerte; < 20 sin tendencia | Subpanel |
+| Bandas de Bollinger (20, 2) | Volatilidad | `SMA20 ± 2σ(20)` | Toques de banda; *squeeze* (bandas estrechas) | Superpuesto |
+| ATR (14) | Volatilidad | Promedio del rango verdadero `máx(H−L, abs(H−C₋₁), abs(L−C₋₁))` | Tamaño de stops y posiciones | Subpanel o valor directo |
+| Volumen y volumen relativo | Volumen | `RVOL = Volumen / promedio de 20 días` | RVOL > 1.5: actividad inusual | Barras bajo las velas |
+| OBV | Volumen | Acumulado: +volumen si el cierre sube, −volumen si baja | Divergencia con el precio | Subpanel |
+| Máx / mín 52 semanas | Niveles | Distancia % del precio actual | Cercanía a máximos o mínimos | Valor + línea horizontal |
+| Fuerza relativa | Comparativo | `Precio_acción / Precio_benchmark` (base 100) vs SPY y su ETF sectorial | Pendiente > 0: lo supera | Línea |
+| Soportes/resistencias, Fibonacci *(fase 2)* | Niveles | Pivotes; retrocesos de 23.6 / 38.2 / 50 / 61.8 % | Zonas de reacción | Líneas horizontales |
+
+**Datos:** OHLCV diario ajustado (D1). Para que la SMA200 tenga suficiente historial previo se necesita al menos 1 año; lo ideal son más de 10. Las velas semanales y mensuales se agregan a partir del diario.
+
+**Visualización:**
+- Gráfica principal de velas (alternable a línea o área), con indicadores superpuestos que se activan y desactivan, zoom/pan y un *crosshair* con tooltip OHLCV.
+- Subpaneles sincronizados en el eje X (volumen, RSI, MACD, etc.), también activables.
+- Selector de rango (1M … Máx) y de intervalo (diario / semanal / mensual).
+- Marcadores de eventos sobre la gráfica: earnings, dividendos, splits y compras/ventas de insiders.
+- Tabla "Resumen de señales" con indicador, valor actual, señal (alcista / bajista / neutral) y un conteo agregado.
+
+---
+
+### 1.5 Módulo C — Estados financieros
+
+| Estado | Partidas principales |
+|--------|----------------------|
+| Estado de resultados | Ingresos, costo de ventas, utilidad bruta, I+D, SG&A, utilidad operativa (EBIT), D&A, `EBITDA = EBIT + D&A`, gasto por intereses, impuestos, utilidad neta, EPS básico y diluido, acciones diluidas promedio |
+| Balance general | Efectivo e inversiones de corto plazo, cuentas por cobrar, inventarios, activo circulante, PP&E, goodwill e intangibles, activo total; cuentas por pagar, pasivo circulante, deuda de corto y largo plazo, pasivo total; capital contable, utilidades retenidas |
+| Flujo de efectivo | Flujo operativo (CFO), CapEx, `FCF = CFO − CapEx`, adquisiciones, dividendos pagados, recompras, emisión/pago de deuda, compensación en acciones (SBC) |
+
+**Datos:** SEC EDGAR `companyfacts` de los 10-K y 10-Q (D4, D5), con 10+ años de historia. Respaldo: FMP.
+
+**Visualización:**
+- Tabla tipo hoja de cálculo: filas = partidas, columnas = periodos (10 años o 12–20 trimestres). Cambio Anual / Trimestral / TTM, columnas de % YoY y CAGR, y vista *common-size* (% de ingresos o % de activos).
+- Barras por periodo para ingresos, utilidad neta y FCF. Los márgenes van en una gráfica separada (sin doble eje Y).
+- Barras apiladas de uso del FCF: dividendos, recompras, CapEx y adquisiciones.
+- Exportación a CSV.
+
+---
+
+### 1.6 Módulo D — Ratios fundamentales
+
+**Visualización común a todos los ratios:** tabla agrupada por categoría con valor actual, *sparkline* de 10 años, percentil contra su propia historia y, en fase 2, la mediana del sector. Al hacer clic en un ratio se abre su serie histórica: una línea con su media y una banda de ±1σ.
+
+#### Valoración (requiere precio + fundamentales)
+
+| Métrica | Fórmula |
+|---------|---------|
+| P/E (TTM) | `Precio / EPS diluido TTM` |
+| Forward P/E | `Precio / EPS estimado de los próximos 12 meses` *(requiere estimados de analistas, D8: yfinance gratis o un proveedor de pago)* |
+| PEG | `P/E / crecimiento anual esperado del EPS (%)` |
+| P/B | `Market cap / Capital contable` |
+| P/S | `Market cap / Ingresos TTM` |
+| P/FCF | `Market cap / FCF TTM` |
+| Enterprise Value (EV) | `Market cap + Deuda total − Efectivo e inv. CP (+ interés minoritario + preferentes)` |
+| EV/EBITDA, EV/EBIT, EV/Ventas | `EV / métrica TTM` |
+| Earnings yield | `EBIT / EV` |
+| FCF yield | `FCF TTM / Market cap` |
+| Dividend yield | `Dividendos por acción de los últimos 12 meses / Precio` |
+
+#### Rentabilidad
+
+| Métrica | Fórmula |
+|---------|---------|
+| Margen bruto | `Utilidad bruta / Ingresos` |
+| Margen operativo | `EBIT / Ingresos` |
+| Margen EBITDA | `EBITDA / Ingresos` |
+| Margen neto | `Utilidad neta / Ingresos` |
+| Margen FCF | `FCF / Ingresos` |
+| ROE | `Utilidad neta / Capital contable promedio` |
+| ROA | `Utilidad neta / Activo total promedio` |
+| ROIC | `NOPAT / Capital invertido`, con `NOPAT = EBIT × (1 − tasa efectiva)` y `Capital invertido = Deuda + Capital contable − Efectivo` |
+
+#### Crecimiento
+
+| Métrica | Fórmula |
+|---------|---------|
+| Crecimiento YoY | `(Valor_t / Valor_{t−1}) − 1`. En trimestres, contra el mismo trimestre del año anterior |
+| CAGR 3 / 5 / 10 años | `(Valor_final / Valor_inicial)^(1/n) − 1` |
+| Se aplica a | Ingresos, EPS, FCF, dividendo por acción, valor en libros por acción |
+| Dilución / recompras | Cambio % anual en acciones diluidas |
+
+#### Liquidez
+
+| Métrica | Fórmula |
+|---------|---------|
+| Razón circulante | `Activo circulante / Pasivo circulante` |
+| Prueba ácida | `(Efectivo + Inv. CP + Cuentas por cobrar) / Pasivo circulante` |
+| Razón de efectivo | `(Efectivo + Inv. CP) / Pasivo circulante` |
+
+#### Solvencia y apalancamiento
+
+| Métrica | Fórmula |
+|---------|---------|
+| Deuda / Capital | `Deuda total / Capital contable` |
+| Deuda / Activos | `Deuda total / Activo total` |
+| Deuda neta / EBITDA | `(Deuda total − Efectivo) / EBITDA TTM` |
+| Cobertura de intereses | `EBIT / Gasto por intereses` |
+
+#### Eficiencia
+
+| Métrica | Fórmula |
+|---------|---------|
+| Rotación de activos | `Ingresos / Activo total promedio` |
+| Rotación de inventario y DIO | `Costo de ventas / Inventario promedio`; `DIO = 365 / rotación` |
+| DSO | `Cuentas por cobrar / Ingresos × 365` |
+| DPO | `Cuentas por pagar / Costo de ventas × 365` |
+| Ciclo de conversión de efectivo | `DIO + DSO − DPO` |
+
+#### Retorno al accionista y calidad de utilidades
+
+| Métrica | Fórmula |
+|---------|---------|
+| Payout | `Dividendos / Utilidad neta` |
+| FCF payout | `Dividendos / FCF` |
+| Buyback yield | `Recompras netas de 12 meses / Market cap` |
+| Shareholder yield | `Dividend yield + Buyback yield` |
+| Conversión de caja | `CFO / Utilidad neta` (> 1 es sano) |
+| Ratio de accruals | `(Utilidad neta − CFO) / Activo total promedio` |
+| SBC / Ingresos | Peso de la compensación en acciones |
+
+---
+
+### 1.7 Módulo E — Riesgo y rendimiento
+
+| Métrica | Definición |
+|---------|-----------|
+| Rendimientos por periodo | 1D, 1S, 1M, 3M, 6M, YTD, 1A, 3A, 5A, 10A, tanto de precio como total (con dividendos) |
+| CAGR | `(P_final / P_inicial)^(1/años) − 1` |
+| Volatilidad anualizada | `σ(rendimientos diarios) × √252` |
+| Beta | `Cov(r_acción, r_mercado) / Var(r_mercado)` vs. S&P 500 (2–5 años semanal, o 1 año diario) |
+| Alfa de Jensen | `R − [R_f + β × (R_m − R_f)]` |
+| Sharpe | `(R − R_f) / σ` (anualizado) |
+| Sortino | `(R − R_f) / σ_bajista` (solo rendimientos negativos) |
+| Máximo drawdown | `mín_t (P_t / máx_{s≤t} P_s − 1)`, más duración y tiempo de recuperación |
+| VaR 95 % (1 día, histórico) | Percentil 5 de los rendimientos diarios |
+| CVaR 95 % | Promedio de los rendimientos ≤ VaR |
+| Correlación | Contra el S&P 500, su sector y otras acciones de la lista de interés |
+
+**Datos:** precios ajustados de la acción y de los benchmarks (D1, D3) y la tasa libre de riesgo (D14).
+
+**Visualización:**
+- Tarjetas KPI con volatilidad, beta, Sharpe, máximo drawdown y VaR.
+- Tabla de rendimientos por periodo de la acción, el S&P 500 y el sector, con color según el signo.
+- Línea de rendimiento acumulado en base 100 contra los benchmarks.
+- Área de drawdown (*underwater chart*).
+- Histograma de rendimientos diarios con el VaR marcado.
+- Líneas móviles (63 y 252 días) de volatilidad, beta y Sharpe.
+- Heatmap de rendimientos mensuales (año × mes).
+
+---
+
+### 1.8 Módulo F — Scores de calidad *(fase 2)*
+
+#### Piotroski F-Score (0–9 puntos, 1 por criterio cumplido)
+
+| # | Grupo | Criterio |
+|---|-------|---------|
+| 1 | Rentabilidad | ROA > 0 (utilidad neta / activo total al inicio del año) |
+| 2 | Rentabilidad | Flujo operativo (CFO) > 0 |
+| 3 | Rentabilidad | ROA mayor que el del año anterior |
+| 4 | Rentabilidad | CFO > utilidad neta (calidad de utilidades) |
+| 5 | Apalancamiento / liquidez | Deuda de largo plazo / activo promedio menor que el año anterior |
+| 6 | Apalancamiento / liquidez | Razón circulante mayor que el año anterior |
+| 7 | Apalancamiento / liquidez | No emitió acciones comunes nuevas en el año |
+| 8 | Eficiencia | Margen bruto mayor que el año anterior |
+| 9 | Eficiencia | Rotación de activos mayor que el año anterior |
+
+Lectura: 8–9 es fuerte y 0–2 es débil.
+Visualización: número grande, checklist ✓/✗ con el valor de cada criterio y barras con el score histórico por año.
+
+#### Altman Z-Score (riesgo de quiebra)
+
+- **Original (manufactureras públicas):** `Z = 1.2·X1 + 1.4·X2 + 3.3·X3 + 0.6·X4 + 1.0·X5`
+  - X1 = capital de trabajo / activo total · X2 = utilidades retenidas / activo total · X3 = EBIT / activo total · X4 = valor de mercado del capital / pasivo total · X5 = ventas / activo total
+  - Zonas: **> 2.99 segura**, 1.81–2.99 gris, **< 1.81 peligro**
+- **Z″ (no manufactureras):** `Z″ = 6.56·X1 + 3.26·X2 + 6.72·X3 + 1.05·X4`, con X4 = capital contable en libros / pasivo total
+  - Zonas: > 2.6 segura, 1.1–2.6 gris, < 1.1 peligro
+- No aplica a bancos ni aseguradoras.
+
+Visualización: valor, barra de zonas con un marcador y la serie histórica.
+
+#### Otros
+
+- **Magic Formula (Greenblatt):** ranking por `EBIT / EV` + ranking por `EBIT / (capital de trabajo neto + activos fijos netos)`. Se usa como preset del screener y excluye financieras y utilities.
+- **Beneish M-Score** *(fase 3, opcional)*: modelo de 8 variables para detectar manipulación contable. M > −1.78 es señal de alerta.
+
+---
+
+### 1.9 Módulo G — Valoración intrínseca *(fase 2)*
+
+#### DCF (flujo libre de caja a la firma)
+
+1. **FCF base:** TTM o un promedio normalizado.
+2. **Proyección** de 5–10 años con crecimiento por etapas (ej. alto 5 años, luego convergencia).
+3. **Valor terminal (Gordon):** `VT = FCF_n × (1 + g) / (WACC − g)`, con `g` menor o igual al crecimiento nominal de largo plazo (~2–3 %).
+4. **Valor presente:** `EV = Σ FCF_t / (1 + WACC)^t + VT / (1 + WACC)^n`
+5. **Valor por acción:** `(EV − Deuda neta) / Acciones diluidas`
+6. **Margen de seguridad:** `(Valor intrínseco − Precio) / Valor intrínseco`
+
+Supuestos:
+- `WACC = E/(D+E) · Ke + D/(D+E) · Kd · (1 − t)`
+- `Ke = R_f + β × Prima de riesgo de mercado` (CAPM). R_f = `DGS10` (FRED). La prima es configurable (referencia: Damodaran, ~4.5–5.5 %).
+- `Kd = Gasto por intereses / Deuda promedio`
+
+#### Métodos complementarios
+
+| Método | Cálculo | Aplica a |
+|--------|---------|----------|
+| DCF inverso | Crecimiento de FCF implícito en el precio actual | Todas con FCF > 0 |
+| Múltiplos históricos | P/E, EV/EBITDA y P/FCF actuales vs. su media/mediana de 5 y 10 años, y el precio implícito si volvieran a la media | Todas |
+| Comparables | Mediana de múltiplos de pares × métrica de la empresa, como rango de valor | Todas (requiere H) |
+| Graham Number | `√(22.5 × EPS × Valor en libros por acción)` | EPS y valor en libros > 0 |
+| DDM (Gordon) | `P = D₁ / (Ke − g)` | Pagadoras de dividendos estables |
+
+**Visualización:**
+- Formulario de supuestos editable (sliders y campos) con valores precargados y recálculo en vivo.
+- KPI de resultado: valor intrínseco vs. precio y upside/downside %.
+- Tabla de flujos proyectados por año.
+- Heatmap de sensibilidad WACC × g.
+- Barras de FCF histórico + proyectado, con la parte proyectada diferenciada visualmente.
+- ***Football field***: barras horizontales con el rango de valor de cada método y una línea con el precio actual.
+- Guardar escenarios de supuestos (D16).
+
+---
+
+### 1.10 Módulo H — Comparativa con pares *(fase 2)*
+
+- **Definición de pares:** misma industria (SIC de la SEC o industria de Finnhub/yfinance) y tamaño similar, editable manualmente.
+- **Métricas:** las de los módulos D, E y F para la empresa y sus pares, más la mediana del grupo y el percentil de la empresa en cada métrica.
+- **Datos de los pares:** se descargan bajo demanda y se guardan en caché. No necesitan estar en la lista de interés.
+
+**Visualización:**
+- Tabla comparativa ordenable, con formato condicional por percentil.
+- Dispersión de valoración vs. calidad o crecimiento (ej. EV/EBITDA vs. crecimiento de ingresos; P/E vs. ROE). Tamaño del punto = market cap; la empresa analizada va resaltada.
+- Barras de percentil por categoría (valoración, rentabilidad, crecimiento, salud).
+- Rendimiento relativo en base 100 de la empresa, sus pares y el ETF sectorial.
+- **Comparador libre:** 2–5 tickers lado a lado.
+
+---
+
+### 1.11 Módulo I — Lista de interés y screener *(fase 2)*
+
+#### Lista de interés
+
+- El usuario agrega o quita tickers desde la ficha de empresa o desde la propia lista.
+- **Tamaño esperado:** decenas de tickers (referencia: hasta ~100). El límite real se valida en la sección 3 contra los límites de las APIs.
+- **Opcional:** etiquetas o grupos dentro de la lista (ej. "dividendos", "tecnología", "en vigilancia").
+- **Actualización:** los tickers de la lista se actualizan solos cada día (precios, señales y métricas; fundamentales cuando hay un filing nuevo). Lo que está fuera de la lista se consulta bajo demanda.
+
+#### Screener (sobre la lista de interés)
+
+- **Universo:** únicamente los tickers de la lista de interés.
+- **Filtros:** rango mín/máx sobre cualquier métrica precalculada, sector/industria, market cap, señales técnicas (precio > SMA200, RSI < 30, golden cross reciente), scores (F-Score ≥ 7, zona Z) y etiquetas.
+- **Presets:**
+  - **Value:** P/E y P/B bajos, F-Score ≥ 7
+  - **Quality:** ROIC > 15 %, márgenes estables, deuda neta/EBITDA < 2
+  - **Growth:** CAGR de ingresos a 3 años > 15 %
+  - **Dividendos:** yield > 3 %, payout < 70 %, dividendo creciente
+  - **Magic Formula** (ranking relativo dentro de la lista)
+  - **Momentum:** rendimiento a 6–12 meses alto, precio > SMA200
+- **Visualización:** tabla ordenable con columnas configurables (precio, cambio, sparkline y las métricas elegidas), exportación a CSV, filtros guardados y vista de mapa (*treemap* por sector, tamaño = market cap, color = rendimiento del periodo).
+- **Implicación técnica:** solo se precalculan métricas para la lista de interés, así que no hace falta la descarga bulk de la SEC. Alcanza con peticiones por ticker. Ejemplo: 100 tickers × ~5 endpoints de Finnhub ≈ 500 peticiones, unos 9 minutos al límite de 60/min. Se detalla en la sección 3.
+
+---
+
+### 1.12 Módulo J — Sentimiento y flujos *(fase 2)*
+
+| Análisis | Datos | Fuente candidata | Visualización |
+|----------|-------|------------------|---------------|
+| Recomendaciones de analistas (strong buy → strong sell) | Conteos mensuales | Finnhub | Barras apiladas por mes |
+| Precio objetivo | Mín / promedio / máx vs. precio actual | yfinance / Finnhub / FMP | Barra de rango con marcador del precio |
+| Sorpresas de EPS | Real vs. estimado, últimos 4–8 trimestres | Finnhub | Puntos real vs. estimado + % de sorpresa |
+| Estimados | EPS e ingresos del próximo trimestre y año, revisiones | yfinance / FMP *(puede requerir plan de pago)* | Tabla + tendencia de revisiones |
+| Insiders (Formulario 4) | Fecha, persona, cargo, tipo, acciones, precio, valor | SEC / Finnhub | Tabla + barras de compra/venta neta por mes + marcadores en la gráfica de precio |
+| Institucionales (13F) | % en manos institucionales, principales tenedores (trimestral, ~45 días de rezago) | SEC / yfinance | KPI + tabla de top holders con su cambio trimestral |
+| Short interest | % del float, días para cubrir (FINRA, quincenal) | yfinance / FINRA | KPI + línea histórica |
+| Noticias | Titular, fuente, fecha, enlace | Finnhub | Lista cronológica (sentimiento con NLP en fase 3) |
+
+---
+
+### 1.13 Módulo K — Eventos *(fase 2)*
+
+- **Contenido:** próxima fecha de reporte, fechas ex-dividendo y de pago, splits, historial de dividendos (DPS por año y su crecimiento) y fechas de filings.
+- **Visualización:** tarjeta "Próximos eventos", línea de tiempo, marcadores sobre la gráfica de precio y barras de DPS por año.
+- **Fuentes:** calendario de Finnhub, yfinance (dividendos y splits), SEC `submissions` (filings).
+
+---
+
+### 1.14 Módulo L — Macro y mercado *(fase 2)*
+
+| Indicador | Serie FRED | Visualización |
+|-----------|-----------|---------------|
+| Tasa de fondos federales | `DFF` (diaria) / `FEDFUNDS` (mensual) | KPI + línea |
+| Treasury a 2 y 10 años | `DGS2`, `DGS10` | KPI + línea |
+| Pendiente de la curva 10A − 2A | `T10Y2Y` | Línea con el 0 marcado (inversión) |
+| Curva de rendimientos | `DGS1MO`, `DGS3MO`, `DGS6MO`, `DGS1`, `DGS2`, `DGS5`, `DGS10`, `DGS30` | Línea por vencimiento: hoy vs. hace 1 año |
+| Inflación (CPI, YoY) | `CPIAUCSL` | Línea |
+| Desempleo | `UNRATE` | Línea |
+| PIB real | `GDPC1` | Barras de crecimiento trimestral |
+| Volatilidad (VIX) | `VIXCLS` | KPI + línea |
+| Spread high yield | `BAMLH0A0HYM2` | Línea |
+| Índice dólar amplio | `DTWEXBGS` | Línea |
+
+Mercado (calculado con precios):
+- Índices/ETFs `SPY, QQQ, DIA, IWM`: KPIs con su cambio.
+- Rendimiento por sector (11 ETFs SPDR): barras horizontales ordenadas o heatmap sector × periodo (1D, 1S, 1M, YTD).
+- Ganadoras y perdedoras del día dentro de la lista de interés: tabla.
+- Descartado: amplitud de mercado (% del S&P 500 sobre su SMA200), porque requiere precios de todo el índice.
+
+---
+
+### 1.15 Módulos M, N, O *(fase 3, alcance preliminar)*
+
+- **Portafolio:** posiciones (ticker, cantidad, costo), P&L, asignación por sector (barras o treemap), métricas de riesgo del portafolio (rendimiento, volatilidad, Sharpe, beta, drawdown, correlación) e ingresos por dividendos. Opcional: optimización (frontera eficiente).
+- **Alertas** (sobre la lista de interés y el portafolio): precio cruza un nivel, cruces de medias, RSI en umbral, cambio de score, earnings próximos.
+- **Backtesting:** reglas simples (cruces de medias, screener periódico con rebalanceo). Muestra la curva de capital vs. benchmark, métricas (CAGR, Sharpe, máximo drawdown, % de aciertos) y una tabla de operaciones.
+  - ⚠️ Requiere datos *point-in-time* (fecha de publicación del filing) para evitar el *look-ahead*.
+  - ⚠️ Si se limita a la lista de interés, los resultados tienen sesgo de selección: la lista se eligió hoy, sabiendo qué empresas salieron bien.
+
+---
+
+### 1.16 Catálogo de datos requeridos
+
+| ID | Dataset | Contenido | Granularidad | Historia | Actualización | Fuente principal | Respaldo | Módulos |
+|----|---------|-----------|--------------|----------|---------------|------------------|----------|---------|
+| D1 | Precios | OHLCV + cierre ajustado | Diario | 10+ años (mín. 2) | Diaria, al cierre | yfinance | Alpaca / Tiingo | A B E G H I L |
+| D2 | Dividendos y splits | Fecha ex, monto, factor | Evento | Completa | Diaria | yfinance | Tiingo / Massive | B C E K |
+| D3 | Benchmarks y sectores | SPY, QQQ, DIA, IWM, 11 ETFs SPDR | Diario | 10+ años | Diaria | Igual que D1 | — | B E H L |
+| D4 | Estados financieros | Resultados, balance, flujo (XBRL us-gaap) + fecha de publicación | Trimestral y anual | 10+ años | Al publicarse 10-Q/10-K | SEC EDGAR `companyfacts` (API + bulk) | FMP | C D F G I |
+| D5 | Acciones en circulación | Básicas y diluidas | Trimestral | 10+ años | Igual que D4 | SEC (dei / us-gaap) | yfinance | D G |
+| D6 | Perfil de empresa | Nombre, CIK, ticker, exchange, SIC, sector, industria, descripción, empleados | Estático | — | Semanal | SEC `submissions` + `company_tickers.json` | yfinance / Finnhub | A H I |
+| D7 | Pares | Lista de tickers | Estático | — | Mensual | Finnhub | Código SIC (SEC) | H |
+| D8 | Analistas | Recomendaciones, precios objetivo, estimados, sorpresas | Mensual / trimestral | 2+ años | Semanal | Finnhub | yfinance; FMP de pago (opcional, para estimados) | D J |
+| D9 | Calendario | Earnings, ex-dividendo | Evento | Próximos 3 meses + historial | Diaria | Finnhub | yfinance | A K |
+| D10 | Insiders | Formulario 4 | Evento | 2+ años | Diaria | Finnhub / SEC | — | J |
+| D11 | Institucionales | 13F | Trimestral | 2+ años | Trimestral | SEC / yfinance | — | J |
+| D12 | Short interest | % del float, días para cubrir | Quincenal | 1+ año | Quincenal | yfinance | FINRA | J |
+| D13 | Noticias | Titular, fuente, fecha, URL, resumen | Evento | 30 días | Varias veces al día | Finnhub | Alpha Vantage | J |
+| D14 | Macro | Series FRED de 1.14 + `DTB3` | Diaria / mensual / trimestral | 20+ años | Diaria | FRED | — | E G L |
+| D15 | Catálogo de tickers | Mapeo ticker ↔ CIK ↔ nombre (para la búsqueda y para consultar la SEC) | Lista | — | Semanal | SEC `company_tickers.json` | Finnhub | A I |
+| D16 | Datos del usuario | Lista de interés (y etiquetas), filtros guardados, escenarios DCF, portafolio, alertas | — | — | — | Propios | — | G I M N |
+
+**Alcance de la actualización automática:** lo marcado como diario o semanal aplica solo a los tickers de la lista de interés, más los benchmarks (D3) y la macro (D14). Cualquier otro ticker se descarga bajo demanda y se guarda en caché.
+
+---
+
+### 1.17 Catálogo de componentes visuales
+
+| Componente | Cuándo usarlo | Módulos |
+|------------|---------------|---------|
+| **Tarjeta KPI** | Un valor clave + cambio + contexto (percentil histórico o vs. sector) | A D E G L |
+| **Velas con superpuestos y subpaneles** | Análisis de precio | B |
+| **Línea de serie de tiempo** | Evolución: ratios con banda media ±1σ, macro, rendimiento en base 100 | D E G H L |
+| **Barras por periodo** | Magnitudes por año o trimestre | C K |
+| **Barras apiladas** | Composición (uso del FCF, recomendaciones) | C J |
+| **Barras horizontales ordenadas** | Ranking entre entidades (sectores, pares) | H L |
+| **Área de drawdown** | Caídas desde máximos | E |
+| **Histograma** | Distribución de rendimientos | E |
+| **Heatmap** | Matrices: sensibilidad DCF, correlaciones, rendimientos mensuales, sectores × periodo | E G H L |
+| **Dispersión (scatter)** | Relación entre 2 métricas en un grupo de pares | H |
+| **Barra de rango** | Un valor dentro de un rango (52 semanas, precio objetivo, zonas del Z-Score) | A F J |
+| **Football field** | Rangos de valor por método | G |
+| **Checklist de criterios** | Scores compuestos (Piotroski) | F |
+| **Tabla financiera** | Estados financieros con periodos en columnas | C |
+| **Tabla de datos** | Ordenable, filtrable y exportable | D H I J |
+| **Treemap** | Mapa de mercado (tamaño = market cap, color = rendimiento) | I L M |
+| **Formulario de supuestos** | Inputs editables con recálculo en vivo | G O |
+| **Insignias de estado** | Señales resumidas (alcista/bajista, zona) | A B F |
+| **Sparkline** | Tendencia en miniatura dentro de tablas | D I |
+
+**Reglas de presentación:**
+- Números abreviados (`1.2 B`, `350 M`), porcentajes con 1 decimal, múltiplos con sufijo `x` (`15.3x`), moneda USD. `B` = miles de millones (convención del mercado de EUA). Como en español "billón" es 10¹², el tooltip muestra la cifra completa.
+- Verde/rojo para positivo/negativo, siempre acompañado de signo o flecha, nunca solo color (accesibilidad).
+- Tooltip con la fecha de corte y la fuente de cada valor.
+- Sin gráficas de pastel ni doble eje Y: se usan barras y gráficas pequeñas lado a lado (*small multiples*).
+- Modo claro y oscuro.
+
+---
+
+### 1.18 Vistas de la aplicación
+
+| Vista | Contenido | Fase |
+|-------|-----------|------|
+| **Dashboard de mercado** | Módulo L + resumen de la lista de interés (ganadoras/perdedoras, próximos eventos) | Fase 2 |
+| **Ficha de empresa** | Pestañas: Resumen (A) · Gráfica (B) · Financieros (C) · Ratios (D, F) · Valoración (G) · Riesgo (E) · Pares (H) · Analistas e insiders (J, K) | MVP (A–E), después el resto |
+| **Lista de interés / Screener** | Módulo I | Fase 2 |
+| **Comparador** | 2–5 tickers lado a lado (H) | Fase 2 |
+| **Portafolio** | Módulo M | Fase 3 |
+| **Estado de datos** | Última actualización por fuente y ticker, errores de los jobs, uso de cuota de cada API (ver 2.11) | MVP |
+| **Backtesting** | Módulo O | Fase 3 |
+
+---
+
+### 1.19 Priorización preliminar
+
+El detalle por entregable, con dependencias y criterios de terminado, está en la sección 4.
+
+| Fase | Alcance funcional | Datos necesarios |
+|------|-------------------|------------------|
+| **MVP** | Ficha de empresa con A, B (SMA/EMA, RSI, MACD, Bollinger, volumen), C, D y E. Búsqueda por ticker; los datos se descargan bajo demanda y se guardan en caché | D1, D2, D3, D4, D5, D6, D15, D14 (solo tasa libre de riesgo) |
+| **Fase 2** | F, G, H, I, J, K, L; lista de interés con actualización diaria; dashboard de mercado y comparador | + D7–D13, D14 completo, D16 (lista de interés, filtros, escenarios DCF) |
+| **Fase 3** | M, N, O; sentimiento de noticias con NLP; Beneish M-Score | + D16 (portafolio, alertas), datos point-in-time |
+
+---
+
+### 1.20 Decisiones de alcance (2026-11-21)
+
+| Pregunta | Decisión |
+|----------|----------|
+| Universo del screener | Solo la lista de interés (ver 1.11) |
+| Usuarios | Un solo usuario |
+| Plan de pago para estimados | Opción abierta; el diseño debe soportarlo (ver sección 0) |
+| Frecuencia de datos | Cierre diario (EOD) |
+| Métricas para bancos y REITs | No se agregan; los ratios que no aplican se muestran como N/A |
+| Exportar la ficha a PDF o Excel | No |
+| Idioma de la interfaz | Español |
+
+Sin preguntas abiertas en esta sección.
+
+---
+
+## 2. Arquitectura técnica
+
+### 2.1 Condiciones de diseño
+
+- **Un solo usuario:** basta con correr la app de forma local o privada, sin gestión de cuentas.
+- **Proveedores intercambiables:** se debe poder sumar uno de pago sin rediseño.
+- **Actualización:** un job diario actualiza solo la lista de interés; el resto de los tickers se consulta bajo demanda con caché.
+- **Datos de cierre diario:** no hacen falta streaming, websockets ni colas de mensajes.
+- **Volumen pequeño:** ~100 tickers × 20 años de precios diarios ≈ 500 mil filas, más algunos millones de hechos XBRL. Cabe de sobra en una sola base de datos, sin infraestructura distribuida.
+
+### 2.2 Stack propuesto
+
+| Capa | Tecnología | Por qué |
+|------|-----------|---------|
+| Lenguaje del backend | **Python** | Es donde está el ecosistema de datos financieros (pandas, NumPy, yfinance, clientes de SEC y FRED). Un solo lenguaje para ingesta, cálculo y API. |
+| API | **FastAPI** + Pydantic | Validación y tipado de datos, documentación OpenAPI automática (de ahí se generan los tipos del frontend) y llamadas asíncronas a APIs externas. |
+| Cálculo | **pandas + NumPy**; indicadores técnicos implementados en el proyecto | Son ~15 fórmulas simples. Así no se depende de pandas-ta (anunció que podía archivarse) ni de TA-Lib (requiere una librería en C). TA-Lib se usa solo en pruebas, como referencia. |
+| Calendario bursátil | **pandas_market_calendars** | Días hábiles y feriados de NYSE: saber si hubo mercado y cuál es el último cierre válido. |
+| HTTP y resiliencia | **httpx** + **tenacity** + limitador de peticiones propio por proveedor | Respetar el límite de cada API y reintentar con espera creciente ante errores 429. |
+| Base de datos | **PostgreSQL** | Soporta sin bloqueos que el job escriba mientras la API lee. JSONB para guardar las respuestas crudas de las APIs. Se mueve igual a la nube. |
+| ORM y migraciones | **SQLAlchemy 2** + **Alembic** | Estándar en Python; cambios de esquema versionados. |
+| Jobs programados | **APScheduler** en un proceso *worker* separado | Suficiente para unos cuantos jobs diarios; no requiere Redis ni Celery. |
+| Frontend | **React + TypeScript + Vite** (SPA) | Interfaz muy interactiva: pestañas, gráficas sincronizadas, formularios con recálculo en vivo. No hace falta render en servidor ni SEO. |
+| Datos en el frontend | **TanStack Query** | Caché, estados de carga y reintentos por sección de la pantalla. |
+| Contrato API ↔ frontend | **openapi-typescript** | Tipos de TypeScript generados desde el OpenAPI de FastAPI, sin duplicar modelos a mano. |
+| Gráficas de precio | **TradingView Lightweight Charts v5** | Especializada en velas financieras, con zoom fluido. Desde la v5 trae paneles múltiples (volumen, RSI, MACD). Licencia Apache 2.0, que exige mostrar la atribución a TradingView. |
+| Resto de gráficas | **Apache ECharts** | Una sola librería cubre línea, barras, heatmap, treemap, dispersión, histograma y football field; tema claro y oscuro. |
+| Tablas | **TanStack Table** | Orden, filtros y columnas configurables (screener, estados financieros). |
+| Componentes de UI | **Tailwind CSS** + **shadcn/ui** | Componentes accesibles, modo oscuro, ligeros. |
+| Formularios | **React Hook Form** + **Zod** | Supuestos del DCF, filtros del screener. |
+| Ejecución | **Docker Compose** | Todo se levanta con un comando, igual en local que en un servidor. |
+
+Las versiones exactas se fijan al crear el repositorio.
+
+### 2.3 Componentes y flujo de datos
+
+```
+   SEC EDGAR · yfinance · Finnhub · FRED · Alpaca/Tiingo · (FMP de pago)
+           ▲                                        ▲
+           │ bajo demanda                           │ job diario
+           │ (fuera de la lista)                    │ (lista de interés)
+   ┌───────┴────────┐                       ┌───────┴────────┐
+   │ api            │                       │ worker         │
+   │ FastAPI        ├──────┐         ┌──────┤ APScheduler    │
+   └───────┬────────┘      │         │      └────────────────┘
+           │            ┌──┴─────────┴──┐
+           │            │  PostgreSQL   │
+           │            └───────────────┘
+           │ REST / JSON
+   ┌───────┴────────┐
+   │ Frontend React │
+   │ (SPA)          │
+   └────────────────┘
+```
+
+`api` y `worker` son dos procesos que usan el mismo paquete de Python: `providers/` → `normalization/` → `analytics/` → `db/`.
+
+| Proceso | Responsabilidad |
+|---------|-----------------|
+| **api** | Expone los endpoints REST y sirve el frontend ya compilado, todo en un solo puerto. Si piden un ticker sin datos o con datos vencidos, lo descarga en ese momento, lo guarda y responde. |
+| **worker** | Corre los jobs programados (tabla abajo). |
+| **db** | PostgreSQL. Guarda datos de mercado, fundamentales normalizados, métricas, respuestas crudas y datos del usuario. |
+| **frontend** | SPA en React. En producción la sirve `api`; en desarrollo corre el servidor de Vite con un proxy hacia `api`. |
+
+**Jobs del worker** (los horarios van en zona horaria de Nueva York, para que sigan el horario de verano de EUA):
+
+| Job | Cuándo | Qué hace |
+|-----|--------|----------|
+| Precios y macro | Días hábiles de NYSE, 18:30 | Precios de la lista de interés y benchmarks, series de FRED. Recalcula indicadores, métricas y señales. |
+| Filings | Diario | Revisa en SEC `submissions` si hay 10-Q/10-K nuevos de la lista. Si los hay, descarga `companyfacts` y recalcula fundamentales, ratios y scores. |
+| Analistas y eventos | Diario | Recomendaciones, sorpresas, calendario, insiders y noticias (Finnhub). |
+| Perfiles y pares | Semanal | Perfil, industria y pares. |
+| Mantenimiento | Semanal | Limpieza de caché vencida y respaldo de la base (`pg_dump`). |
+
+- **Recuperación:** al arrancar, el worker compara con la última ejecución exitosa y corre los jobs que se perdieron, por ejemplo si la computadora estuvo apagada.
+- **Actualización manual:** un botón "Actualizar ahora" en la lista de interés deja una solicitud en la base y el worker la toma en menos de un minuto. Así nunca corren dos actualizaciones a la vez.
+
+### 2.4 Capa de proveedores
+
+- Una interfaz por tipo de dato: precios, fundamentales, perfil, analistas, insiders, noticias, macro.
+- Cada adaptador (yfinance, SEC, Finnhub, FRED, Alpaca, Tiingo; FMP en el futuro):
+  - convierte la respuesta a un esquema interno (Pydantic);
+  - declara sus límites y tiene su propio limitador de peticiones;
+  - guarda la respuesta cruda con fecha, para reprocesar sin volver a llamar a la API y para depurar.
+- La prioridad de proveedores por tipo de dato se configura así:
+
+```yaml
+precios:        [yfinance, alpaca, tiingo]
+fundamentales:  [sec_edgar]          # + fmp si se contrata
+estimados:      [yfinance]           # + fmp si se contrata
+analistas:      [finnhub, yfinance]
+noticias:       [finnhub]
+macro:          [fred]
+```
+
+- **Respaldo automático:** si un proveedor falla (error, 429 o dato vacío), se intenta el siguiente. Cada registro guarda qué fuente lo produjo, para mostrarlo en la interfaz.
+- **Agregar un proveedor de pago** = escribir su adaptador + agregarlo a esta configuración + poner su API key en `.env`.
+
+### 2.5 Dónde y cuándo se calcula
+
+| Cálculo | Estrategia |
+|---------|-----------|
+| Fundamentales normalizados, ratios y scores | Se calculan cuando llegan datos nuevos y se guardan como series por periodo. |
+| Indicadores técnicos y métricas de riesgo | Se calculan en cada petición: ~5,000 filas por ticker, tarda milisegundos. Así no hay que guardar cada indicador con cada parámetro. |
+| Snapshot de la lista de interés | Cada día se guarda una "foto" con el último valor de cada métrica y señal de cada ticker de la lista. Esto alimenta el screener y el dashboard. |
+| Screener | Con ≤ 100 tickers, el backend manda el snapshot completo y el navegador filtra y ordena al instante. Los filtros guardados viven en la base. |
+| DCF | Un endpoint recibe los supuestos y devuelve el valor y la tabla de sensibilidad. El formulario lo llama con un pequeño retraso (*debounce*) para que el recálculo se sienta en vivo. Los valores precargados (FCF, beta, tasa libre de riesgo, deuda neta) salen de la base. |
+
+Todas las fórmulas viven en Python (`analytics/`), en un solo lugar y con pruebas (sección 5). El frontend solo presenta.
+
+### 2.6 Frontend
+
+- **Rutas:** `/` dashboard de mercado · `/lista` lista de interés y screener · `/empresa/:ticker/:pestaña` ficha · `/comparar?t=A,B,C` · `/datos` estado de datos · `/portafolio` (fase 3).
+- **Carga por pestaña:** cada pestaña de la ficha pide sus datos por separado. El resumen aparece rápido y lo pesado (los financieros de la SEC en la primera consulta de un ticker) muestra su propio indicador de carga.
+- **Formato centralizado** (`lib/format.ts`): `Intl.NumberFormat` con locale `es-MX` (punto decimal, como en los datos de EUA) y las abreviaturas de 1.17.
+- **Tema:** colores semánticos y modo claro/oscuro con variables CSS, compartidas por ECharts y Lightweight Charts.
+- **Atribución:** aviso visible de TradingView, como exige su licencia.
+
+### 2.7 Configuración y seguridad
+
+- API keys (FRED, Finnhub, Alpaca, Tiingo, FMP a futuro) y el `User-Agent` que exige la SEC (nombre + correo) van en `.env`, fuera de git. En el repo va un `.env.example` con las variables vacías.
+- **En local:** la app escucha solo en `localhost`; sin login.
+- **En la nube (si se decide):** no se expone abierta a internet. El acceso sería por VPN privada (ej. Tailscale) o detrás de un proxy con autenticación.
+- **Respaldo semanal:** los datos de mercado se pueden volver a descargar, pero la lista de interés, los filtros y los escenarios DCF son del usuario.
+
+### 2.8 Despliegue
+
+| Etapa | Dónde | Notas |
+|-------|-------|-------|
+| **1 (elegida)** | Local, con Docker Compose: `db`, `api`, `worker` | Si la computadora está apagada a la hora del job, se recupera al encenderla (2.3). |
+| **2 (opcional)** | El mismo `docker-compose.yml` en un servidor pequeño en la nube (VPS de 1–2 GB de RAM, del orden de US$5–10/mes) | El job corre aunque la computadora esté apagada y la app se puede consultar desde el celular. |
+
+**Entorno WSL2:** el proyecto está hoy en `/mnt/c/...`, el disco de Windows. Desde WSL2 ese disco es lento para instalar dependencias (`node_modules`, entornos virtuales) y la recarga automática puede no detectar cambios. **Decisión:** mover el repositorio al sistema de archivos de Linux, en `~/projects/S15`, y abrirlo con VS Code mediante la extensión WSL.
+
+### 2.9 Herramientas de desarrollo
+
+| Área | Backend | Frontend |
+|------|---------|----------|
+| Dependencias | uv | pnpm |
+| Lint y formato | Ruff | ESLint + Prettier |
+| Tipos | mypy | TypeScript en modo estricto |
+| Pruebas | pytest. Respuestas de APIs grabadas (pytest-recording) para no llamar APIs reales; TA-Lib como referencia de indicadores | Vitest; Playwright para flujos clave (opcional) |
+| Versiones | git + repositorio privado en GitHub | — |
+| CI (opcional) | GitHub Actions: lint + pruebas en cada push | — |
+
+### 2.10 Estructura del repositorio
+
+```
+S15/
+├── PLAN.md
+├── docker-compose.yml
+├── .env.example
+├── backend/
+│   ├── pyproject.toml
+│   ├── alembic/                  # migraciones
+│   ├── src/app/
+│   │   ├── api/                  # routers de FastAPI por módulo
+│   │   ├── worker/               # scheduler y definición de jobs
+│   │   ├── providers/            # un adaptador por fuente + prioridades
+│   │   ├── normalization/        # mapeo XBRL → conceptos, TTM, Q4
+│   │   ├── analytics/            # técnico, fundamentales, scores, riesgo, valoración
+│   │   ├── db/                   # modelos SQLAlchemy y consultas
+│   │   └── core/                 # configuración, logs, límites, calendario
+│   └── tests/
+│       └── fixtures/             # respuestas de APIs grabadas
+└── frontend/
+    ├── package.json
+    └── src/
+        ├── routes/               # dashboard, lista, empresa, comparar, datos
+        ├── components/
+        │   ├── charts/           # velas, línea, heatmap, football field…
+        │   ├── tables/
+        │   └── kpi/
+        ├── api/                  # tipos y cliente generados desde OpenAPI
+        └── lib/                  # formato de números, tema, utilidades
+```
+
+### 2.11 Observabilidad
+
+Las APIs gratuitas fallan con frecuencia, así que el estado de los datos debe estar a la vista:
+- Logs estructurados (JSON) de `api` y `worker`.
+- Tabla de ejecuciones de jobs: inicio, fin, estado y errores por ticker y fuente.
+- Vista **Estado de datos** (`/datos`): última actualización por fuente y ticker, errores recientes y cuota usada de cada API.
+
+### 2.12 Alternativas consideradas
+
+| Elegido | Alternativa | Por qué no, por ahora |
+|---------|-------------|-----------------------|
+| React | Streamlit / Dash (todo en Python) | Más rápidos para prototipar, pero limitados para la ficha con pestañas, gráficas sincronizadas y formularios en vivo. |
+| PostgreSQL | SQLite / DuckDB | SQLite es viable y más simple, pero maneja peor las escrituras concurrentes del job y la API. DuckDB es excelente para análisis, pero solo un proceso puede escribir a la vez. |
+| APScheduler | Celery + Redis | Demasiada infraestructura para unos cuantos jobs diarios. |
+| Indicadores propios | pandas-ta / TA-Lib | pandas-ta tiene su continuidad en duda y TA-Lib depende de una librería en C. TA-Lib queda solo para validar. |
+| SPA con Vite | Next.js | No se necesita render en servidor ni SEO para un solo usuario. |
+| Lightweight Charts + ECharts | Plotly o Recharts para todo | Plotly es pesada; Recharts no trae velas ni heatmap. |
+
+### 2.13 Decisiones técnicas (2026-11-22)
+
+| Pregunta | Decisión |
+|----------|----------|
+| Stack | Python (FastAPI + PostgreSQL) en el backend; React + TypeScript + Vite en el frontend |
+| Despliegue inicial | Local con Docker Compose; la nube (VPS) queda como opción posterior |
+| Ubicación del proyecto | Sistema de archivos de Linux en WSL: `~/projects/S15` |
+| Repositorio | Privado en GitHub |
+
+Sin preguntas abiertas en esta sección.
+
+**Acciones derivadas** (antes de empezar a programar):
+1. Mover la carpeta de `/mnt/c/Users/omarm/Documents/Project/S15` a `~/projects/S15`.
+2. Inicializar git y crear el repositorio privado en GitHub.
+
+---
+
+## 3. Modelo de datos y pipeline de ingesta
+
+### 3.1 Principios
+
+- **Idempotencia:** cada carga hace *upsert* por llave natural (ej. instrumento + fecha). Repetir un job nunca duplica datos.
+- **Crudo primero:** la respuesta de la API se guarda comprimida antes de procesarla. Si cambia una regla de normalización, se reprocesa sin volver a llamar a la API.
+- **Trazabilidad:** cada registro guarda su proveedor (`source`) y su fecha de carga.
+- **Formato largo para fundamentales y métricas:** una fila por empresa + periodo + concepto. Agregar un concepto o un ratio no requiere migración.
+- **Tipos numéricos:** `double precision` (float64, igual que pandas) para datos de mercado y métricas; `numeric` solo para el portafolio de la fase 3.
+
+### 3.2 Modelo de datos
+
+#### Catálogo e instrumentos
+
+| Tabla | Llave | Columnas principales | Fase |
+|-------|-------|----------------------|------|
+| `ticker_catalog` | `ticker` | `cik`, `name`, `exchange`, `updated_at`. Catálogo completo de la SEC para la búsqueda (~10 mil filas) | MVP |
+| `instruments` | `id` (único por `symbol`) | `symbol`, `type` (acción / ETF), `name`, `cik`, `exchange`, `currency`, `is_active` | MVP |
+| `company_profiles` | `instrument_id` | `sic`, `sic_description`, `sector`, `industry`, `description`, `employees`, `website`, `fiscal_year_end`, `filer_type` (10-K / 20-F), `source`, `updated_at` | MVP |
+| `peers` | `instrument_id` + `peer_symbol` | `source` (proveedor o manual) | Fase 2 |
+
+#### Mercado
+
+| Tabla | Llave | Columnas principales | Fase |
+|-------|-------|----------------------|------|
+| `prices_daily` | `instrument_id` + `date` | `open`, `high`, `low`, `close` (ajustado por splits), `adj_close` (splits + dividendos), `volume`, `source` | MVP |
+| `corporate_actions` | `instrument_id` + `date` + `type` | `type` (dividendo / split), `value`, `source` | MVP |
+
+#### Fundamentales
+
+| Tabla | Llave | Columnas principales | Fase |
+|-------|-------|----------------------|------|
+| `xbrl_facts` | `instrument_id` + `taxonomy` + `tag` + `unit` + `period_start` + `period_end` + `accession` | `value`, `form`, `filed`, `fy`, `fp`, `frame`. Solo los tags del mapa de conceptos; el JSON completo queda en `raw_responses` | MVP |
+| `financials` | `instrument_id` + `period_type` + `period_end` + `concept` | `period_type` (Q / FY / TTM), `period_start`, `fiscal_year`, `fiscal_quarter`, `value`, `source_tag`, `derived` (sí/no), `filed` | MVP |
+| `fundamental_metrics` | `instrument_id` + `period_type` + `period_end` + `metric` | `value`. Ratios que no dependen del precio: márgenes, ROE, rotaciones, crecimiento | MVP |
+| `scores` | `instrument_id` + `period_end` + `score` | `value`, `details` (JSON con el resultado de cada criterio) | Fase 2 |
+
+Los múltiplos de valoración (P/E, EV/EBITDA…) no se guardan por periodo porque dependen del precio de cada día. Se calculan al vuelo: precio del día ÷ métrica TTM vigente en esa fecha. Su último valor queda en el snapshot.
+
+#### Analistas, eventos y flujos *(fase 2)*
+
+| Tabla | Llave | Columnas principales |
+|-------|-------|----------------------|
+| `analyst_recommendations` | `instrument_id` + `period` | `strong_buy`, `buy`, `hold`, `sell`, `strong_sell` |
+| `price_targets` | `instrument_id` + `as_of` | `low`, `mean`, `median`, `high`, `analysts` |
+| `estimates` | `instrument_id` + `as_of` + `period` | `eps_avg`, `eps_low`, `eps_high`, `revenue_avg`, `analysts` |
+| `earnings` | `instrument_id` + `period_end` | `report_date`, `eps_actual`, `eps_estimate`, `surprise_pct` |
+| `calendar_events` | `instrument_id` + `date` + `type` | `type` (earnings / ex-dividendo / pago / split), `details` |
+| `insider_transactions` | `instrument_id` + id del proveedor | `filing_date`, `transaction_date`, `name`, `title`, `code`, `shares`, `price`, `value`, `shares_after` |
+| `institutional_holdings` | `instrument_id` + `report_date` + `holder` | `shares`, `value`, `pct_outstanding`, `change` |
+| `short_interest` | `instrument_id` + `settlement_date` | `short_shares`, `pct_float`, `days_to_cover` |
+| `news` | `url` | `instrument_id`, `published_at`, `headline`, `summary`, `publisher` |
+
+Todas llevan además `source` y `loaded_at`.
+
+#### Macro
+
+| Tabla | Llave | Columnas principales | Fase |
+|-------|-------|----------------------|------|
+| `macro_series` | `series_id` | `name`, `units`, `frequency`, `source` | MVP (solo tasa libre de riesgo); completo en fase 2 |
+| `macro_observations` | `series_id` + `date` | `value` | Igual |
+
+#### Datos del usuario
+
+| Tabla | Llave | Columnas principales | Fase |
+|-------|-------|----------------------|------|
+| `watchlist_items` | `instrument_id` | `added_at`, `notes` | Fase 2 |
+| `tags`, `watchlist_item_tags` | `id` / `item` + `tag` | `name`, `color` | Fase 2 |
+| `saved_screens` | `id` | `name`, `filters`, `columns`, `sort` (JSON) | Fase 2 |
+| `dcf_scenarios` | `id` | `instrument_id`, `name`, `assumptions` y `result` (JSON), `created_at` | Fase 2 |
+| `metrics_snapshot` | `instrument_id` + `as_of` | `metrics` (JSON con el último valor de cada métrica y señal) | Fase 2 |
+| Portafolio y alertas | — | Se diseñan al iniciar la fase 3 | Fase 3 |
+
+#### Operación
+
+| Tabla | Llave | Columnas principales | Fase |
+|-------|-------|----------------------|------|
+| `raw_responses` | `id` | `provider`, `endpoint`, `params`, `instrument_id`, `fetched_at`, `status`, `payload` (comprimido) | MVP |
+| `api_calls` | `id` | `provider`, `endpoint`, `ts`, `status`, `latency_ms`. Alimenta el uso de cuota | MVP |
+| `data_freshness` | `instrument_id` + `dataset` | `last_success_at`, `last_attempt_at`, `last_error`, `source` | MVP |
+| `data_issues` | `id` | `instrument_id`, `dataset`, `check`, `details`, `detected_at`, `resolved` | MVP |
+| `job_runs` | `id` | `job`, `started_at`, `finished_at`, `status`, `stats` (JSON), `error` | Fase 2 |
+| `job_requests` | `id` | `job`, `params`, `requested_at`, `picked_at`, `done_at` | Fase 2 |
+
+#### Retención y tamaño
+
+| Datos | Retención |
+|-------|-----------|
+| `raw_responses` | Última respuesta por proveedor + endpoint + parámetros, más 30 días |
+| `api_calls` | 90 días |
+| `news` | 90 días |
+| `metrics_snapshot` | 1 año (permite alertas por cambio de señal) |
+| Todo lo demás | Sin borrar |
+
+Tamaño esperado: del orden de 1 GB o menos con ~100 tickers en la lista y algunos cientos consultados. El mayor volumen son `xbrl_facts` y `raw_responses`.
+
+### 3.3 Etapas del pipeline
+
+```
+1. Extraer      proveedor → respuesta cruda → raw_responses
+2. Validar      esquema (Pydantic) + controles de calidad (5.6) → data_issues
+3. Normalizar   al formato interno (precios; hechos XBRL → financials)
+4. Guardar      upsert idempotente
+5. Derivar      financials → fundamental_metrics → scores → metrics_snapshot
+6. Registrar    data_freshness, api_calls, job_runs
+```
+
+La misma secuencia corre en el job diario (lista de interés) y en la consulta bajo demanda (cualquier otro ticker).
+
+### 3.4 Precios y acciones corporativas
+
+- **Carga inicial:** historial completo disponible (ideal 20 años), en una llamada por ticker.
+- **Actualización diaria:** últimos 10 días hábiles, para cubrir feriados y correcciones del proveedor.
+- **Split o dividendo nuevo:** si aparece uno en esa ventana, se vuelve a descargar el historial completo del ticker, porque el proveedor reajusta toda la serie hacia atrás.
+- **Benchmarks** (SPY, QQQ, DIA, IWM y los 11 ETFs sectoriales): se actualizan siempre, estén o no en la lista.
+- **Días esperados:** el calendario de NYSE (`pandas_market_calendars`) define qué días deben existir.
+
+### 3.5 Fundamentales (SEC XBRL)
+
+**Flujo:**
+1. `company_tickers.json`: mapeo ticker ↔ CIK (semanal).
+2. `submissions/CIK##########.json`: lista de filings. Se sigue solo si hay un 10-K o 10-Q (o enmienda /A) más reciente que el último procesado.
+3. `api/xbrl/companyfacts/CIK##########.json`: todos los hechos XBRL de la empresa.
+4. **Filtrar:** formas 10-K, 10-Q y sus enmiendas; unidades USD, USD/acción y acciones; solo los tags del mapa de conceptos más los de `dei`.
+5. **Clasificar cada hecho por duración:** ~3 meses (trimestre), ~6 o ~9 meses (acumulado del año), ~12 meses (anual) o instantáneo (saldo de balance).
+6. **Construir periodos:**
+   - Trimestre: el hecho de 3 meses si existe. Si no, acumulado − acumulado anterior; el flujo de efectivo de los 10-Q casi siempre viene acumulado.
+   - Q4 = anual − acumulado a 9 meses.
+   - TTM = suma de 4 trimestres (flujos) o último trimestre (saldos). EPS TTM = suma de los 4 EPS diluidos trimestrales.
+7. **Varios valores para un mismo periodo:** se muestra el del filing más reciente. Se guarda `filed` para reconstruir la versión point-in-time en la fase 3.
+8. **Conceptos derivados** cuando la empresa no los reporta: `utilidad bruta = ingresos − costo de ventas`, `EBITDA = EBIT + D&A`, `deuda total = deuda LP + porción circulante + préstamos CP`, etc.
+
+**Trampas conocidas:**
+- En `companyfacts`, `fy` y `fp` corresponden al filing, no al periodo del hecho: un 10-K trae comparativos de años anteriores con el año del filing. Los periodos se identifican por `start` y `end`.
+- Años fiscales no calendario (cierre en enero, junio, septiembre…): el trimestre fiscal se calcula con el `fiscal_year_end` del perfil.
+- Cambios de tag con el tiempo (ej. la adopción de `RevenueFromContractWithCustomer…` con ASC 606 en 2018): las prioridades del mapa cubren la serie completa.
+- Emisores extranjeros que presentan 20-F con IFRS no tienen 10-Q ni tags `us-gaap`; ver la decisión en 3.9.
+
+**Mapa de conceptos** (archivo versionado en el repo, `normalization/concepts.yaml`):
+
+```yaml
+revenue:
+  type: flow            # se suma para TTM
+  tags:
+    - RevenueFromContractWithCustomerExcludingAssessedTax
+    - Revenues
+    - SalesRevenueNet
+net_income:
+  type: flow
+  tags: [NetIncomeLoss, ProfitLoss]
+operating_cash_flow:
+  type: flow
+  tags: [NetCashProvidedByUsedInOperatingActivities]
+capex:
+  type: flow
+  tags: [PaymentsToAcquirePropertyPlantAndEquipment]
+total_assets:
+  type: instant         # saldo al cierre del periodo
+  tags: [Assets]
+diluted_shares:
+  type: shares          # promedio del periodo; no se suma
+  tags: [WeightedAverageNumberOfDilutedSharesOutstanding]
+```
+
+### 3.6 Otros datos
+
+| Fuente | Endpoints / métodos | Notas |
+|--------|---------------------|-------|
+| Finnhub | `/stock/profile2`, `/stock/peers`, `/stock/recommendation`, `/stock/earnings`, `/calendar/earnings`, `/stock/insider-transactions`, `/company-news` | El calendario es una sola llamada por rango de fechas para todos los tickers. Qué entra en el plan gratis se confirma en el spike 0.5 |
+| yfinance | Historial de precios, acciones corporativas, precio objetivo, estimados, institucionales, short interest | Ritmo conservador de peticiones |
+| FRED | `series/observations` | Carga inicial completa; después, incremental desde la última fecha guardada |
+
+### 3.7 Política de frescura
+
+| Dataset | Lista de interés | Fuera de la lista (bajo demanda) |
+|---------|------------------|----------------------------------|
+| Precios | Job diario | Se refresca si el último dato es anterior al último cierre hábil |
+| Fundamentales | El job diario revisa `submissions` | Al consultar, si la última revisión tiene más de 24 h, se revisa `submissions`; `companyfacts` solo se descarga si hay filing nuevo |
+| Perfil y pares | Semanal | 30 días |
+| Analistas, precio objetivo, estimados | Diario | 24 h |
+| Calendario e insiders | Diario | 24 h |
+| Institucionales y short interest | Semanal | 7 días |
+| Noticias | Diario, y al abrir la ficha si pasaron más de 6 h | 6 h |
+| Macro | Diario | — |
+
+### 3.8 Presupuesto de llamadas (job diario con 100 tickers)
+
+| Proveedor | Llamadas aprox. | Límite | Ritmo usado | Tiempo |
+|-----------|-----------------|--------|-------------|--------|
+| yfinance | ~115 (100 + 15 benchmarks) | No publicado | 1 cada 1–2 s | 2–4 min |
+| SEC | 100 `submissions` + `companyfacts` solo con filing nuevo (0–30 al día, más en temporada de reportes) | 10/s | 5/s | < 1 min |
+| Finnhub | ~400 (4 endpoints × 100) + 1 calendario | 60/min | 50/min | ~8 min |
+| FRED | ~20 series | 120/min | 60/min | Segundos |
+
+Total: unos 10–15 minutos por día. La primera consulta de un ticker nuevo usa ~6–10 llamadas y tarda entre 5 y 15 segundos.
+
+### 3.9 Decisiones de la sección 3
+
+| Pregunta | Decisión |
+|----------|----------|
+| Emisores extranjeros (20-F / IFRS, ej. ADRs) | Solo precio, técnico y riesgo: se muestran Resumen, Gráfica y Riesgo, y los fundamentales aparecen como "no disponibles (reporta 20-F)". Se puede ampliar más adelante |
+
+---
+
+## 4. Fases, entregables y roadmap
+
+### 4.1 Vista general
+
+```
+Fase 0          Fase 1 (MVP)          Fase 2                     Fase 3
+Preparación ──▶ Ficha de empresa ──▶ Lista de interés,      ──▶ Portafolio, alertas,
+                bajo demanda          screener, valoración,      backtesting
+                                      sentimiento, macro
+```
+
+Tamaño relativo de cada entregable, en días de trabajo enfocado: **S** ≈ 1–3 · **M** ≈ 4–8 · **L** ≈ 9–15. Es una estimación gruesa que se ajusta al cerrar la fase 0.
+
+### 4.2 Fase 0 — Preparación
+
+Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y systemd activo en WSL. **Docker no está instalado.**
+
+| # | Entregable | Tamaño | Criterio de terminado |
+|---|-----------|--------|-----------------------|
+| 0.1 | Mover el proyecto a `~/projects/S15`, inicializar git y crear el repo privado en GitHub | S | Repo con `PLAN.md` y primer commit |
+| 0.2 | Instalar Docker Engine en WSL y comprobar que los contenedores siguen corriendo con todas las terminales cerradas (ver 6.3) | S | `docker compose version` funciona y un contenedor de prueba sigue activo tras cerrar las terminales |
+| 0.3 | Esqueleto: `backend/` (uv, FastAPI con `/health`), `frontend/` (Vite + React + TS), `docker-compose.yml` con `db`, `api` y `worker` | S | `docker compose up` levanta los 3 servicios y el frontend muestra el estado de `/health` |
+| 0.4 | Calidad: Ruff, mypy, ESLint, Prettier, pytest, Vitest y GitHub Actions | S | El CI corre en cada push y pasa |
+| 0.5 | Spike de APIs: obtener las keys (FRED, Finnhub, Alpaca o Tiingo) y probar cada endpoint del plan | S | Tabla de cobertura confirmada que reemplaza al Anexo A |
+| 0.6 | Spike XBRL: descargar `companyfacts` de la muestra de validación (5.3) y probar el mapa de conceptos | M | `concepts.yaml` v0 reconstruye ingresos, utilidad neta, FCF y activos de toda la muestra |
+
+### 4.3 Fase 1 — MVP: ficha de empresa
+
+| # | Entregable | Tamaño |
+|---|-----------|--------|
+| 1.1 | Modelo de datos del MVP y migraciones (tablas marcadas MVP en 3.2) | M |
+| 1.2 | Proveedores yfinance, SEC y FRED, con limitador, reintentos, respaldo y `raw_responses` | M |
+| 1.3 | Normalización XBRL: trimestres, años, TTM, Q4 derivado y conceptos derivados | L |
+| 1.4 | Analytics: indicadores técnicos (B), ratios (D) y riesgo (E), con pruebas de referencia | M |
+| 1.5 | API: búsqueda, resumen, precios + indicadores, financieros, ratios, riesgo, estado de datos | M |
+| 1.6 | Frontend base: layout, búsqueda, tema claro/oscuro, formato numérico, componentes (KPI, tabla, gráficas) | M |
+| 1.7 | Frontend: ficha con las pestañas Resumen, Gráfica, Financieros, Ratios y Riesgo, más la vista Estado de datos | L |
+
+**Criterio de terminado de la fase:**
+- Cualquier acción de EUA que reporte 10-K/10-Q muestra sus 5 pestañas. Las que reportan 20-F muestran Resumen, Gráfica y Riesgo, con los fundamentales marcados como no disponibles.
+- Las cifras de la muestra de validación (5.3) cuadran dentro de las tolerancias (5.4).
+- La primera carga de un ticker nuevo tarda menos de 15 s y la carga con caché menos de 1 s.
+
+### 4.4 Fase 2 — Lista de interés y análisis completo
+
+| # | Entregable | Tamaño |
+|---|-----------|--------|
+| 2.1 | Lista de interés (agregar, quitar, etiquetas) + worker con jobs, recuperación, botón "Actualizar ahora" y snapshot | M |
+| 2.2 | Screener: filtros, presets, filtros guardados y treemap | M |
+| 2.3 | Scores: Piotroski, Altman Z y Z″ | S |
+| 2.4 | Valoración: DCF con sensibilidad, DCF inverso, múltiplos históricos, Graham, DDM, football field y escenarios guardados | L |
+| 2.5 | Proveedor Finnhub + pares + comparador | M |
+| 2.6 | Sentimiento y eventos: analistas, precio objetivo, sorpresas, estimados, insiders, institucionales, short interest, noticias y calendario | L |
+| 2.7 | Macro y dashboard de mercado | M |
+| 2.8 | Técnico avanzado: soportes y resistencias, Fibonacci, marcadores de eventos en la gráfica | S |
+
+**Criterio de terminado de la fase:**
+- La lista de interés se actualiza sola cada día hábil durante 2 semanas seguidas, sin intervención.
+- Los módulos F a L están visibles y probados.
+
+### 4.5 Fase 3 — Portafolio, alertas y backtesting
+
+| # | Entregable | Tamaño |
+|---|-----------|--------|
+| 3.1 | Portafolio: transacciones, posiciones, P&L, asignación, métricas de riesgo y dividendos | L |
+| 3.2 | Alertas (el canal de notificación se decide al iniciar la fase) | M |
+| 3.3 | Datos point-in-time y backtesting | L |
+| 3.4 | Sentimiento de noticias con NLP y Beneish M-Score | M |
+| 3.5 | Opcionales: migrar a un VPS, agregar un proveedor de pago | S cada uno |
+
+### 4.6 Dependencias clave
+
+- **1.3 (normalización XBRL)** es el entregable de mayor riesgo: de él dependen los módulos D, F, G, H e I. Por eso el spike 0.6 va antes.
+- **2.1 (lista de interés + worker)** habilita el screener (2.2), el dashboard (2.7) y las alertas (3.2).
+- **2.5 (Finnhub)** habilita sentimiento y eventos (2.6).
+- **3.3 (backtesting)** necesita que la normalización guarde `filed` desde la fase 1 (ya previsto en 1.3).
+
+### 4.7 Definición de terminado (cada entregable)
+
+- Pruebas nuevas pasando y CI en verde.
+- Todo cálculo nuevo tiene una prueba de referencia (sección 5).
+- Endpoints documentados en OpenAPI.
+- `PLAN.md` actualizado si cambió alguna decisión.
+
+### 4.8 Riesgos
+
+| Riesgo | Impacto | Mitigación |
+|--------|---------|-----------|
+| yfinance se rompe o bloquea | Sin precios | Respaldo Alpaca/Tiingo configurado desde la fase 1 |
+| Cambian los límites o la cobertura de un plan gratuito | Faltan datos | Proveedores intercambiables, vista Estado de datos, opción de pago |
+| La normalización XBRL es más compleja de lo previsto | Retrasa la fase 1 | Spike 0.6, muestra de validación, FMP como respaldo de fundamentales |
+| El alcance crece sobre la marcha | Retrasos | Fases cerradas; las ideas nuevas van a la fase 3 o a una lista de pendientes |
+
+### 4.9 Decisiones de la sección 4
+
+| Pregunta | Decisión |
+|----------|----------|
+| Fechas en el roadmap | Sin fechas: solo orden de entregables y tamaño relativo (S/M/L), que se recalibra al terminar la fase 0 |
+
+---
+
+## 5. Pruebas y validación de cálculos
+
+### 5.1 Niveles de prueba
+
+| Nivel | Qué cubre | Herramienta | Cuándo corre |
+|-------|-----------|-------------|--------------|
+| Unitarias | Fórmulas con datos pequeños y resultado conocido (CAGR, Sharpe, drawdown, DCF calculado a mano) | pytest | Cada push (CI) |
+| Referencia | Indicadores técnicos vs. TA-Lib | pytest + TA-Lib (solo en desarrollo) | CI |
+| Golden de normalización | `companyfacts` congelados de la muestra → estados financieros esperados, verificados a mano contra los 10-K | pytest + fixtures | CI |
+| Proveedores | Parseo y manejo de errores (429, respuesta vacía, formato inesperado) con respuestas grabadas | pytest-recording | CI |
+| API | Endpoints contra una base PostgreSQL de prueba | pytest + TestClient + Postgres en Docker | CI |
+| Frontend | Formato de números y lógica de componentes clave | Vitest | CI |
+| Extremo a extremo *(opcional)* | Buscar ticker → ver pestañas; agregar a la lista → screener | Playwright | Antes de cerrar cada fase |
+| Humo contra APIs reales | Que cada proveedor siga respondiendo con el formato esperado | Job semanal del worker | Semanal; el resultado aparece en Estado de datos |
+
+En CI nunca se llama a APIs reales.
+
+### 5.2 Validación contra fuentes externas
+
+- **Estados financieros:** ingresos, utilidad neta, EPS diluido, CFO, CapEx, activo total y capital contable de la muestra, contra los 10-K/10-Q originales.
+- **Ratios:** contra un sitio financiero público. Si una diferencia supera la tolerancia, se revisa y se documenta cuando se debe a una definición distinta (ej. EV con o sin arrendamientos).
+- **Beta y volatilidad:** contra Yahoo Finance, con tolerancia amplia porque la metodología varía.
+- **Indicadores técnicos:** contra TA-Lib, más una revisión visual en una plataforma de gráficas.
+
+### 5.3 Muestra de validación
+
+| Empresa | Qué prueba |
+|---------|-----------|
+| Apple (AAPL) | Año fiscal que cierra en septiembre; recompras grandes |
+| Microsoft (MSFT) | Año fiscal que cierra en junio |
+| NVIDIA (NVDA) | Año fiscal que cierra en enero; split 10:1 en 2024 |
+| Walmart (WMT) | Año fiscal que cierra en enero; split 3:1 en 2024 |
+| Amazon (AMZN) | Sin dividendos; split 20:1 en 2022 |
+| Coca-Cola (KO) | Dividendos estables (payout, DDM) |
+| JPMorgan (JPM) | Banco: los ratios que no aplican deben salir N/A |
+| Exxon Mobil (XOM) | Ciclo de commodities, capital intensivo |
+| McDonald's (MCD) | Capital contable negativo: ROE y P/B N/A |
+| Una empresa con pérdidas | EPS negativo: P/E N/A (se elige en el spike 0.6) |
+| Un IPO reciente | Historial corto: CAGR e indicadores largos N/A (se elige en el spike 0.6) |
+| Taiwan Semiconductor (TSM) | ADR que reporta 20-F: fundamentales no disponibles; precio y riesgo normales |
+
+### 5.4 Tolerancias
+
+| Comparación | Tolerancia |
+|-------------|-----------|
+| Estados financieros vs. 10-K/10-Q | Exacto, salvo redondeo a la unidad reportada |
+| Indicadores vs. TA-Lib | 1e-6, después del periodo de calentamiento |
+| DCF y fórmulas vs. cálculo a mano | 1e-6 |
+| Ratios vs. sitio externo | ±2 %, o diferencia documentada |
+| Beta vs. Yahoo Finance | ±0.15 |
+| Volatilidad anualizada vs. Yahoo Finance | ±2 puntos porcentuales |
+
+### 5.5 Casos borde con prueba obligatoria
+
+- EPS ≤ 0 → P/E y PEG = N/A, con el motivo.
+- Capital contable ≤ 0 → ROE y P/B = N/A.
+- Denominador cero o faltante en cualquier ratio → N/A; nunca infinito ni error.
+- Historial más corto que la ventana (SMA200 con 150 días, CAGR a 5 años con 3 años de datos) → N/A.
+- Split o dividendo nuevo → la serie de precios se recarga y queda continua.
+- Año fiscal no calendario y cambio de año fiscal.
+- Q4 derivado y flujo de efectivo acumulado de los 10-Q.
+- Un filing enmendado (10-K/A) reemplaza los valores.
+- Tag XBRL no mapeado → concepto vacío y registro en `data_issues`, sin romper la ficha.
+- Emisor que reporta 20-F → pestañas de fundamentales con el aviso "no disponibles (reporta 20-F)"; Resumen, Gráfica y Riesgo funcionan normal.
+- Proveedor caído → se usa el respaldo; si todos fallan, se muestran los últimos datos guardados con su fecha.
+- Día feriado → el job no corre y no marca error.
+
+### 5.6 Controles de calidad en producción
+
+Corren en cada carga. Los resultados van a `data_issues` y a la vista Estado de datos.
+
+- **Precios:** `high ≥ máx(open, close)`, `low ≤ mín(open, close)`, precios > 0, volumen ≥ 0, días hábiles faltantes según el calendario de NYSE, y saltos diarios > 50 % sin split registrado.
+- **Fundamentales:** `activo total ≈ pasivo total + capital contable` (±1 %), periodos duplicados o faltantes, cambios de signo inesperados.
+- **Frescura:** datos de la lista de interés con más de 1 día hábil de atraso.
+
+### 5.7 Cobertura de pruebas
+
+- `analytics/` y `normalization/`: ≥ 90 %.
+- Resto del backend: ≥ 75 %.
+- Frontend: la lógica (formato, transformaciones) cubierta; los componentes visuales sin meta de cobertura.
+
+---
+
+## 6. Despliegue y operación
+
+### 6.1 Entornos
+
+| Entorno | Cómo corre | Uso |
+|---------|-----------|-----|
+| Desarrollo | `db` en Docker; `api` con recarga automática y `worker` desde la terminal; frontend con el servidor de Vite | Programar |
+| Uso diario (local) | `docker compose up -d` con los 3 servicios; `api` sirve el frontend compilado | Usar la app |
+| Nube *(opcional, etapa 2)* | El mismo `docker-compose.yml` en un VPS | Si se decide más adelante |
+
+Desarrollo y uso diario usan bases de datos separadas, para no mezclar datos de prueba con los reales.
+
+### 6.2 Servicios de Docker Compose
+
+| Servicio | Imagen | Detalles |
+|----------|--------|----------|
+| `db` | PostgreSQL oficial | Volumen persistente, healthcheck, puerto expuesto solo en `localhost` |
+| `api` | Imagen propia (backend + frontend compilado) | Aplica migraciones al arrancar (`alembic upgrade head`), espera a que `db` esté sana, `restart: unless-stopped` |
+| `worker` | La misma imagen que `api`, con otro comando | Jobs programados, `restart: unless-stopped` |
+
+La imagen se construye en dos etapas: una de Node compila el frontend y otra de Python copia ese resultado junto con el backend. Un `Makefile` agrupa los comandos comunes: `up`, `down`, `logs`, `backup`, `restore`, `test`.
+
+### 6.3 Docker en WSL
+
+Docker no está instalado hoy. El job diario necesita que los contenedores estén corriendo a las 18:30 de Nueva York; las dos opciones difieren justo en eso:
+
+| Opción | Ventaja | Desventaja |
+|--------|---------|------------|
+| Docker Desktop (Windows, con integración WSL) | Arranca con Windows y mantiene los contenedores activos mientras la computadora esté encendida | Más pesado; corre como aplicación de Windows |
+| Docker Engine dentro de WSL (con systemd, que ya está activo) | Ligero; todo vive en Linux | WSL puede apagarse cuando no hay terminales abiertas; el job se recuperaría al volver a abrirlo |
+
+**Decisión: Docker Engine dentro de WSL.** Para que el job diario corra aunque no haya terminales abiertas:
+1. Activar el servicio `docker` con systemd para que arranque junto con WSL.
+2. En el entregable 0.2, comprobar si WSL sigue activo con todas las terminales cerradas. Si se apaga, ajustar la configuración de inactividad de WSL o agregar una tarea de Windows que inicie WSL al iniciar sesión.
+3. Como último recurso, la recuperación del worker (2.3) corre los jobs perdidos en cuanto WSL vuelve a arrancar.
+
+### 6.4 Configuración
+
+- `.env` (fuera de git): `DATABASE_URL`, API keys, `SEC_USER_AGENT`, zona horaria de los jobs, `BACKUP_COPY_DIR` (carpeta de Windows para la copia de respaldos).
+- `config/providers.yaml`: prioridad de proveedores (2.4).
+- `normalization/concepts.yaml`: mapa XBRL (3.5).
+- Settings con pydantic-settings. Si falta una variable obligatoria, la app no arranca y lo dice con un mensaje claro.
+
+### 6.5 Respaldos y restauración
+
+- Job semanal con `pg_dump` comprimido; se conservan los últimos 8.
+- Lo crítico son los datos del usuario (lista, filtros, escenarios y, en fase 3, portafolio). Los datos de mercado se pueden volver a descargar.
+- La restauración (`pg_restore`) queda documentada en el README y se prueba una vez al cerrar la fase 1.
+- **Copia fuera de WSL:** cada respaldo se copia también a una carpeta de Windows (`BACKUP_COPY_DIR`, montada como volumen en el `worker`). Si esa carpeta se sincroniza con un servicio en la nube, como OneDrive, los respaldos quedan también fuera de la computadora.
+
+### 6.6 Actualizar la aplicación
+
+```bash
+make backup               # respaldo antes de actualizar
+git pull
+docker compose build
+docker compose up -d      # las migraciones se aplican al arrancar
+```
+
+**Para revertir:** volver al commit anterior y reconstruir. Si la migración cambió el esquema, `alembic downgrade` o restaurar el respaldo previo.
+
+### 6.7 Monitoreo
+
+- Vista Estado de datos (2.11).
+- Aviso visible en la app si el último job falló o los datos de la lista están atrasados.
+- Logs con `docker compose logs api worker`, con rotación por tamaño configurada en Docker.
+- Notificaciones fuera de la app: se definen junto con las alertas de la fase 3.
+
+### 6.8 Mantenimiento
+
+| Tarea | Frecuencia |
+|-------|-----------|
+| Revisar Estado de datos | Semanal, o cuando aparezca el aviso |
+| Actualizar dependencias (Dependabot en GitHub) | Mensual |
+| Revisar límites y cambios de los proveedores | Trimestral, o cuando falle la prueba de humo semanal |
+| Probar la restauración de un respaldo | Semestral |
+
+### 6.9 Guía de incidentes
+
+| Síntoma | Causa probable | Acción |
+|---------|---------------|--------|
+| Los precios no se actualizan; yfinance devuelve 429 o vacío | Bloqueo o cambio en Yahoo | Subir Alpaca/Tiingo en `providers.yaml`; revisar la versión de yfinance |
+| La SEC responde 403 | Falta o es inválido el `User-Agent` | Revisar `SEC_USER_AGENT` en `.env` |
+| El job no corrió | Computadora o Docker apagados | Se recupera solo al arrancar; o usar "Actualizar ahora" |
+| Un concepto financiero sale vacío | Tag XBRL no mapeado | Revisar `data_issues`, agregar el tag a `concepts.yaml` y reprocesar desde `raw_responses` |
+| La base de datos crece de más | No se está aplicando la retención | Revisar el job de mantenimiento y la retención (3.2) |
+
+### 6.10 Costos
+
+| Concepto | Costo |
+|----------|-------|
+| APIs en plan gratuito | $0 |
+| Repositorio privado en GitHub | $0 |
+| Docker Engine | $0 |
+| *Opcional:* VPS | ~US$5–10/mes |
+| *Opcional:* FMP Starter | ~US$29/mes |
+
+### 6.11 Migración a la nube (si se decide)
+
+1. Crear un VPS e instalar Docker.
+2. Clonar el repo y copiar `.env`.
+3. Restaurar el último respaldo.
+4. Instalar Tailscale y cerrar el firewall a todo lo que no venga de Tailscale.
+5. Configurar los respaldos hacia fuera del servidor.
+
+### 6.12 Decisiones de la sección 6
+
+| Pregunta | Decisión |
+|----------|----------|
+| Docker Desktop o Docker Engine en WSL | Docker Engine en WSL, con las medidas de 6.3 para que el job corra con las terminales cerradas |
+| Copia de respaldos fuera de WSL | Copia automática a una carpeta de Windows (6.5) |
+
+Sin preguntas abiertas en esta sección.
+
+---
+
+## Anexo A — Fuentes de datos (investigación del 2026-11-20)
+
+| Fuente | Uso en el proyecto | Límite del plan gratuito |
+|--------|--------------------|--------------------------|
+| **SEC EDGAR** (`data.sec.gov`) | Estados financieros, acciones, perfil, filings, insiders, 13F | Sin API key; 10 peticiones/s; `User-Agent` con contacto obligatorio; bulk `companyfacts.zip` y `submissions.zip` regenerados cada noche |
+| **yfinance** (no oficial) | Precios, dividendos, splits, precios objetivo, short interest | Sin límites publicados; errores 429 frecuentes; puede romperse |
+| **Financial Modeling Prep** | Respaldo de fundamentales y ratios | 250 peticiones/día, 500 MB cada 30 días, datos EOD, 5 años |
+| **Finnhub** | Analistas, sorpresas, calendario, insiders, noticias, pares | 60 peticiones/min, principalmente EUA |
+| **Alpaca** | Respaldo de precios (feed IEX) | 200 peticiones/min, historia desde 2016, sin los últimos 15 min |
+| **Tiingo** | Respaldo de precios EOD | 50/hora, 1,000/día, 1 GB/mes |
+| **FRED** | Macro y tasa libre de riesgo | 120 peticiones/min con API key gratuita |
+| **Alpha Vantage** | Respaldo de noticias e indicadores | 25 peticiones/día |
+
+Los límites cambian con frecuencia; hay que verificarlos en la página oficial antes de implementar.
+
+## Referencias
+
+- [Piotroski F-Score — Wikipedia](https://en.wikipedia.org/wiki/Piotroski_F-score) · [YCharts](https://ycharts.com/glossary/terms/piotroski_f_score)
+- [Altman Z-Score — Wikipedia](https://en.wikipedia.org/wiki/Altman_Z-score) · [Wall Street Prep](https://www.wallstreetprep.com/knowledge/altman-z-score)
+- [Indicadores técnicos — Britannica](https://www.britannica.com/money/technical-indicator-types)
+- [Categorías de ratios financieros — NISM](https://www.nism.ac.in/2023/12/financial-ratios/)
+- [EDGAR APIs — SEC](https://www.sec.gov/page/sec-api-documentation)
+- [Finnhub — precios y planes](https://finnhub.io/pricing)
