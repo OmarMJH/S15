@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  abbreviate,
+  EMPTY,
+  formatChange,
+  formatDate,
+  formatFull,
+  formatValue,
+  trend,
+} from './format'
+
+// Intl usa espacios no separables; se normalizan para comparar.
+const n = (s: string) => s.replace(/\s/g, ' ')
+
+describe('abbreviate', () => {
+  it('usa B para miles de millones, M y K', () => {
+    expect(abbreviate(1_234_567_890)).toBe('1.2 B')
+    expect(abbreviate(350_000_000)).toBe('350.0 M')
+    expect(abbreviate(12_300)).toBe('12.3 K')
+    expect(abbreviate(3_400_000_000_000)).toBe('3.4 T')
+    expect(abbreviate(-2_500_000)).toBe('-2.5 M')
+  })
+
+  it('no abrevia valores menores a mil', () => {
+    expect(abbreviate(999)).toBe('999')
+    expect(abbreviate(1.234)).toBe('1.23')
+  })
+})
+
+describe('formatValue', () => {
+  it('moneda abreviada y con centavos para montos chicos', () => {
+    expect(formatValue(2_950_000_000_000, 'currency')).toBe('$3.0 T')
+    expect(formatValue(1_500_000, 'currency')).toBe('$1.5 M')
+    expect(formatValue(342.56, 'currency')).toBe('$342.56')
+    expect(formatValue(-45_000_000, 'currency')).toBe('-$45.0 M')
+  })
+
+  it('porcentaje con 1 decimal, múltiplo con x, ratio, días y por acción', () => {
+    expect(n(formatValue(0.1234, 'percent'))).toBe('12.3 %')
+    expect(n(formatValue(-0.005, 'percent'))).toBe('-0.5 %')
+    expect(formatValue(15.345, 'multiple')).toBe('15.3x')
+    expect(formatValue(1.5, 'ratio')).toBe('1.50')
+    expect(formatValue(45.6, 'days')).toBe('46 días')
+    expect(formatValue(6.08, 'per_share')).toBe('$6.08')
+    expect(formatValue(15_200_000_000, 'shares')).toBe('15.2 B')
+  })
+
+  it('valores faltantes o no finitos', () => {
+    expect(formatValue(null, 'percent')).toBe(EMPTY)
+    expect(formatValue(undefined, 'currency')).toBe(EMPTY)
+    expect(formatValue(Number.POSITIVE_INFINITY, 'multiple')).toBe(EMPTY)
+  })
+})
+
+describe('formatFull', () => {
+  it('muestra la cifra completa para el tooltip', () => {
+    expect(formatFull(1_234_567_890)).toBe('$1,234,567,890')
+    expect(formatFull(15_200_000_000, 'shares')).toBe('15,200,000,000')
+  })
+})
+
+describe('formatChange y trend', () => {
+  it('acompaña el color con signo y flecha', () => {
+    expect(n(formatChange(0.0123))).toBe('▲ +1.2 %')
+    expect(n(formatChange(-0.019))).toBe('▼ -1.9 %')
+    expect(n(formatChange(0))).toBe('■ 0.0 %')
+    expect(formatChange(-6.65, 'per_share')).toBe('▼ -$6.65')
+    expect(trend(null)).toBe('flat')
+  })
+})
+
+describe('formatDate', () => {
+  it('fecha corta en español sin desfase de zona horaria', () => {
+    expect(formatDate('2026-11-20')).toMatch(/^20 nov 2026$/)
+    expect(formatDate(null)).toBe(EMPTY)
+    expect(formatDate('no-es-fecha')).toBe(EMPTY)
+  })
+})

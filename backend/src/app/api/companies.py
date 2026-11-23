@@ -304,7 +304,8 @@ def prices(
     ] = None,
     adjusted: Annotated[bool, Query(description="Ajustar OHLC por dividendos")] = True,
 ) -> PriceSeriesOut:
-    requested = indicators if indicators is not None else DEFAULT_INDICATORS
+    # `indicators=` (vacío) pide cero indicadores; sin el parámetro se usan los de por defecto.
+    requested = [i for i in indicators if i] if indicators is not None else DEFAULT_INDICATORS
     unknown = [i for i in requested if i not in INDICATORS]
     if unknown:
         raise HTTPException(
@@ -440,7 +441,8 @@ def _percentile(current: float | None, history: list[float | None]) -> float | N
     values = [v for v in history if v is not None]
     if current is None or len(values) < 3:
         return None
-    return 100.0 * sum(v <= current for v in values) / len(values)
+    tolerance = 1e-9 * max(1.0, abs(current))  # ruido de punto flotante en series constantes
+    return 100.0 * sum(v <= current + tolerance for v in values) / len(values)
 
 
 def _valuation_history(

@@ -279,3 +279,9 @@ def test_sin_sec_y_luego_configurada(client: TestClient, fakes: Fakes) -> None:
 
     assert after["cik"] == 1
     assert after["fundamentals_available"] is True
+
+
+def test_precios_sin_indicadores(client: TestClient) -> None:
+    body = client.get("/api/companies/DEMO/prices?range=1M&indicators=").json()
+    assert body["indicators"] == {}
+    assert len(body["bars"]) > 15

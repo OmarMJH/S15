@@ -564,8 +564,8 @@ Sin preguntas abiertas en esta sección.
 | Contrato API ↔ frontend | **openapi-typescript** | Tipos de TypeScript generados desde el OpenAPI de FastAPI, sin duplicar modelos a mano. |
 | Gráficas de precio | **TradingView Lightweight Charts v5** | Especializada en velas financieras, con zoom fluido. Desde la v5 trae paneles múltiples (volumen, RSI, MACD). Licencia Apache 2.0, que exige mostrar la atribución a TradingView. |
 | Resto de gráficas | **Apache ECharts** | Una sola librería cubre línea, barras, heatmap, treemap, dispersión, histograma y football field; tema claro y oscuro. |
-| Tablas | **TanStack Table** | Orden, filtros y columnas configurables (screener, estados financieros). |
-| Componentes de UI | **Tailwind CSS** + **shadcn/ui** | Componentes accesibles, modo oscuro, ligeros. |
+| Tablas | **TanStack Table** (v9) | Orden, filtros y columnas configurables (screener, estados financieros). La v9 registra cada función por separado (`tableFeatures`); la tabla de estados financieros es HTML propio porque sus columnas son periodos. |
+| Componentes de UI | **Tailwind CSS** v4 + componentes propios | Componentes accesibles, modo oscuro, ligeros. En la fase 1 bastaron unos pocos componentes propios (pestañas como rutas, grupos de opciones, combobox de búsqueda); shadcn/ui queda como opción si la fase 2 necesita diálogos, popovers o formularios complejos. |
 | Formularios | **React Hook Form** + **Zod** | Supuestos del DCF, filtros del screener. |
 | Ejecución | **Docker Compose** | Todo se levanta con un comando, igual en local que en un servidor. |
 
@@ -995,6 +995,25 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 - Cualquier acción de EUA que reporte 10-K/10-Q muestra sus 5 pestañas. Las que reportan 20-F muestran Resumen, Gráfica y Riesgo, con los fundamentales marcados como no disponibles.
 - Las cifras de la muestra de validación (5.3) cuadran dentro de las tolerancias (5.4).
 - La primera carga de un ticker nuevo tarda menos de 15 s y la carga con caché menos de 1 s.
+
+### 4.3.1 Estado de las fases 0 y 1 (2026-11-23)
+
+| # | Estado | Notas |
+|---|--------|-------|
+| 0.1–0.4 | Hecho | CI en verde en cada push (backend, frontend e imagen Docker). Dependabot mensual sin saltos de versión de Python, Node ni TypeScript. |
+| 0.5 | Pendiente | Requiere obtener las API keys (FRED, Finnhub, Alpaca o Tiingo). yfinance ya se probó con datos reales. |
+| 0.6 | Pendiente | Requiere `SEC_USER_AGENT` en `.env`. La normalización está probada con `companyfacts` sintéticos que reproducen las trampas de 3.5; falta correrla sobre la muestra real (5.3). |
+| 1.1–1.5 | Hecho | 203 pruebas, 95 % de cobertura del backend. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
+| 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
+
+Del criterio de la fase falta validar las cifras de la muestra contra los 10-K reales (5.2–5.4), que depende de 0.6 y de una revisión manual. Con datos reales de Yahoo, la primera carga de AAPL tardó 6.9 s y la carga con caché 0.6 s.
+
+**Decisiones de implementación de la fase 1:**
+- La API vive bajo `/api` y es síncrona (FastAPI corre los endpoints en un pool de hilos); para un solo usuario no hace falta código asíncrono.
+- EPS, DPS y acciones se ajustan por los splits posteriores a la fecha de presentación del filing: la SEC reexpresa los periodos en los filings nuevos, pero los años viejos solo aparecen en filings previos al split. Un split nuevo dispara el recálculo de los fundamentales.
+- `fundamental_metrics` guarda `na_reason` para mostrar cada N/A con su motivo.
+- Las llaves naturales con columnas nulas (`xbrl_facts.period_start`, `data_freshness.instrument_id`) usan `UNIQUE NULLS NOT DISTINCT`.
+- La paleta de las gráficas es la referencia validada para daltonismo y contraste, en claro y oscuro; el mapa de calor de rendimientos usa azul↔rojo con punto medio gris, y cada cambio lleva flecha y signo.
 
 ### 4.4 Fase 2 — Lista de interés y análisis completo
 

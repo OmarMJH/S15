@@ -1,0 +1,37 @@
+import { Navigate, type RouteObject } from 'react-router'
+
+import { AppShell } from './components/layout/AppShell'
+import { CompanyLayout } from './routes/Company'
+import { ChartTab } from './routes/company/ChartTab'
+import { FinancialsTab } from './routes/company/FinancialsTab'
+import { RatiosTab } from './routes/company/RatiosTab'
+import { RiskTab } from './routes/company/RiskTab'
+import { SummaryTab } from './routes/company/SummaryTab'
+import { DataStatus } from './routes/DataStatus'
+import { Home, NotFound } from './routes/Home'
+
+/** Rutas de PLAN.md 2.6 (las de fase 2 y 3 se agregan después). */
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <AppShell />,
+    children: [
+      { index: true, element: <Home /> },
+      {
+        path: 'empresa/:ticker',
+        element: <CompanyLayout />,
+        children: [
+          { index: true, element: <Navigate to="resumen" replace /> },
+          { path: 'resumen', element: <SummaryTab /> },
+          { path: 'grafica', element: <ChartTab /> },
+          { path: 'financieros', element: <FinancialsTab /> },
+          { path: 'ratios', element: <RatiosTab /> },
+          { path: 'riesgo', element: <RiskTab /> },
+          { path: '*', element: <Navigate to="resumen" replace /> },
+        ],
+      },
+      { path: 'datos', element: <DataStatus /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+]

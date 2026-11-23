@@ -29,6 +29,20 @@ make help           # resto de comandos
 
 Bases de datos en el mismo servidor de Postgres: `s15` (uso diario), `s15_dev` (desarrollo) y `s15_test` (pruebas).
 
+### Pruebas y calidad
+
+```bash
+cd backend && uv run pytest --cov && uv run ruff check . && uv run mypy   # requiere `make db`
+cd frontend && pnpm test && pnpm lint && pnpm typecheck
+cd frontend && pnpm gen:api    # regenera los tipos del frontend tras cambiar la API
+```
+
+En las pruebas nunca se llama a APIs reales.
+
+### Configuración de proveedores
+
+En `.env`: `SEC_USER_AGENT` ("Nombre correo@dominio") habilita los fundamentales de la SEC y `FRED_API_KEY` la tasa libre de riesgo. Sin ellos la app funciona con precios, técnico y riesgo, y la vista **Estado de datos** (`/datos`) indica qué falta. La prioridad de proveedores está en `backend/config/providers.yaml`.
+
 ## Estructura
 
 ```

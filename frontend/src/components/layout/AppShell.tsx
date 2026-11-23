@@ -1,0 +1,96 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, NavLink, Outlet } from 'react-router'
+
+import { ApiError, getJson, type Health } from '../../api/client'
+import { useTheme, type ThemePreference } from '../../lib/theme-context'
+import { TickerSearch } from '../search/TickerSearch'
+import { Segmented } from '../ui'
+import { cx } from '../../lib/cx'
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'light', label: 'Claro' },
+  { value: 'system', label: 'Auto' },
+  { value: 'dark', label: 'Oscuro' },
+]
+
+export function HealthStatus() {
+  const { data, error, isPending } = useQuery({
+    queryKey: ['health'],
+    queryFn: async () => {
+      try {
+        return await getJson<Health>('/health')
+      } catch (err) {
+        // 503 trae el detalle (base de datos caída) pero getJson lo trata como error.
+        if (err instanceof ApiError && err.status === 503) {
+          return { status: 'degraded', database: 'error', version: '' } satisfies Health
+        }
+        throw err
+      }
+    },
+    refetchInterval: 30_000,
+  })
+  if (isPending) return <span role="status">Consultando la API…</span>
+  if (error) return <span role="status">API no disponible: {error.message}</span>
+  return (
+    <span role="status" aria-label="Estado del sistema">
+      API {data.status === 'ok' ? '✓ en línea' : '⚠ degradada'} · Base de datos{' '}
+      {data.database === 'ok' ? '✓ conectada' : '✗ sin conexión'}
+      {data.version && ` · v${data.version}`}
+    </span>
+  )
+}
+
+export function AppShell() {
+  const { preference, setPreference } = useTheme()
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-2">
+          <Link to="/" className="flex items-center gap-2 font-semibold text-ink">
+            <img src="/favicon.svg" alt="" className="h-6 w-6" />
+            <span>S15</span>
+          </Link>
+          <div className="order-last w-full sm:order-none sm:w-80">
+            <TickerSearch />
+          </div>
+          <nav className="flex gap-1 text-sm" aria-label="Principal">
+            <NavLink
+              to="/datos"
+              className={({ isActive }) =>
+                cx(
+                  'rounded px-2 py-1',
+                  isActive ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:text-ink',
+                )
+              }
+            >
+              Estado de datos
+            </NavLink>
+          </nav>
+          <div className="ml-auto">
+            <Segmented label="Tema" value={preference} options={THEMES} onChange={setPreference} />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4">
+        <Outlet />
+      </main>
+      <footer className="border-t border-line px-4 py-3 text-xs text-ink-muted">
+        <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2">
+          <HealthStatus />
+          <span>
+            Gráficas de precio con{' '}
+            <a
+              href="https://www.tradingview.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              TradingView Lightweight Charts™
+            </a>
+            . Datos de cierre diario; herramienta de apoyo, no ejecuta operaciones.
+          </span>
+        </div>
+      </footer>
+    </div>
+  )
+}
