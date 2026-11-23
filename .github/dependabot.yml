@@ -13,6 +13,10 @@ updates:
     directory: /frontend
     schedule:
       interval: monthly
+    ignore:
+      # TypeScript 7 no expone la API que usan typescript-eslint y openapi-typescript (PLAN.md 2.2).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       frontend:
         patterns: ["*"]
@@ -29,3 +33,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Cambiar de versión de Python o Node es una decisión deliberada (pyproject, package.json, CI).
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
