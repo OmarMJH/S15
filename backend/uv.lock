@@ -937,6 +937,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
+    { name = "ta-lib" },
     { name = "types-pyyaml" },
 ]
 
@@ -965,6 +966,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "ruff", specifier = ">=0.17.6" },
+    { name = "ta-lib", specifier = ">=0.8.3.post1" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261122" },
 ]
 
@@ -1009,6 +1011,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/48/bb/3d8757f21e9a53d9035c9eb039a777047139a16bfdbedfc7a58241c3d914/starlette-1.10.0.tar.gz", hash = "sha256:b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b", size = 2734356, upload-time = "2026-10-24T15:04:12.342Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl", hash = "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4", size = 80571, upload-time = "2026-10-24T15:04:10.371Z" },
+]
+
+[[package]]
+name = "ta-lib"
+version = "0.8.3.post1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/35/a6/963d25b9b9a496882843fcac207f71b4cff262add6f354f29d7c0cdb17a0/ta_lib-0.8.3.post1-cp313-cp313-macosx_13_0_x86_64.whl", hash = "sha256:ae8e8ad74f377e742cc571a448ab218ab6089aaa7e426b912b5d738690677490", size = 4165763, upload-time = "2026-11-21T18:32:34.789Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/a1/73042ee092befb86de6bc20e135a1a7c6701abe296d76d2aeb9055fe307f/ta_lib-0.8.3.post1-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:a8c9d23c3bb798354737cd7752c75e20d7fc7ac5209d953b286268ee6c88fbab", size = 3992643, upload-time = "2026-11-21T18:32:36.512Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/9b/2d7bd9bcb720a73967cc4eb353b07808aada66b69b9da1cbf2e251ee0825/ta_lib-0.8.3.post1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:5e44a9ab9ee24e269278c36dcb3977b993e67b64e39ea191e07149562cfb1431", size = 4322212, upload-time = "2026-11-21T18:32:38.179Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/67/4355e0802433b070f8861ebdd475d98a36fc2f83496101316ccc6b755793/ta_lib-0.8.3.post1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0c6a553db9c298436e73d1039a0f9d599577d803933317cee86c2c7e4bc2496d", size = 4985934, upload-time = "2026-11-21T18:32:39.959Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/38/d56a2066e7ada42e7fc2d0f0a31ec9f53d11549b0a019937edf4b9071cea/ta_lib-0.8.3.post1-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:f44e83ab88b8319a6cf99c2f606c0de197d1f5ea342eb5f51e9e5adcc85ab229", size = 4375459, upload-time = "2026-11-21T18:32:41.852Z" },
+    { url = "https://files.pythonhosted.org/packages/22/fb/7e9b7d10d14e98a9a3d0dc390af4166f6918c81a3fb7748b3e46141b358a/ta_lib-0.8.3.post1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:2c04672be010ff5778b55b05b1bfb56453b5d567b1fd6a71ffea666a0a4ed515", size = 4700666, upload-time = "2026-11-21T18:32:44.13Z" },
+    { url = "https://files.pythonhosted.org/packages/62/f1/0c8f47f9da99b4dcb4d0a346ccc9a4c560090d9d30ebdd5bce131620e066/ta_lib-0.8.3.post1-cp313-cp313-win32.whl", hash = "sha256:573163f4d76919f55e3522b3c0f3959f44e7a05e094c228ef35774948a0b0e35", size = 3171222, upload-time = "2026-11-21T18:32:48.62Z" },
+    { url = "https://files.pythonhosted.org/packages/79/a4/2a2f1e73302caf8a9fc264ea97b0506361c5985210308e61c65219087468/ta_lib-0.8.3.post1-cp313-cp313-win_amd64.whl", hash = "sha256:5d39c0d6cee150c58969d916c131f410620c9d739abe05a8a80bd1cfb896b284", size = 3731168, upload-time = "2026-11-21T18:32:45.629Z" },
+    { url = "https://files.pythonhosted.org/packages/40/65/a8cf5ab3d60be42633ecd6a67f257b655a1c87df8b3b20df2a9e661e2196/ta_lib-0.8.3.post1-cp313-cp313-win_arm64.whl", hash = "sha256:da2cebb2f6f682241292cfb8b2aff368d2ca2ad702a180b2b6a30407b3003bc6", size = 3215936, upload-time = "2026-11-21T18:32:47.15Z" },
 ]
 
 [[package]]
