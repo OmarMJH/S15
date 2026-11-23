@@ -1,0 +1,168 @@
+# Mapa de tags XBRL (us-gaap) a conceptos estándar (PLAN.md 3.5).
+#
+# type:
+#   flow       se suma para trimestres derivados y TTM (resultados y flujo de efectivo)
+#   instant    saldo al cierre del periodo (balance); TTM = último trimestre
+#   shares     promedio ponderado del periodo; no se suma (TTM = último trimestre)
+#   per_share  por acción (EPS, DPS); se suma para TTM como aproximación estándar
+# tags:    en orden de prioridad; para cada periodo se usa el primero que tenga valor.
+# sum_of:  respaldo si no hay ninguno de `tags`: suma de los componentes disponibles.
+#
+# Los conceptos derivados (gross_profit si no se reporta, ebitda, fcf, total_debt,
+# cash_and_sti, total_liabilities si falta) se calculan en normalization/xbrl.py.
+
+# --- Estado de resultados ---------------------------------------------------------------
+revenue:
+  type: flow
+  tags:
+    - RevenueFromContractWithCustomerExcludingAssessedTax   # ASC 606, desde 2018
+    - Revenues
+    - SalesRevenueNet                                        # antes de 2018
+    - RevenueFromContractWithCustomerIncludingAssessedTax
+    - SalesRevenueGoodsNet
+    - RevenuesNetOfInterestExpense                           # bancos
+cost_of_revenue:
+  type: flow
+  tags:
+    - CostOfGoodsAndServicesSold
+    - CostOfRevenue
+    - CostOfGoodsSold
+    - CostOfServices
+    - CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization
+gross_profit:
+  type: flow
+  tags: [GrossProfit]
+research_development:
+  type: flow
+  tags: [ResearchAndDevelopmentExpense, ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost]
+sga:
+  type: flow
+  tags: [SellingGeneralAndAdministrativeExpense]
+operating_income:
+  type: flow
+  tags: [OperatingIncomeLoss]
+depreciation_amortization:
+  type: flow
+  tags:
+    - DepreciationDepletionAndAmortization
+    - DepreciationAndAmortization
+    - DepreciationAmortizationAndAccretionNet
+    - Depreciation
+interest_expense:
+  type: flow
+  tags: [InterestExpense, InterestExpenseNonoperating, InterestExpenseDebt]
+pretax_income:
+  type: flow
+  tags:
+    - IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest
+    - IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments
+income_tax:
+  type: flow
+  tags: [IncomeTaxExpenseBenefit]
+net_income:
+  type: flow
+  tags: [NetIncomeLoss, ProfitLoss, NetIncomeLossAvailableToCommonStockholdersBasic]
+eps_basic:
+  type: per_share
+  tags: [EarningsPerShareBasic, EarningsPerShareBasicAndDiluted]
+eps_diluted:
+  type: per_share
+  tags: [EarningsPerShareDiluted, EarningsPerShareBasicAndDiluted]
+basic_shares:
+  type: shares
+  tags: [WeightedAverageNumberOfSharesOutstandingBasic, WeightedAverageNumberOfShareOutstandingBasicAndDiluted]
+diluted_shares:
+  type: shares
+  tags: [WeightedAverageNumberOfDilutedSharesOutstanding, WeightedAverageNumberOfShareOutstandingBasicAndDiluted]
+dividends_per_share:
+  type: per_share
+  tags: [CommonStockDividendsPerShareDeclared, CommonStockDividendsPerShareCashPaid]
+
+# --- Balance general --------------------------------------------------------------------
+cash:
+  type: instant
+  tags:
+    - CashAndCashEquivalentsAtCarryingValue
+    - CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents
+    - Cash
+short_term_investments:
+  type: instant
+  tags: [ShortTermInvestments, MarketableSecuritiesCurrent, AvailableForSaleSecuritiesDebtSecuritiesCurrent]
+receivables:
+  type: instant
+  tags: [AccountsReceivableNetCurrent, ReceivablesNetCurrent]
+inventory:
+  type: instant
+  tags: [InventoryNet]
+current_assets:
+  type: instant
+  tags: [AssetsCurrent]
+ppe_net:
+  type: instant
+  tags: [PropertyPlantAndEquipmentNet]
+goodwill:
+  type: instant
+  tags: [Goodwill]
+intangibles:
+  type: instant
+  tags: [IntangibleAssetsNetExcludingGoodwill, FiniteLivedIntangibleAssetsNet]
+total_assets:
+  type: instant
+  tags: [Assets]
+payables:
+  type: instant
+  tags: [AccountsPayableCurrent]
+current_liabilities:
+  type: instant
+  tags: [LiabilitiesCurrent]
+short_term_debt:
+  type: instant
+  tags: [DebtCurrent]
+  sum_of: [LongTermDebtCurrent, ShortTermBorrowings, CommercialPaper]
+long_term_debt:
+  type: instant
+  tags: [LongTermDebtNoncurrent, LongTermDebtAndCapitalLeaseObligations]
+total_liabilities:
+  type: instant
+  tags: [Liabilities]
+liabilities_and_equity:
+  type: instant
+  tags: [LiabilitiesAndStockholdersEquity]
+equity:
+  type: instant
+  tags: [StockholdersEquity, StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest]
+minority_interest:
+  type: instant
+  tags: [MinorityInterest]
+retained_earnings:
+  type: instant
+  tags: [RetainedEarningsAccumulatedDeficit]
+
+# --- Flujo de efectivo (montos pagados en positivo, como los reporta XBRL) ---------------
+operating_cash_flow:
+  type: flow
+  tags: [NetCashProvidedByUsedInOperatingActivities, NetCashProvidedByUsedInOperatingActivitiesContinuingOperations]
+capex:
+  type: flow
+  tags: [PaymentsToAcquirePropertyPlantAndEquipment, PaymentsToAcquireProductiveAssets]
+acquisitions:
+  type: flow
+  tags: [PaymentsToAcquireBusinessesNetOfCashAcquired]
+dividends_paid:
+  type: flow
+  tags: [PaymentsOfDividends, PaymentsOfDividendsCommonStock]
+buybacks:
+  type: flow
+  tags: [PaymentsForRepurchaseOfCommonStock]
+stock_issued:
+  type: flow
+  tags: [ProceedsFromIssuanceOfCommonStock]
+debt_issued:
+  type: flow
+  tags: [ProceedsFromIssuanceOfLongTermDebt]
+debt_repaid:
+  type: flow
+  tags: [RepaymentsOfLongTermDebt]
+sbc:
+  type: flow
+  tags: [ShareBasedCompensation, AllocatedShareBasedCompensationExpense]
