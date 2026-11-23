@@ -48,6 +48,7 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PT", "N", "S"]
 ignore = [
     "RUF001", "RUF002", "RUF003",  # textos en español con caracteres ambiguos (´, –)
     "S101",                        # assert en pruebas
+    "N818",                        # excepciones con nombre descriptivo (RateLimited, NotFound)
 ]
 
 [tool.ruff.lint.per-file-ignores]

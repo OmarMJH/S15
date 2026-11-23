@@ -1,0 +1,141 @@
+"""Carga de precios y acciones corporativas (PLAN.md 3.3 y 3.4).
+
+- Carga inicial: historial completo en una llamada.
+- Actualización: últimos ~10 días hábiles (15 naturales), para cubrir feriados y correcciones.
+- Si aparece un split o dividendo nuevo en esa ventana, se recarga el historial completo:
+  el proveedor reajusta toda la serie hacia atrás.
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.models import CorporateAction, Instrument, PriceDaily
+from app.db.upsert import upsert
+from app.providers.base import AllProvidersFailed, ChainResult, ProviderChain
+from app.providers.registry import PriceProvider
+from app.providers.schemas import PriceHistory
+from app.services import freshness
+from app.services.quality import Issue, check_prices
+
+log = logging.getLogger(__name__)
+
+DATASET = "prices"
+INCREMENTAL_WINDOW = timedelta(days=15)
+
+
+@dataclass
+class PriceRefresh:
+    instrument_id: int
+    provider: str
+    bars: int
+    actions: int
+    full_reload: bool
+    issues: list[Issue] = field(default_factory=list)
+
+
+def last_price_date(session: Session, instrument_id: int) -> date | None:
+    return session.scalar(
+        select(func.max(PriceDaily.date)).where(PriceDaily.instrument_id == instrument_id)
+    )
+
+
+def _known_actions(session: Session, instrument_id: int, since: date) -> set[tuple[date, str]]:
+    rows = session.execute(
+        select(CorporateAction.date, CorporateAction.type).where(
+            CorporateAction.instrument_id == instrument_id, CorporateAction.date >= since
+        )
+    )
+    return {(d, t) for d, t in rows}
+
+
+def refresh_prices(
+    session: Session,
+    chain: ProviderChain[PriceProvider],
+    instrument: Instrument,
+    *,
+    force_full: bool = False,
+    expected_days: Callable[[date, date], list[date]] | None = None,
+) -> PriceRefresh:
+    """Descarga, valida y guarda precios. Si todos los proveedores fallan, registra el error
+    en `data_freshness` y relanza `AllProvidersFailed` (los datos previos quedan intactos)."""
+    last = last_price_date(session, instrument.id)
+    start = None if force_full or last is None else last - INCREMENTAL_WINDOW
+
+    def fetch(since: date | None) -> ChainResult[PriceHistory]:
+        return chain.run(
+            lambda p: p.get_history(instrument.symbol, since, instrument_id=instrument.id)
+        )
+
+    try:
+        result = fetch(start)
+        full_reload = start is None
+        if start is not None:
+            known = _known_actions(session, instrument.id, start)
+            new = [a for a in result.value.actions if (a.date, a.type) not in known]
+            if new:
+                log.info(
+                    "acción corporativa nueva; se recarga el historial completo",
+                    extra={
+                        "symbol": instrument.symbol,
+                        "actions": [a.model_dump(mode="json") for a in new],
+                    },
+                )
+                result = fetch(None)
+                full_reload = True
+    except AllProvidersFailed as exc:
+        freshness.mark_failure(session, instrument.id, DATASET, str(exc))
+        raise
+
+    history = result.value
+    upsert(
+        session,
+        PriceDaily,
+        [
+            {
+                "instrument_id": instrument.id,
+                "date": b.date,
+                "open": b.open,
+                "high": b.high,
+                "low": b.low,
+                "close": b.close,
+                "adj_close": b.adj_close,
+                "volume": b.volume,
+                "source": result.provider,
+            }
+            for b in history.bars
+        ],
+    )
+    upsert(
+        session,
+        CorporateAction,
+        [
+            {
+                "instrument_id": instrument.id,
+                "date": a.date,
+                "type": a.type,
+                "value": a.value,
+                "source": result.provider,
+            }
+            for a in history.actions
+        ],
+    )
+    issues = check_prices(
+        history.bars,
+        [a.date for a in history.actions if a.type == "split"],
+        expected_days=expected_days,
+    )
+    freshness.record_issues(session, instrument.id, DATASET, issues)
+    freshness.mark_success(session, instrument.id, DATASET, result.provider)
+    return PriceRefresh(
+        instrument_id=instrument.id,
+        provider=result.provider,
+        bars=len(history.bars),
+        actions=len(history.actions),
+        full_reload=full_reload,
+        issues=issues,
+    )

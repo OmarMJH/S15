@@ -1,0 +1,9 @@
+# Prioridad de proveedores por tipo de dato (PLAN.md 2.4).
+# Si uno falla (error, 429 o dato vacío) se intenta el siguiente.
+# Los que aún no tienen adaptador (alpaca, tiingo, finnhub, fmp) se ignoran con un aviso.
+precios:        [yfinance, alpaca, tiingo]
+fundamentales:  [sec_edgar]          # + fmp si se contrata
+estimados:      [yfinance]           # + fmp si se contrata
+analistas:      [finnhub, yfinance]
+noticias:       [finnhub]
+macro:          [fred]
