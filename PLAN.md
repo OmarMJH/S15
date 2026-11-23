@@ -555,7 +555,7 @@ Sin preguntas abiertas en esta sección.
 | API | **FastAPI** + Pydantic | Validación y tipado de datos, documentación OpenAPI automática (de ahí se generan los tipos del frontend) y llamadas asíncronas a APIs externas. |
 | Cálculo | **pandas + NumPy**; indicadores técnicos implementados en el proyecto | Son ~15 fórmulas simples. Así no se depende de pandas-ta (anunció que podía archivarse) ni de TA-Lib (requiere una librería en C). TA-Lib se usa solo en pruebas, como referencia. |
 | Calendario bursátil | **pandas_market_calendars** | Días hábiles y feriados de NYSE: saber si hubo mercado y cuál es el último cierre válido. |
-| HTTP y resiliencia | **httpx** + **tenacity** + limitador de peticiones propio por proveedor | Respetar el límite de cada API y reintentar con espera creciente ante errores 429. |
+| HTTP y resiliencia | **httpx2** + **tenacity** + limitador de peticiones propio por proveedor | Respetar el límite de cada API y reintentar con espera creciente ante errores 429. `httpx2` es el fork de httpx que mantiene Pydantic; Starlette (base de FastAPI) ya lo usa en su cliente de pruebas. |
 | Base de datos | **PostgreSQL** | Soporta sin bloqueos que el job escriba mientras la API lee. JSONB para guardar las respuestas crudas de las APIs. Se mueve igual a la nube. |
 | ORM y migraciones | **SQLAlchemy 2** + **Alembic** | Estándar en Python; cambios de esquema versionados. |
 | Jobs programados | **APScheduler** en un proceso *worker* separado | Suficiente para unos cuantos jobs diarios; no requiere Redis ni Celery. |
@@ -569,7 +569,7 @@ Sin preguntas abiertas en esta sección.
 | Formularios | **React Hook Form** + **Zod** | Supuestos del DCF, filtros del screener. |
 | Ejecución | **Docker Compose** | Todo se levanta con un comando, igual en local que en un servidor. |
 
-Las versiones exactas se fijan al crear el repositorio.
+Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.yaml` (2026-11-23): Python 3.13, FastAPI 0.165, SQLAlchemy 2, pandas 3.1, PostgreSQL 18, React 19, Vite 8 y **TypeScript 6.0**. No se usa TypeScript 7 porque ya no expone la API de JavaScript del compilador que necesitan `typescript-eslint` y `openapi-typescript`.
 
 ### 2.3 Componentes y flujo de datos
 
@@ -974,7 +974,7 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 |---|-----------|--------|-----------------------|
 | 0.1 | Mover el proyecto a `~/projects/S15`, inicializar git y crear el repo privado en GitHub | S | Repo con `PLAN.md` y primer commit |
 | 0.2 | Instalar Docker Engine en WSL y activarlo con systemd para que arranque junto con WSL (ver 6.3) | S | `docker compose version` funciona y, al abrir WSL, Docker y un contenedor de prueba con `restart: unless-stopped` arrancan solos |
-| 0.3 | Esqueleto: `backend/` (uv, FastAPI con `/health`), `frontend/` (Vite + React + TS), `docker-compose.yml` con `db`, `api` y `worker` | S | `docker compose up` levanta los 3 servicios y el frontend muestra el estado de `/health` |
+| 0.3 | Esqueleto: `backend/` (uv, FastAPI con `/api/health`), `frontend/` (Vite + React + TS), `docker-compose.yml` con `db`, `api` y `worker` | S | `docker compose up` levanta los 3 servicios y el frontend muestra el estado de `/api/health`. Toda la API vive bajo `/api` para no chocar con las rutas del frontend |
 | 0.4 | Calidad: Ruff, mypy, ESLint, Prettier, pytest, Vitest y GitHub Actions | S | El CI corre en cada push y pasa |
 | 0.5 | Spike de APIs: obtener las keys (FRED, Finnhub, Alpaca o Tiingo) y probar cada endpoint del plan | S | Tabla de cobertura confirmada que reemplaza al Anexo A |
 | 0.6 | Spike XBRL: descargar `companyfacts` de la muestra de validación (5.3) y probar el mapa de conceptos | M | `concepts.yaml` v0 reconstruye ingresos, utilidad neta, FCF y activos de toda la muestra |

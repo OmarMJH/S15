@@ -2,14 +2,13 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Response, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
 from app import __version__
-from app.db.session import get_session
+from app.api.deps import SessionDep
 
 router = APIRouter(tags=["salud"])
 
@@ -21,7 +20,7 @@ class HealthOut(BaseModel):
 
 
 @router.get("/health", response_model=HealthOut, summary="Estado de la API y la base de datos")
-def health(response: Response, session: Session = Depends(get_session)) -> HealthOut:
+def health(response: Response, session: SessionDep) -> HealthOut:
     try:
         session.execute(text("SELECT 1"))
         database: Literal["ok", "error"] = "ok"

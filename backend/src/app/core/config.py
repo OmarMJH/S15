@@ -43,7 +43,7 @@ class ConfigError(RuntimeError):
 @lru_cache
 def get_settings() -> Settings:
     try:
-        return Settings()  # type: ignore[call-arg]  # los valores vienen del entorno
+        return Settings()
     except ValidationError as exc:
         problems = []
         for err in exc.errors():
