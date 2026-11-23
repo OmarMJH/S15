@@ -24,3 +24,9 @@ Thumbs.db
 
 # Respaldos locales de la base
 backups/
+
+# Cobertura
+.coverage
+.coverage.*
+htmlcov/
+coverage/
