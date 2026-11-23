@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- Etapa 1: compilar el frontend ---
-FROM node:22-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /build
 RUN corepack enable
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
