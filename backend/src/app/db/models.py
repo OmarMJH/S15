@@ -1,5 +1,301 @@
-"""Modelos de la base de datos. Las tablas del MVP llegan en el entregable 1.1."""
+"""Modelo de datos del MVP (PLAN.md 3.2).
+
+Convenciones:
+- `double precision` (float) para datos de mercado y métricas.
+- Cada registro de datos externos guarda su `source` y `loaded_at`.
+- Las llaves naturales permiten upsert idempotente (PLAN.md 3.1).
+"""
+
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Double,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    LargeBinary,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-__all__ = ["Base"]
+
+def _loaded_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+# --- Catálogo e instrumentos -------------------------------------------------------------
+
+
+class TickerCatalog(Base):
+    """Catálogo completo de la SEC (`company_tickers.json`) para la búsqueda."""
+
+    __tablename__ = "ticker_catalog"
+
+    ticker: Mapped[str] = mapped_column(String(16), primary_key=True)
+    cik: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    exchange: Mapped[str | None] = mapped_column(String(32))
+    updated_at: Mapped[datetime] = _loaded_at()
+
+
+class Instrument(Base):
+    __tablename__ = "instruments"
+    __table_args__ = (CheckConstraint("type IN ('stock', 'etf')", name="type"),)
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+    type: Mapped[str] = mapped_column(String(8), nullable=False, default="stock")
+    name: Mapped[str | None] = mapped_column(String(255))
+    cik: Mapped[int | None] = mapped_column(Integer, index=True)
+    exchange: Mapped[str | None] = mapped_column(String(32))
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = _loaded_at()
+
+
+class CompanyProfile(Base):
+    __tablename__ = "company_profiles"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    sic: Mapped[str | None] = mapped_column(String(4))
+    sic_description: Mapped[str | None] = mapped_column(String(255))
+    sector: Mapped[str | None] = mapped_column(String(64))
+    industry: Mapped[str | None] = mapped_column(String(128))
+    description: Mapped[str | None] = mapped_column(Text)
+    employees: Mapped[int | None] = mapped_column(Integer)
+    website: Mapped[str | None] = mapped_column(String(255))
+    fiscal_year_end: Mapped[str | None] = mapped_column(String(4))  # MMDD, como lo da la SEC
+    filer_type: Mapped[str | None] = mapped_column(String(8))  # 10-K / 20-F / 40-F
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    updated_at: Mapped[datetime] = _loaded_at()
+
+
+# --- Mercado -----------------------------------------------------------------------------
+
+
+class PriceDaily(Base):
+    __tablename__ = "prices_daily"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    open: Mapped[float | None] = mapped_column(Double)
+    high: Mapped[float | None] = mapped_column(Double)
+    low: Mapped[float | None] = mapped_column(Double)
+    close: Mapped[float] = mapped_column(Double, nullable=False)  # ajustado por splits
+    adj_close: Mapped[float] = mapped_column(Double, nullable=False)  # splits + dividendos
+    volume: Mapped[int | None] = mapped_column(BigInteger)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class CorporateAction(Base):
+    __tablename__ = "corporate_actions"
+    __table_args__ = (CheckConstraint("type IN ('dividend', 'split')", name="type"),)
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    type: Mapped[str] = mapped_column(String(8), primary_key=True)
+    value: Mapped[float] = mapped_column(Double, nullable=False)  # monto o factor del split
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+# --- Fundamentales -----------------------------------------------------------------------
+
+
+class XbrlFact(Base):
+    """Hechos XBRL de los tags del mapa de conceptos. El JSON completo queda en raw_responses."""
+
+    __tablename__ = "xbrl_facts"
+    __table_args__ = (
+        UniqueConstraint(
+            "instrument_id",
+            "taxonomy",
+            "tag",
+            "unit",
+            "period_start",
+            "period_end",
+            "accession",
+            name="uq_xbrl_facts_natural_key",
+            postgresql_nulls_not_distinct=True,  # period_start es nulo en saldos
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), nullable=False
+    )
+    taxonomy: Mapped[str] = mapped_column(String(16), nullable=False)
+    tag: Mapped[str] = mapped_column(String(255), nullable=False)
+    unit: Mapped[str] = mapped_column(String(32), nullable=False)
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date, nullable=False)
+    accession: Mapped[str] = mapped_column(String(32), nullable=False)
+    value: Mapped[float] = mapped_column(Double, nullable=False)
+    form: Mapped[str] = mapped_column(String(16), nullable=False)
+    filed: Mapped[date] = mapped_column(Date, nullable=False)
+    fy: Mapped[int | None] = mapped_column(Integer)
+    fp: Mapped[str | None] = mapped_column(String(4))
+    frame: Mapped[str | None] = mapped_column(String(16))
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class Financial(Base):
+    """Estados financieros normalizados por concepto y periodo."""
+
+    __tablename__ = "financials"
+    __table_args__ = (CheckConstraint("period_type IN ('Q', 'FY', 'TTM')", name="period_type"),)
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    period_type: Mapped[str] = mapped_column(String(3), primary_key=True)
+    period_end: Mapped[date] = mapped_column(Date, primary_key=True)
+    concept: Mapped[str] = mapped_column(String(64), primary_key=True)
+    period_start: Mapped[date | None] = mapped_column(Date)
+    fiscal_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    fiscal_quarter: Mapped[int | None] = mapped_column(SmallInteger)
+    value: Mapped[float] = mapped_column(Double, nullable=False)
+    source_tag: Mapped[str | None] = mapped_column(String(255))
+    derived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    filed: Mapped[date | None] = mapped_column(Date)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class FundamentalMetric(Base):
+    """Ratios que no dependen del precio. `na_reason` explica un valor N/A."""
+
+    __tablename__ = "fundamental_metrics"
+    __table_args__ = (CheckConstraint("period_type IN ('Q', 'FY', 'TTM')", name="period_type"),)
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    period_type: Mapped[str] = mapped_column(String(3), primary_key=True)
+    period_end: Mapped[date] = mapped_column(Date, primary_key=True)
+    metric: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[float | None] = mapped_column(Double)
+    na_reason: Mapped[str | None] = mapped_column(String(255))
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+# --- Macro -------------------------------------------------------------------------------
+
+
+class MacroSeries(Base):
+    __tablename__ = "macro_series"
+
+    series_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    units: Mapped[str | None] = mapped_column(String(64))
+    frequency: Mapped[str | None] = mapped_column(String(16))
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    updated_at: Mapped[datetime] = _loaded_at()
+
+
+class MacroObservation(Base):
+    __tablename__ = "macro_observations"
+
+    series_id: Mapped[str] = mapped_column(
+        ForeignKey("macro_series.series_id", ondelete="CASCADE"), primary_key=True
+    )
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    value: Mapped[float] = mapped_column(Double, nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+# --- Operación ---------------------------------------------------------------------------
+
+
+class RawResponse(Base):
+    """Respuesta cruda de un proveedor (comprimida con gzip) para reprocesar y depurar."""
+
+    __tablename__ = "raw_responses"
+    __table_args__ = (Index("ix_raw_responses_lookup", "provider", "endpoint", "fetched_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(255), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="SET NULL"), index=True
+    )
+    fetched_at: Mapped[datetime] = _loaded_at()
+    status: Mapped[int | None] = mapped_column(SmallInteger)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class ApiCall(Base):
+    """Bitácora de llamadas a proveedores. Alimenta el uso de cuota."""
+
+    __tablename__ = "api_calls"
+    __table_args__ = (Index("ix_api_calls_provider_ts", "provider", "ts"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(255), nullable=False)
+    ts: Mapped[datetime] = _loaded_at()
+    status: Mapped[int | None] = mapped_column(SmallInteger)  # nulo si no hubo respuesta
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class DataFreshness(Base):
+    """Última carga por instrumento y dataset. `instrument_id` nulo = dataset global."""
+
+    __tablename__ = "data_freshness"
+    __table_args__ = (
+        UniqueConstraint(
+            "instrument_id",
+            "dataset",
+            name="uq_data_freshness_natural_key",
+            postgresql_nulls_not_distinct=True,
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE")
+    )
+    dataset: Mapped[str] = mapped_column(String(64), nullable=False)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(String(32))
+
+
+class DataIssue(Base):
+    """Resultado de los controles de calidad (PLAN.md 5.6)."""
+
+    __tablename__ = "data_issues"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), index=True
+    )
+    dataset: Mapped[str] = mapped_column(String(64), nullable=False)
+    check: Mapped[str] = mapped_column(String(64), nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    detected_at: Mapped[datetime] = _loaded_at()
+    resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

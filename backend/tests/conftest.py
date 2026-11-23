@@ -9,12 +9,16 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from dotenv import dotenv_values
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+_BACKEND_DIR = Path(__file__).resolve().parents[1]
+_REPO_ROOT = _BACKEND_DIR.parent
 
 
 def _test_database_url() -> str:
@@ -46,3 +50,29 @@ def db_engine() -> Iterator[Engine]:
         pytest.skip(f"Base de pruebas no disponible ({exc.orig.__class__.__name__}); `make db`")
     yield engine
     engine.dispose()
+
+
+def alembic_config() -> Config:
+    cfg = Config(str(_BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", TEST_DATABASE_URL.replace("%", "%%"))
+    return cfg
+
+
+@pytest.fixture(scope="session")
+def migrated_engine(db_engine: Engine) -> Engine:
+    """Base de pruebas con todas las migraciones aplicadas."""
+    command.upgrade(alembic_config(), "head")
+    return db_engine
+
+
+@pytest.fixture
+def db_session(migrated_engine: Engine) -> Iterator[Session]:
+    """Sesión dentro de una transacción que se revierte al terminar cada prueba."""
+    with migrated_engine.connect() as connection:
+        transaction = connection.begin()
+        session = Session(bind=connection, join_transaction_mode="create_savepoint")
+        try:
+            yield session
+        finally:
+            session.close()
+            transaction.rollback()
