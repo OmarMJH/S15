@@ -13,7 +13,7 @@ Pasos:
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from functools import lru_cache
@@ -200,17 +200,43 @@ def _latest_by_period(facts: Iterable[XbrlFactIn]) -> dict[tuple[date | None, da
     return best
 
 
-def _select(spec: ConceptSpec, facts: CompanyFacts) -> dict[tuple[date | None, date], _Value]:
-    """Un valor por periodo: el del tag de mayor prioridad; si no hay, la suma de `sum_of`."""
+def split_factor(filed: date, splits: Sequence[tuple[date, float]]) -> float:
+    """Factor de los splits posteriores a la presentación del dato.
+
+    Un filing ya presenta los periodos anteriores ajustados por los splits ocurridos antes de
+    su fecha; solo falta ajustar por los posteriores (ej. EPS de 2022 de NVIDIA frente al split
+    10:1 de 2024). Un split inverso 1:10 llega como 0.1.
+    """
+    factor = 1.0
+    for split_date, ratio in splits:
+        if split_date > filed and ratio > 0:
+            factor *= ratio
+    return factor
+
+
+def _select(
+    spec: ConceptSpec, facts: CompanyFacts, splits: Sequence[tuple[date, float]] = ()
+) -> dict[tuple[date | None, date], _Value]:
+    """Un valor por periodo: el del tag de mayor prioridad; si no hay, la suma de `sum_of`.
+
+    Los valores por acción y los conteos de acciones se ajustan por splits posteriores.
+    """
     taxonomy = facts.facts.get(TAXONOMY, {})
     by_tag = {
         tag: _latest_by_period(taxonomy.get(tag, {}).get(spec.unit, [])) for tag in spec.all_tags
     }
+
+    def adjusted(f: XbrlFactIn) -> float:
+        if not splits or spec.type not in ("per_share", "shares"):
+            return f.val
+        factor = split_factor(f.filed, splits)
+        return f.val / factor if spec.type == "per_share" else f.val * factor
+
     selected: dict[tuple[date | None, date], _Value] = {}
     for tag in spec.tags:
         for key, f in by_tag[tag].items():
             if key not in selected:
-                selected[key] = _Value(f.val, tag, f.filed, f.start, f.end)
+                selected[key] = _Value(adjusted(f), tag, f.filed, f.start, f.end)
     if spec.sum_of:
         keys = {k for tag in spec.sum_of for k in by_tag[tag]} - set(selected)
         for key in keys:
@@ -595,8 +621,13 @@ def normalize(
     facts: CompanyFacts,
     fiscal_year_end: str | None,
     concepts: dict[str, ConceptSpec] | None = None,
+    splits: Sequence[tuple[date, float]] = (),
 ) -> NormalizationResult:
-    """Convierte `companyfacts` en filas de `financials` (Q, FY y TTM) y hechos a guardar."""
+    """Convierte `companyfacts` en filas de `financials` (Q, FY y TTM) y hechos a guardar.
+
+    `splits`: (fecha, factor) de los splits conocidos, para dejar EPS, DPS y acciones en la
+    base actual. Los hechos guardados en `xbrl_facts` quedan tal como los reportó la empresa.
+    """
     concepts = concepts if concepts is not None else load_concepts()
     taxonomy = facts.facts.get(TAXONOMY, {})
 
@@ -616,7 +647,7 @@ def normalize(
         issue = Issue("sin_datos_xbrl", {"detail": "no hay 10-K/10-Q con tags us-gaap del mapa"})
         return NormalizationResult(rows=[], facts=stored, issues=[issue])
 
-    selected = {name: _select(spec, facts) for name, spec in concepts.items()}
+    selected = {name: _select(spec, facts, splits) for name, spec in concepts.items()}
     ends = [end for values in selected.values() for (_, end) in values]
     cal = _Calendar(fye, ends)
 

@@ -16,7 +16,14 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.analytics.ratios import cagr_metrics, fundamental_metrics
-from app.db.models import CompanyProfile, Financial, FundamentalMetric, Instrument, XbrlFact
+from app.db.models import (
+    CompanyProfile,
+    CorporateAction,
+    Financial,
+    FundamentalMetric,
+    Instrument,
+    XbrlFact,
+)
 from app.db.upsert import upsert
 from app.normalization.xbrl import FinancialRow, normalize
 from app.providers.base import AllProvidersFailed, ProviderChain
@@ -122,7 +129,9 @@ def refresh_fundamentals(
     force: bool = False,
 ) -> FundamentalsRefresh:
     if instrument.cik is None:
-        freshness.mark_failure(session, instrument.id, DATASET, "sin CIK: no reporta a la SEC")
+        freshness.mark_failure(
+            session, instrument.id, DATASET, "sin CIK: el ticker no está en el catálogo de la SEC"
+        )
         return FundamentalsRefresh(instrument.id, "no_cik")
     cik = instrument.cik
 
@@ -176,7 +185,15 @@ def refresh_fundamentals(
     except AllProvidersFailed as exc:
         freshness.mark_failure(session, instrument.id, DATASET, str(exc))
         raise
-    result = normalize(facts_result.value, subs.fiscal_year_end)
+    splits = [
+        (d, v)
+        for d, v in session.execute(
+            select(CorporateAction.date, CorporateAction.value).where(
+                CorporateAction.instrument_id == instrument.id, CorporateAction.type == "split"
+            )
+        )
+    ]
+    result = normalize(facts_result.value, subs.fiscal_year_end, splits=splits)
     source = facts_result.provider
 
     upsert(

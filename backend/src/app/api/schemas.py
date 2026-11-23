@@ -1,0 +1,294 @@
+"""Modelos de respuesta de la API (documentados en OpenAPI; el frontend genera sus tipos)."""
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.api.labels import Format
+
+Signal = Literal["alcista", "bajista", "neutral"]
+PriceRange = Literal["1M", "6M", "YTD", "1A", "5A", "MAX"]
+Interval = Literal["D", "W", "M"]
+PeriodKind = Literal["annual", "quarterly", "ttm"]
+
+
+class MetricOut(BaseModel):
+    value: float | None
+    na_reason: str | None = None
+
+
+class SourceInfo(BaseModel):
+    dataset: str
+    source: str | None
+    as_of: datetime | None = Field(description="Última actualización exitosa")
+    detail: str | None = None
+
+
+# --- Búsqueda ----------------------------------------------------------------------------
+
+
+class SearchResult(BaseModel):
+    ticker: str
+    name: str | None
+    exchange: str | None
+    cik: int | None
+
+
+class SearchOut(BaseModel):
+    results: list[SearchResult]
+    warning: str | None = None
+
+
+# --- Resumen -----------------------------------------------------------------------------
+
+
+class PriceInfo(BaseModel):
+    last: float
+    date: date
+    change: float | None
+    change_pct: float | None
+    currency: str
+
+
+class Range52wOut(BaseModel):
+    high: float | None
+    low: float | None
+    pct_from_high: float | None
+    pct_from_low: float | None
+
+
+class SignalOut(BaseModel):
+    indicator: str
+    value: float | None
+    signal: Signal
+    note: str
+
+
+class SignalSummary(BaseModel):
+    rows: list[SignalOut]
+    counts: dict[Signal, int]
+
+
+class CompanySummary(BaseModel):
+    ticker: str
+    name: str | None
+    type: Literal["stock", "etf"]
+    exchange: str | None
+    cik: int | None
+    sic: str | None
+    sic_description: str | None
+    filer_type: str | None
+    fiscal_year_end: str | None
+    website: str | None
+    price: PriceInfo | None
+    range_52w: Range52wOut | None
+    kpis: dict[str, MetricOut]
+    signals: SignalSummary
+    fundamentals_available: bool
+    fundamentals_note: str | None
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+# --- Precios e indicadores ---------------------------------------------------------------
+
+
+class Bar(BaseModel):
+    date: date
+    open: float | None
+    high: float | None
+    low: float | None
+    close: float
+    volume: float | None
+
+
+class PriceSeriesOut(BaseModel):
+    ticker: str
+    range: PriceRange
+    interval: Interval
+    adjusted: bool = Field(description="OHLC ajustado por splits y dividendos")
+    bars: list[Bar]
+    indicators: dict[str, list[float | None]] = Field(
+        description="Series alineadas con `bars`; null durante el calentamiento"
+    )
+    signals: SignalSummary
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+# --- Estados financieros -----------------------------------------------------------------
+
+
+class PeriodOut(BaseModel):
+    label: str
+    period_end: date
+    period_start: date | None
+    fiscal_year: int
+    fiscal_quarter: int | None
+    filed: date | None
+
+
+class StatementRow(BaseModel):
+    concept: str
+    label: str
+    format: Format
+    values: list[float | None]
+    derived: list[bool]
+
+
+class Statement(BaseModel):
+    key: Literal["income", "balance", "cashflow"]
+    label: str
+    rows: list[StatementRow]
+
+
+class FinancialsOut(BaseModel):
+    ticker: str
+    period: PeriodKind
+    available: bool
+    note: str | None
+    periods: list[PeriodOut]
+    statements: list[Statement]
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+# --- Ratios ------------------------------------------------------------------------------
+
+
+class HistoryPoint(BaseModel):
+    period_end: date
+    value: float | None
+
+
+class RatioOut(BaseModel):
+    key: str
+    label: str
+    format: Format
+    value: float | None
+    na_reason: str | None
+    percentile: float | None = Field(description="Percentil (0–100) contra su propia historia")
+    history: list[HistoryPoint]
+
+
+class RatioGroupOut(BaseModel):
+    key: str
+    label: str
+    metrics: list[RatioOut]
+
+
+class RatiosOut(BaseModel):
+    ticker: str
+    available: bool
+    note: str | None
+    period_end: date | None = Field(description="Cierre del último TTM usado")
+    price_date: date | None
+    financial_company: bool
+    groups: list[RatioGroupOut]
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+# --- Riesgo ------------------------------------------------------------------------------
+
+
+class DrawdownOut(BaseModel):
+    value: float
+    peak: date
+    trough: date
+    recovery: date | None
+    duration_days: int
+    recovery_days: int | None
+
+
+class HistogramBin(BaseModel):
+    start: float
+    end: float
+    count: int
+
+
+class CumulativeOut(BaseModel):
+    dates: list[date]
+    ticker: list[float | None]
+    benchmark: list[float | None]
+
+
+class SeriesOut(BaseModel):
+    dates: list[date]
+    values: list[float | None]
+
+
+class RollingOut(BaseModel):
+    dates: list[date]
+    volatility_63: list[float | None]
+    volatility_252: list[float | None]
+    beta_252: list[float | None]
+    sharpe_252: list[float | None]
+
+
+class MonthlyRow(BaseModel):
+    year: int
+    months: list[float | None] = Field(min_length=12, max_length=12)
+
+
+class PeriodReturns(BaseModel):
+    price: dict[str, float | None]
+    total: dict[str, float | None]
+    benchmark: dict[str, float | None]
+
+
+class RiskOut(BaseModel):
+    ticker: str
+    benchmark: str
+    as_of: date
+    window_years: int
+    kpis: dict[str, MetricOut]
+    max_drawdown: DrawdownOut | None
+    period_returns: PeriodReturns
+    cumulative: CumulativeOut
+    drawdown: SeriesOut
+    histogram: list[HistogramBin]
+    var_95: float | None
+    rolling: RollingOut
+    monthly: list[MonthlyRow]
+    risk_free_note: str | None
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+# --- Estado de datos ---------------------------------------------------------------------
+
+
+class ProviderStatus(BaseModel):
+    name: str
+    configured: bool
+    note: str | None
+    limit: str
+    calls_24h: int
+    errors_24h: int
+    last_call_at: datetime | None
+
+
+class DatasetStatus(BaseModel):
+    ticker: str | None
+    dataset: str
+    last_success_at: datetime | None
+    last_attempt_at: datetime | None
+    last_error: str | None
+    source: str | None
+
+
+class IssueOut(BaseModel):
+    id: int
+    ticker: str | None
+    dataset: str
+    check: str
+    details: dict[str, object]
+    detected_at: datetime
+
+
+class DataStatusOut(BaseModel):
+    providers: list[ProviderStatus]
+    datasets: list[DatasetStatus]
+    issues: list[IssueOut]

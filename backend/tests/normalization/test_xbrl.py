@@ -408,3 +408,58 @@ def test_mapa_de_conceptos_valido() -> None:
         "ShortTermBorrowings",
         "CommercialPaper",
     )
+
+
+def test_ajuste_por_splits_posteriores_al_filing() -> None:
+    # NVIDIA: EPS de FY2023 presentado antes del split 10:1 (jun-2024); FY2025 ya ajustado.
+    f = Facts()
+    start23, end23 = D(2022, 1, 31), D(2023, 1, 29)
+    start25, end25 = D(2024, 1, 29), D(2025, 1, 26)
+    f.add(
+        "EarningsPerShareDiluted",
+        end23,
+        1.74,
+        start=start23,
+        form="10-K",
+        unit="USD/shares",
+        filed=D(2023, 2, 24),
+    )
+    f.add(
+        "WeightedAverageNumberOfDilutedSharesOutstanding",
+        end23,
+        2_507,
+        start=start23,
+        form="10-K",
+        unit="shares",
+        filed=D(2023, 2, 24),
+    )
+    f.add(
+        "EarningsPerShareDiluted",
+        end25,
+        2.94,
+        start=start25,
+        form="10-K",
+        unit="USD/shares",
+        filed=D(2025, 2, 26),
+    )
+    f.add("Revenues", end23, 26_974, start=start23, form="10-K", filed=D(2023, 2, 24))
+    splits = [(D(2024, 6, 10), 10.0)]
+
+    result = normalize(f.build(), "0126", splits=splits)
+
+    assert row(result, "FY", end23, "eps_diluted").value == pytest.approx(0.174)
+    assert row(result, "FY", end23, "diluted_shares").value == pytest.approx(25_070)
+    assert row(result, "FY", end25, "eps_diluted").value == pytest.approx(2.94)  # ya ajustado
+    assert row(result, "FY", end23, "revenue").value == 26_974  # montos en USD no cambian
+    # Los hechos guardados quedan como los reportó la empresa.
+    eps_facts = [s.fact.val for s in result.facts if s.tag == "EarningsPerShareDiluted"]
+    assert 1.74 in eps_facts
+
+
+def test_factor_de_split_inverso() -> None:
+    from app.normalization.xbrl import split_factor
+
+    splits = [(D(2020, 1, 1), 4.0), (D(2023, 6, 1), 0.1)]
+    assert split_factor(D(2019, 6, 1), splits) == pytest.approx(0.4)
+    assert split_factor(D(2021, 6, 1), splits) == pytest.approx(0.1)
+    assert split_factor(D(2024, 1, 1), splits) == 1.0

@@ -200,3 +200,44 @@ def test_sin_cik(db_session: Session) -> None:
 )
 def test_empresas_financieras_por_sic(sic: str | None, expected: bool) -> None:
     assert is_financial_company(sic) is expected
+
+
+def test_usa_los_splits_guardados(db_session: Session) -> None:
+    from app.db.models import CorporateAction
+
+    inst = instrument(db_session)
+    upsert(
+        db_session,
+        CorporateAction,
+        [
+            {
+                "instrument_id": inst.id,
+                "date": D(2025, 6, 1),
+                "type": "split",
+                "value": 2.0,
+                "source": "x",
+            }
+        ],
+    )
+    f = Facts()
+    f.add(
+        "EarningsPerShareDiluted",
+        D(2024, 12, 31),
+        4.0,
+        start=D(2024, 1, 1),
+        form="10-K",
+        unit="USD/shares",
+        filed=D(2025, 2, 1),
+    )
+    sec = FakeSec(submissions(), facts=f.build())
+
+    refresh_fundamentals(db_session, ProviderChain("fundamentales", [sec]), inst)
+
+    eps = db_session.scalars(
+        select(Financial.value).where(
+            Financial.instrument_id == inst.id,
+            Financial.concept == "eps_diluted",
+            Financial.period_type == "FY",
+        )
+    ).one()
+    assert eps == pytest.approx(2.0)

@@ -9,7 +9,7 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from app import __version__
-from app.api import health
+from app.api import companies, data_status, health, search
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 
@@ -39,7 +39,8 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
         redoc_url=None,
     )
-    app.include_router(health.router, prefix="/api")
+    for router in (health.router, search.router, companies.router, data_status.router):
+        app.include_router(router, prefix="/api")
 
     dist: Path | None = settings.frontend_dist
     if dist is not None and (dist / "index.html").is_file():
