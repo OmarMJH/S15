@@ -10,7 +10,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 # --- Etapa 2: backend con el frontend compilado ---
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 COPY --from=ghcr.io/astral-sh/uv:0.11.21 /uv /uvx /usr/local/bin/
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
