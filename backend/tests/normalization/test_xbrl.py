@@ -8,6 +8,7 @@ from app.normalization.xbrl import (
     NormalizationResult,
     infer_fiscal_year_end,
     load_concepts,
+    merge_company_facts,
     normalize,
 )
 from tests.normalization.factsbuilder import Facts
@@ -341,6 +342,10 @@ def test_issues_de_calidad() -> None:
     end = D(2024, 12, 31)
     f = Facts()
     f.add("Revenues", end, -5, start=D(2024, 1, 1), form="10-K")
+    f.quarters(
+        "Revenues", D(2022, 1, 1), [D(2022, 3, 31), D(2022, 6, 30), D(2022, 9, 30)], [9, 9, 9]
+    )
+    f.add("Revenues", D(2022, 12, 31), 36, start=D(2022, 1, 1), form="10-K")
     f.add("Revenues", D(2023, 3, 31), 10, start=D(2023, 1, 1))  # 2023 sin Q2–Q4
     f.add("Revenues", D(2024, 3, 31), 10, start=D(2024, 1, 1))
     f.add("Assets", end, 1000, form="10-K")
@@ -400,7 +405,10 @@ def test_cierre_fiscal_invalido() -> None:
 
 def test_mapa_de_conceptos_valido() -> None:
     concepts = load_concepts()
-    assert concepts["revenue"].tags[0] == "RevenueFromContractWithCustomerExcludingAssessedTax"
+    assert concepts["revenue"].tags[:2] == (
+        "Revenues",
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+    )
     assert concepts["eps_diluted"].unit == "USD/shares"
     assert concepts["diluted_shares"].unit == "shares"
     assert concepts["short_term_debt"].sum_of == (
@@ -463,3 +471,316 @@ def test_factor_de_split_inverso() -> None:
     assert split_factor(D(2019, 6, 1), splits) == pytest.approx(0.4)
     assert split_factor(D(2021, 6, 1), splits) == pytest.approx(0.1)
     assert split_factor(D(2024, 1, 1), splits) == 1.0
+
+
+def test_ingresos_totales_ganan_a_las_ventas_netas() -> None:
+    # Walmart FY2025: total de ingresos (con membresías) y ventas netas (ASC 606).
+    f = Facts()
+    start, end = D(2024, 2, 1), D(2025, 1, 31)
+    f.add("Revenues", end, 680_985, start=start, form="10-K")
+    f.add(
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        end,
+        674_538,
+        start=start,
+        form="10-K",
+    )
+
+    revenue = row(normalize(f.build(), "0131"), "FY", end, "revenue")
+
+    assert (revenue.value, revenue.source_tag) == (680_985, "Revenues")
+
+
+def mcd_like(shares_scale: float) -> Facts:
+    """Utilidad, EPS y acciones de 2024; las acciones en la escala indicada."""
+    f = Facts()
+    start, end = D(2024, 1, 1), D(2024, 12, 31)
+    f.add("NetIncomeLoss", end, 8_223_000_000, start=start, form="10-K")
+    f.add("EarningsPerShareDiluted", end, 11.39, start=start, form="10-K", unit="USD/shares")
+    f.add("EarningsPerShareBasic", end, 11.45, start=start, form="10-K", unit="USD/shares")
+    for tag, shares in (
+        ("WeightedAverageNumberOfDilutedSharesOutstanding", 721_900_000),
+        ("WeightedAverageNumberOfSharesOutstandingBasic", 718_300_000),
+    ):
+        f.add(tag, end, shares * shares_scale, start=start, form="10-K", unit="shares")
+    return f
+
+
+def test_acciones_reportadas_en_millones_se_corrigen() -> None:
+    # McDonald's reporta 721.9 con unidad `shares` desde su 10-K de 2023.
+    result = normalize(mcd_like(1e-6).build(), "1231")
+
+    diluted = row(result, "FY", D(2024, 12, 31), "diluted_shares")
+    assert diluted.value == pytest.approx(721_900_000)
+    assert diluted.source_tag == "WeightedAverageNumberOfDilutedSharesOutstanding ×1,000,000"
+    assert row(result, "FY", D(2024, 12, 31), "basic_shares").value == pytest.approx(718_300_000)
+    issue = next(i for i in result.issues if i.check == "escala_acciones_corregida")
+    assert issue.details["periods"] == [
+        "basic_shares 2024-12-31 (12 m)",
+        "diluted_shares 2024-12-31 (12 m)",
+    ]
+
+
+def test_acciones_en_miles_tambien_se_corrigen() -> None:
+    result = normalize(mcd_like(1e-3).build(), "1231")
+    assert row(result, "FY", D(2024, 12, 31), "diluted_shares").value == pytest.approx(721_900_000)
+
+
+def test_acciones_correctas_no_se_tocan() -> None:
+    result = normalize(mcd_like(1).build(), "1231")
+
+    assert row(result, "FY", D(2024, 12, 31), "diluted_shares").value == 721_900_000
+    assert not [i for i in result.issues if i.check == "escala_acciones_corregida"]
+
+
+def test_hechos_de_un_cik_anterior_completan_el_historial() -> None:
+    # Reorganización como holding: el CIK nuevo solo trae 10-Q de 2026 (con comparativos
+    # de 2025); el anterior, los 10-K hasta 2025.
+    old = Facts()
+    for year, value in ((2024, 339_000), (2025, 330_000)):
+        old.add(
+            "Revenues",
+            D(year, 12, 31),
+            value,
+            start=D(year, 1, 1),
+            form="10-K",
+            filed=D(year + 1, 2, 20),
+        )
+    old.add("Revenues", D(2025, 9, 30), 85_000, start=D(2025, 7, 1), filed=D(2025, 11, 1))
+    new = Facts()
+    # El 10-Q del sucesor reexpresa el trimestre comparativo: gana por ser más reciente.
+    new.add("Revenues", D(2025, 9, 30), 85_294, start=D(2025, 7, 1), filed=D(2026, 11, 2))
+    new.add("Revenues", D(2026, 9, 30), 113_164, start=D(2026, 7, 1), filed=D(2026, 11, 2))
+
+    merged = merge_company_facts(new.build(cik=2115436), [old.build(cik=34088)])
+    result = normalize(merged, "1231")
+
+    assert merged.cik == 2115436
+    assert values(result, "FY", "revenue") == {D(2024, 12, 31): 339_000, D(2025, 12, 31): 330_000}
+    assert row(result, "Q", D(2025, 9, 30), "revenue").value == 85_294
+    assert row(result, "Q", D(2026, 9, 30), "revenue").value == 113_164
+
+
+def test_combinar_sin_cik_anterior_no_cambia_nada() -> None:
+    facts = mcd_like(1).build()
+    assert merge_company_facts(facts, []) == facts
+
+
+def test_primer_anio_incompleto_no_se_reporta_como_faltante() -> None:
+    # El primer año con XBRL suele empezar a medio año (2009-2011).
+    f = Facts()
+    f.add("Revenues", D(2009, 9, 30), 10, start=D(2009, 7, 1))
+    f.quarters(
+        "Revenues", D(2010, 1, 1), [D(2010, 3, 31), D(2010, 6, 30), D(2010, 9, 30)], [1, 2, 3]
+    )
+    f.add("Revenues", D(2010, 12, 31), 10, start=D(2010, 1, 1), form="10-K")
+    f.add("Revenues", D(2011, 3, 31), 4, start=D(2011, 1, 1))
+
+    checks = {i.check for i in normalize(f.build(), "1231").issues}
+
+    assert "periodo_faltante" not in checks
+
+
+def test_balance_de_un_solo_filing_aunque_luego_se_reexprese_el_capital() -> None:
+    # MSFT 2016: el 10-K de 2017 trae el balance; el de 2018 reexpresa solo el capital
+    # (ASC 606) en el estado de cambios en el capital.
+    end = D(2016, 6, 30)
+    f = Facts()
+    original = D(2017, 8, 2)
+    f.add("Assets", end, 193_468, form="10-K", filed=original)
+    f.add("Liabilities", end, 121_471, form="10-K", filed=original)
+    f.add("StockholdersEquity", end, 71_997, form="10-K", filed=original)
+    f.add("StockholdersEquity", end, 83_090, form="10-K", filed=D(2018, 8, 3))
+
+    result = normalize(f.build(), "0630")
+
+    assert row(result, "FY", end, "equity").value == 71_997
+    assert not [i for i in result.issues if i.check == "balance_no_cuadra"]
+
+
+def test_balance_reexpresado_completo_usa_el_filing_nuevo() -> None:
+    end = D(2023, 12, 31)
+    f = Facts()
+    for filed, assets, equity in ((D(2024, 2, 1), 1000, 400), (D(2025, 2, 1), 1100, 500)):
+        f.add("Assets", end, assets, form="10-K", filed=filed)
+        f.add("Liabilities", end, 600, form="10-K", filed=filed)
+        f.add("StockholdersEquity", end, equity, form="10-K", filed=filed)
+
+    result = normalize(f.build(), "1231")
+
+    assert (
+        row(result, "FY", end, "total_assets").value,
+        row(result, "FY", end, "equity").value,
+    ) == (1100, 500)
+
+
+def test_hecho_suelto_con_otra_fecha_no_hace_ambiguo_el_cierre() -> None:
+    f = Facts()
+    f.quarters("Revenues", D(2024, 1, 1), Q_2024[:3], [10, 11, 12])
+    f.quarters("NetIncomeLoss", D(2024, 1, 1), Q_2024[:3], [1, 1, 1])
+    # Dividendo declarado el 19-feb: cae en Q1, pero no es un cierre de trimestre.
+    f.add(
+        "CommonStockDividendsPerShareDeclared",
+        D(2024, 2, 19),
+        0.5,
+        start=D(2024, 1, 1),
+        unit="USD/shares",
+    )
+
+    checks = {i.check for i in normalize(f.build(), "1231").issues}
+
+    assert "fin_de_periodo_ambiguo" not in checks
+
+
+def test_dos_cierres_con_peso_en_el_mismo_trimestre_es_ambiguo() -> None:
+    f = Facts()
+    f.add("Revenues", D(2024, 3, 31), 10, start=D(2024, 1, 1))
+    f.add("NetIncomeLoss", D(2024, 3, 31), 1, start=D(2024, 1, 1))
+    f.add("Revenues", D(2024, 2, 29), 9, start=D(2023, 12, 1))
+    f.add("NetIncomeLoss", D(2024, 2, 29), 1, start=D(2023, 12, 1))
+
+    issues = {i.check: i.details for i in normalize(f.build(), "1231").issues}
+
+    assert issues["fin_de_periodo_ambiguo"]["periods"] == ["FY2024Q1"]
+
+
+def test_capital_temporal_cuenta_en_el_balance_y_el_pasivo_derivado() -> None:
+    # NVDA ene-2016: obligación de conversión de convertibles entre pasivo y capital.
+    end = D(2016, 1, 31)
+    f = Facts()
+    f.add("Assets", end, 7_370, form="10-K")
+    f.add("LiabilitiesAndStockholdersEquity", end, 7_370, form="10-K")
+    f.add("StockholdersEquity", end, 4_469, form="10-K")
+    f.add("TemporaryEquityValueExcludingAdditionalPaidInCapital", end, 87, form="10-K")
+
+    result = normalize(f.build(), "0131")
+
+    liabilities = row(result, "FY", end, "total_liabilities")
+    assert (liabilities.value, liabilities.source_tag) == (
+        2_814,
+        "liabilities_and_equity-equity-temporary_equity",
+    )
+    f.add("Liabilities", end, 2_814, form="10-K", filed=D(2016, 3, 17))
+    assert not [i for i in normalize(f.build(), "0131").issues if i.check == "balance_no_cuadra"]
+
+
+def test_deuda_total_reportada_si_no_hay_desglose() -> None:
+    # CoreWeave 2026: el desglose corriente/no corriente va con tags propios de la empresa.
+    end = D(2026, 9, 30)
+    f = Facts()
+    f.add("DebtInstrumentCarryingAmount", end, 47_505)
+    f.add("Assets", end, 91_481)
+
+    debt = row(normalize(f.build(), "1231"), "Q", end, "total_debt")
+
+    assert (debt.value, debt.source_tag, debt.derived) == (
+        47_505,
+        "DebtInstrumentCarryingAmount",
+        True,
+    )
+
+
+def test_con_desglose_no_se_usa_el_total_reportado() -> None:
+    end = D(2025, 12, 31)
+    f = Facts()
+    f.add("LongTermDebtNoncurrent", end, 14_665, form="10-K")
+    f.add("LongTermDebtCurrent", end, 6_708, form="10-K")
+    f.add("DebtInstrumentCarryingAmount", end, 21_615, form="10-K")
+
+    debt = row(normalize(f.build(), "1231"), "FY", end, "total_debt")
+
+    assert (debt.value, debt.source_tag) == (21_373, "long_term_debt+short_term_debt")
+
+
+def test_totales_del_balance_no_se_toman_de_otro_filing() -> None:
+    # CoreWeave: su 10-K fecha al 31-mar-2025 un capital temporal que el balance del 10-Q
+    # de esa fecha no trae (se convirtió en la OPI). El efectivo sí puede venir de otro filing.
+    end = D(2025, 3, 31)
+    f = Facts()
+    q1 = D(2025, 5, 15)
+    f.add("Assets", end, 21_860, filed=q1)
+    f.add("Liabilities", end, 18_791, filed=q1)
+    f.add("StockholdersEquity", end, 3_069, filed=q1)
+    later = D(2026, 3, 2)
+    f.add("TemporaryEquityCarryingAmountAttributableToParent", end, 1_722, form="10-K", filed=later)
+    f.add("CashAndCashEquivalentsAtCarryingValue", end, 1_300, form="10-K", filed=later)
+
+    result = normalize(f.build(), "1231")
+
+    assert D(2025, 3, 31) not in values(result, "Q", "temporary_equity")
+    assert row(result, "Q", end, "cash").value == 1_300
+    assert not [i for i in result.issues if i.check == "balance_no_cuadra"]
+
+
+def test_ancla_es_el_estado_de_situacion_no_una_tabla_de_datos_seleccionados() -> None:
+    # JPM: el 10-K trae el activo total de cada trimestre en sus datos seleccionados, sin
+    # el resto del balance. El balance de esa fecha sigue saliendo del 10-Q.
+    end = D(2025, 9, 30)
+    f = Facts()
+    q3 = D(2025, 11, 4)
+    f.add("Assets", end, 4_560_000, filed=q3)
+    f.add("LiabilitiesAndStockholdersEquity", end, 4_560_000, filed=q3)
+    f.add("Liabilities", end, 4_200_000, filed=q3)
+    f.add("StockholdersEquity", end, 360_000, filed=q3)
+    f.add("Assets", end, 4_560_000, form="10-K", filed=D(2026, 2, 13))
+
+    result = normalize(f.build(), "1231")
+
+    assert row(result, "Q", end, "total_liabilities").value == 4_200_000
+    assert row(result, "Q", end, "total_assets").value == 4_560_000
+
+
+def test_acciones_diluidas_iguales_a_las_basicas_si_el_eps_coincide() -> None:
+    # XOM no reporta acciones diluidas desde 2014: EPS básico = diluido.
+    start, end = D(2025, 1, 1), D(2025, 12, 31)
+    f = Facts()
+    f.add(
+        "WeightedAverageNumberOfSharesOutstandingBasic",
+        end,
+        4_236e6,
+        start=start,
+        form="10-K",
+        unit="shares",
+    )
+    f.add("EarningsPerShareBasic", end, 6.81, start=start, form="10-K", unit="USD/shares")
+    f.add("EarningsPerShareDiluted", end, 6.81, start=start, form="10-K", unit="USD/shares")
+
+    diluted = row(normalize(f.build(), "1231"), "FY", end, "diluted_shares")
+
+    assert (diluted.value, diluted.source_tag, diluted.derived) == (4_236e6, "basic_shares", True)
+
+
+def test_sin_eps_igual_no_se_inventan_acciones_diluidas() -> None:
+    start, end = D(2025, 1, 1), D(2025, 12, 31)
+    f = Facts()
+    f.add(
+        "WeightedAverageNumberOfSharesOutstandingBasic",
+        end,
+        1_000e6,
+        start=start,
+        form="10-K",
+        unit="shares",
+    )
+    f.add("EarningsPerShareBasic", end, 2.00, start=start, form="10-K", unit="USD/shares")
+    f.add("EarningsPerShareDiluted", end, 1.90, start=start, form="10-K", unit="USD/shares")
+
+    assert D(2025, 12, 31) not in values(normalize(f.build(), "1231"), "FY", "diluted_shares")
+
+
+def test_ebitda_sin_utilidad_de_operacion() -> None:
+    start, end = D(2025, 1, 1), D(2025, 12, 31)
+    f = Facts()
+    pretax_tag = (
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxes"
+        "ExtraordinaryItemsNoncontrollingInterest"
+    )
+    f.add(pretax_tag, end, 45_000, start=start, form="10-K")
+    f.add("InterestExpense", end, 1_000, start=start, form="10-K")
+    f.add("DepreciationDepletionAndAmortization", end, 24_000, start=start, form="10-K")
+
+    ebitda = row(normalize(f.build(), "1231"), "FY", end, "ebitda")
+
+    assert (ebitda.value, ebitda.source_tag) == (
+        70_000,
+        "pretax_income+interest_expense+depreciation_amortization",
+    )

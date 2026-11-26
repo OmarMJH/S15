@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import DataFreshness, DataIssue
@@ -63,6 +63,19 @@ def get_freshness(
         else DataFreshness.instrument_id == instrument_id
     )
     return session.scalars(stmt).one_or_none()
+
+
+def resolve_issues(session: Session, instrument_id: int | None, dataset: str) -> None:
+    """Marca como resueltos los avisos abiertos de un dataset que se recalcula completo."""
+    session.execute(
+        update(DataIssue)
+        .where(
+            DataIssue.instrument_id == instrument_id,
+            DataIssue.dataset == dataset,
+            DataIssue.resolved.is_(False),
+        )
+        .values(resolved=True)
+    )
 
 
 def record_issues(

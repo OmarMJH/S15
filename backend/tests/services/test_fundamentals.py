@@ -1,3 +1,5 @@
+import gzip
+import json
 from datetime import date
 
 import pytest
@@ -10,13 +12,21 @@ from app.db.models import (
     Financial,
     FundamentalMetric,
     Instrument,
+    RawResponse,
     XbrlFact,
 )
 from app.db.upsert import upsert
 from app.providers.base import ProviderChain
 from app.providers.schemas import CompanyFacts, CompanySubmissions, FilingRef, TickerEntry
+from app.services import fundamentals
 from app.services.freshness import get_freshness
-from app.services.fundamentals import is_financial_company, refresh_fundamentals
+from app.services.fundamentals import (
+    NoRawData,
+    is_financial_company,
+    load_predecessors,
+    refresh_fundamentals,
+    renormalize,
+)
 from tests.normalization.factsbuilder import Facts
 
 pytestmark = pytest.mark.db
@@ -241,3 +251,192 @@ def test_usa_los_splits_guardados(db_session: Session) -> None:
         )
     ).one()
     assert eps == pytest.approx(2.0)
+
+
+# --- CIKs anteriores (reorganización como holding) y reproceso -----------------------------
+
+
+def holding_facts() -> tuple[Facts, Facts]:
+    """CIK 1 (nuevo): solo un 10-Q de 2025. CIK 99 (anterior): los 10-K de 2023 y 2024."""
+    new, old = Facts(), Facts()
+    new.add("Revenues", D(2025, 3, 31), 160, start=D(2025, 1, 1), filed=D(2025, 5, 1))
+    for year, revenue in ((2023, 460), (2024, 600)):
+        old.add("Revenues", D(year, 12, 31), revenue, start=D(year, 1, 1), form="10-K")
+    return new, old
+
+
+class FakeSecByCik(FakeSec):
+    def __init__(self, subs: CompanySubmissions, by_cik: dict[int, CompanyFacts]) -> None:
+        super().__init__(subs)
+        self.by_cik = by_cik
+        self.ciks: list[int] = []
+
+    def get_company_facts(self, cik: int, *, instrument_id: int | None = None) -> CompanyFacts:
+        self.ciks.append(cik)
+        return self.by_cik[cik]
+
+
+def fy_revenue(session: Session, inst: Instrument) -> dict[date, float]:
+    rows = session.execute(
+        select(Financial.period_end, Financial.value).where(
+            Financial.instrument_id == inst.id,
+            Financial.concept == "revenue",
+            Financial.period_type == "FY",
+        )
+    )
+    return {row.period_end: row.value for row in rows}
+
+
+def raw_payload(facts: Facts, cik: int) -> bytes:
+    """`companyfacts` con el formato de la SEC, comprimido como en `raw_responses`."""
+    body = {
+        "cik": cik,
+        "entityName": "Demo",
+        "facts": {
+            taxonomy: {tag: {"units": dict(units)} for tag, units in tags.items()}
+            for taxonomy, tags in facts.data.items()
+        },
+    }
+    return gzip.compress(json.dumps(body).encode())
+
+
+def store_raw(session: Session, inst: Instrument, facts: Facts, cik: int) -> None:
+    session.add(
+        RawResponse(
+            provider="sec_edgar",
+            endpoint="companyfacts",
+            params={},
+            instrument_id=inst.id,
+            status=200,
+            payload=raw_payload(facts, cik),
+        )
+    )
+    session.flush()
+
+
+def test_mapa_de_predecesores_incluye_exxon() -> None:
+    assert load_predecessors()[2115436] == (34088,)
+
+
+def test_cik_anterior_completa_el_historial(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fundamentals, "load_predecessors", lambda: {1: (99,)})
+    new, old = holding_facts()
+    sec = FakeSecByCik(submissions(form="10-Q"), {1: new.build(cik=1), 99: old.build(cik=99)})
+    inst = instrument(db_session)
+
+    result = refresh_fundamentals(db_session, ProviderChain("fundamentales", [sec]), inst)
+
+    assert sec.ciks == [1, 99]
+    assert fy_revenue(db_session, inst) == {D(2023, 12, 31): 460, D(2024, 12, 31): 600}
+    assert not [i for i in result.issues if i.check == "emisora_sucesora"]
+
+
+def test_8k12b_reciente_sin_mapa_queda_registrado(db_session: Session) -> None:
+    subs = submissions(form="10-Q")
+    subs.filings.append(
+        FilingRef(accession="2", form="8-K12B", filing_date=D(2024, 7, 1), report_date=None)
+    )
+    inst = instrument(db_session)
+
+    refresh_fundamentals(db_session, ProviderChain("fundamentales", [FakeSec(subs)]), inst)
+
+    issue = db_session.scalars(
+        select(DataIssue).where(
+            DataIssue.instrument_id == inst.id, DataIssue.check == "emisora_sucesora"
+        )
+    ).one()
+    assert issue.details["filed"] == "2024-07-01"
+
+
+def test_8k12b_de_hace_anios_no_avisa(db_session: Session) -> None:
+    # Como Alphabet (2015): su historial propio ya cubre la ventana de la ficha.
+    subs = submissions()
+    subs.filings.append(
+        FilingRef(accession="2", form="8-K12B", filing_date=D(2015, 10, 2), report_date=None)
+    )
+    inst = instrument(db_session)
+
+    result = refresh_fundamentals(db_session, ProviderChain("fundamentales", [FakeSec(subs)]), inst)
+
+    assert not [i for i in result.issues if i.check == "emisora_sucesora"]
+
+
+def test_renormaliza_con_los_crudos_sin_llamar_a_la_sec(db_session: Session) -> None:
+    inst = instrument(db_session)
+    sec = FakeSec(submissions())
+    refresh_fundamentals(db_session, ProviderChain("fundamentales", [sec]), inst)
+    corrected = Facts()
+    corrected.add("Revenues", D(2024, 12, 31), 777, start=D(2024, 1, 1), form="10-K")
+    store_raw(db_session, inst, corrected, cik=1)
+
+    result = renormalize(db_session, inst)
+
+    assert result.status == "updated"
+    assert sec.facts_calls == 1  # solo la carga inicial
+    assert fy_revenue(db_session, inst) == {D(2024, 12, 31): 777}
+
+
+def test_renormaliza_descarga_solo_el_predecesor_que_falta(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    new, old = holding_facts()
+    inst = instrument(db_session)
+    sec = FakeSecByCik(submissions(form="10-Q"), {1: new.build(cik=1), 99: old.build(cik=99)})
+    refresh_fundamentals(db_session, ProviderChain("fundamentales", [sec]), inst)
+    store_raw(db_session, inst, new, cik=1)
+    sec.ciks.clear()
+    # El CIK anterior se agrega al mapa después de la primera carga.
+    monkeypatch.setattr(fundamentals, "load_predecessors", lambda: {1: (99,)})
+
+    with pytest.raises(NoRawData, match="CIK 99"):
+        renormalize(db_session, inst)
+    renormalize(db_session, inst, ProviderChain("fundamentales", [sec]))
+
+    assert sec.ciks == [99]
+    assert fy_revenue(db_session, inst) == {D(2023, 12, 31): 460, D(2024, 12, 31): 600}
+
+
+def test_renormalizar_sin_perfil_falla(db_session: Session) -> None:
+    with pytest.raises(NoRawData, match="DEMO"):
+        renormalize(db_session, instrument(db_session))
+
+
+def test_renormalizar_extranjera_no_hace_nada(db_session: Session) -> None:
+    inst = instrument(db_session)
+    refresh_fundamentals(
+        db_session, ProviderChain("fundamentales", [FakeSec(submissions(form="20-F"))]), inst
+    )
+    assert renormalize(db_session, inst).status == "foreign"
+
+
+def test_avisos_de_la_normalizacion_anterior_se_resuelven(db_session: Session) -> None:
+    inst = instrument(db_session)
+    broken = Facts()
+    broken.add("Revenues", D(2024, 12, 31), -5, start=D(2024, 1, 1), form="10-K")
+    chain = ProviderChain("fundamentales", [FakeSec(submissions(), broken.build())])
+    refresh_fundamentals(db_session, chain, inst)
+    store_raw(
+        db_session,
+        inst,
+        Facts().add("Revenues", D(2024, 12, 31), 5, start=D(2024, 1, 1), form="10-K"),
+        cik=1,
+    )
+
+    renormalize(db_session, inst)
+
+    open_checks = db_session.scalars(
+        select(DataIssue.check).where(
+            DataIssue.instrument_id == inst.id, DataIssue.resolved.is_(False)
+        )
+    ).all()
+    assert "signo_inesperado" not in open_checks
+    assert (
+        db_session.scalar(
+            select(func.count())
+            .select_from(DataIssue)
+            .where(DataIssue.instrument_id == inst.id, DataIssue.check == "signo_inesperado")
+        )
+        == 1
+    )

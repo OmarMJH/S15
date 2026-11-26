@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up down logs ps db api-dev worker-dev frontend-dev backup restore
+.PHONY: help up down logs ps renormalize db api-dev worker-dev frontend-dev backup restore
 
 help: ## Lista los comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -16,6 +16,9 @@ logs: ## Sigue los logs de api y worker
 
 ps: ## Estado de los servicios
 	docker compose ps
+
+renormalize: ## Reprocesa fundamentales sin descargar: make renormalize [TICKERS="AAPL MSFT"]
+	docker compose exec api python -m app.cli renormalize $(TICKERS)
 
 # --- Desarrollo ---
 db: ## Levanta solo la base de datos

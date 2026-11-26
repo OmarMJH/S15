@@ -891,14 +891,27 @@ La misma secuencia corre en el job diario (lista de interés) y en la consulta b
 - Cambios de tag con el tiempo (ej. la adopción de `RevenueFromContractWithCustomer…` con ASC 606 en 2018): las prioridades del mapa cubren la serie completa.
 - Emisores extranjeros que presentan 20-F con IFRS no tienen 10-Q ni tags `us-gaap`; ver la decisión en 3.9.
 
+**Trampas encontradas en el spike 0.6 (2026-11-26) y cómo se resuelven** (detalle y ejemplos en [`docs/validacion-muestra.md`](docs/validacion-muestra.md)):
+- **Acciones con escala equivocada:** algunos emisores reportan las acciones promedio en miles o millones con unidad `shares` (MCD desde 2023; KO y NVDA en filings viejos). Si utilidad neta ÷ EPS del mismo periodo da 10³ o 10⁶ veces la cifra reportada (±25 %), se multiplica y se registra `escala_acciones_corregida`.
+- **Cambio de CIK** por una reorganización como holding (XOM en 2026, con un 8-K12B): el historial queda en el CIK anterior. El mapa `normalization/predecessors.yaml` (CIK actual → anteriores) combina los hechos, y en los periodos repetidos gana el filing más reciente. Un 8-K12B de los últimos 3 años sin entrada en el mapa se registra como `emisora_sucesora`.
+- **Balances con varias vintages:** un filing posterior puede reexpresar solo el capital (MSFT, ASC 606). Cada balance se arma con un solo filing: el más reciente que trae `Assets` y `LiabilitiesAndStockholdersEquity` en esa fecha. No basta el último que trae el activo, porque los datos trimestrales y el resumen de 5 años del 10-K solo traen el activo total (JPM, XOM). Los totales de la identidad del balance (activo, pasivo, capital, minoritario y capital temporal) solo se toman de ese filing.
+- **El tag de ASC 606 puede ser solo una parte de los ingresos** (WMT: ventas netas sin membresías). `Revenues`, cuando existe, es el total del estado de resultados y va primero.
+- **Respaldos de conceptos derivados:**
+  - Deuda total = deuda total reportada (`LongTermDebt`, `DebtInstrumentCarryingAmount`) si no hay desglose corriente/no corriente (CRWV 2026).
+  - EBITDA = utilidad antes de impuestos + intereses + D&A si no hay utilidad de operación (XOM).
+  - Acciones diluidas = básicas si el EPS diluido es igual al básico (XOM desde 2014).
+  - El capital temporal (NVDA 2016) cuenta en la identidad del balance y en el pasivo derivado.
+- **Tags propios de la empresa** (extensiones como `nvda:`): no se mapean. El dato queda N/A, por ejemplo el capex de NVDA en FY2021.
+- **Reproceso sin descargar:** `make renormalize [TICKERS=...]` vuelve a normalizar con las respuestas crudas guardadas en `raw_responses`. Solo descarga los `companyfacts` que falten, como el de un CIK anterior recién agregado al mapa. Cada normalización marca como resueltos los avisos de la anterior.
+
 **Mapa de conceptos** (archivo versionado en el repo, `normalization/concepts.yaml`):
 
 ```yaml
 revenue:
   type: flow            # se suma para TTM
   tags:
+    - Revenues          # el total, cuando existe (spike 0.6)
     - RevenueFromContractWithCustomerExcludingAssessedTax
-    - Revenues
     - SalesRevenueNet
 net_income:
   type: flow
@@ -1006,12 +1019,12 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 |---|--------|-------|
 | 0.1–0.4 | Hecho | CI en verde en cada push (backend, frontend e imagen Docker). Dependabot mensual sin saltos de versión de Python, Node ni TypeScript. |
 | 0.5 | Pendiente | Requiere obtener las API keys (FRED, Finnhub, Alpaca o Tiingo). yfinance ya se probó con datos reales. |
-| 0.6 | Pendiente | Requiere `SEC_USER_AGENT` en `.env`. La normalización está probada con `companyfacts` sintéticos que reproducen las trampas de 3.5; falta correrla sobre la muestra real (5.3). |
-| 1.1–1.5 | Hecho | 203 pruebas, 95 % de cobertura del backend. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
+| 0.6 | Hecho (2026-11-26) | Corrió sobre la muestra real (5.3). Ingresos, utilidad neta, FCF y activos se reconstruyen en todas las empresas con 10-K; las excepciones están documentadas en 3.5. Las trampas nuevas que aparecieron están en 3.5. Las cifras quedaron como prueba de regresión con fixtures reales. Falta la revisión manual contra los 10-K: [`docs/validacion-muestra.md`](docs/validacion-muestra.md). |
+| 1.1–1.5 | Hecho | 289 pruebas del backend (2026-11-26), 95 % de cobertura. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
 | Worker (adelanto de 2.1) | Hecho (2026-11-25) | Recuperación sin repeticiones (2.3) con `job_runs`, y el job `precios_macro` (SPY y DTB3, días hábiles de NYSE a las 18:30). La lista de interés y los demás jobs llegan con 2.1. |
 
-Del criterio de la fase falta validar las cifras de la muestra contra los 10-K reales (5.2–5.4), que depende de 0.6 y de una revisión manual. Con datos reales de Yahoo, la primera carga de AAPL tardó 6.9 s y la carga con caché 0.6 s.
+Del criterio de la fase solo falta la revisión manual de las cifras de la muestra contra los 10-K (5.2–5.4), con la tabla de [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Las anclas que ya revisé (ingresos y utilidad neta de un año por empresa, y el EPS ajustado por split de NVDA, WMT y AMZN) cuadran y forman parte de las pruebas. Primera carga con la SEC activa: entre 2.5 y 9 s por ticker; con caché, menos de 1 s.
 
 **Decisiones de implementación de la fase 1:**
 - La API vive bajo `/api` y es síncrona (FastAPI corre los endpoints en un pool de hilos); para un solo usuario no hace falta código asíncrono.
@@ -1115,8 +1128,8 @@ En CI nunca se llama a APIs reales.
 | JPMorgan (JPM) | Banco: los ratios que no aplican deben salir N/A |
 | Exxon Mobil (XOM) | Ciclo de commodities, capital intensivo |
 | McDonald's (MCD) | Capital contable negativo: ROE y P/B N/A |
-| Una empresa con pérdidas | EPS negativo: P/E N/A (se elige en el spike 0.6) |
-| Un IPO reciente | Historial corto: CAGR e indicadores largos N/A (se elige en el spike 0.6) |
+| Rivian (RIVN) | Empresa con pérdidas: EPS negativo, P/E y EV/EBITDA N/A (elegida en el spike 0.6) |
+| CoreWeave (CRWV) | IPO de mar-2025: historial corto, beta N/A (< 2 años), deuda con tags propios en 2026 (elegida en el spike 0.6) |
 | Taiwan Semiconductor (TSM) | ADR que reporta 20-F: fundamentales no disponibles; precio y riesgo normales |
 
 ### 5.4 Tolerancias

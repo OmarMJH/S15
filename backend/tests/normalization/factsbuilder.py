@@ -15,6 +15,7 @@ class Facts:
         self.data: dict[str, dict[str, dict[str, list[dict[str, Any]]]]] = defaultdict(
             lambda: defaultdict(lambda: defaultdict(list))
         )
+        self._accessions: dict[tuple[date, str], str] = {}
 
     def add(
         self,
@@ -29,6 +30,7 @@ class Facts:
         fy: int | None = None,
         fp: str | None = None,
         taxonomy: str = "us-gaap",
+        accn: str | None = None,
     ) -> "Facts":
         filed = filed or end + timedelta(days=35)
         self.data[taxonomy][tag][unit].append(
@@ -36,7 +38,8 @@ class Facts:
                 "start": start.isoformat() if start else None,
                 "end": end.isoformat(),
                 "val": val,
-                "accn": f"0000000000-{filed:%y}-{next(_accn):06d}",
+                # Mismo filing (fecha y forma) → mismo número, como en la SEC.
+                "accn": accn or self._accession(filed, form),
                 "fy": fy if fy is not None else filed.year,
                 "fp": fp,
                 "form": form,
@@ -44,6 +47,12 @@ class Facts:
             }
         )
         return self
+
+    def _accession(self, filed: date, form: str) -> str:
+        key = (filed, form)
+        if key not in self._accessions:
+            self._accessions[key] = f"0000000000-{filed:%y}-{next(_accn):06d}"
+        return self._accessions[key]
 
     def quarters(
         self,
@@ -80,7 +89,7 @@ class Facts:
             self.add(tag, end, val, form="10-K" if i % 4 == 3 else "10-Q")
         return self
 
-    def build(self) -> CompanyFacts:
+    def build(self, cik: int = 1) -> CompanyFacts:
         return CompanyFacts.model_validate(
-            {"cik": 1, "entity_name": "Demo", "facts": {k: dict(v) for k, v in self.data.items()}}
+            {"cik": cik, "entity_name": "Demo", "facts": {k: dict(v) for k, v in self.data.items()}}
         )

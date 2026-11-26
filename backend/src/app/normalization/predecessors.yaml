@@ -1,0 +1,8 @@
+# Empresas que cambiaron de CIK por una reorganización como holding (aviso 8-K12B).
+# CIK actual → CIKs anteriores de la misma empresa.
+#
+# La SEC abre un historial nuevo con el CIK actual: sin este mapa, la ficha solo mostraría
+# los filings posteriores al cambio. Los hechos se combinan y, en los periodos que aparecen
+# en ambos, gana el filing más reciente (PLAN.md 3.5). Si el worker o la API ven un 8-K12B
+# reciente sin entrada aquí, lo registran como `emisora_sucesora` en Estado de datos.
+2115436: [34088] # ExxonMobil Holdings Corp (8-K12B del 2026-07-01) ← Exxon Mobil Corp

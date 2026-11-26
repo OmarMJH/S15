@@ -24,6 +24,8 @@ const ISSUE_LABELS: Record<string, string> = {
   concepto_sin_datos: 'Concepto sin datos',
   fin_de_periodo_ambiguo: 'Cierre de periodo ambiguo',
   sin_datos_xbrl: 'Sin datos XBRL',
+  escala_acciones_corregida: 'Escala de acciones corregida',
+  emisora_sucesora: 'Cambio de CIK (8-K12B)',
 }
 
 const providerColumns: Column<Provider>[] = [

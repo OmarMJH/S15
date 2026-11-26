@@ -1,0 +1,827 @@
+{
+ "AAPL": {
+  "ciks": [
+   320193
+  ],
+  "fiscal_year_end": "0925",
+  "splits": [
+   [
+    "1987-06-16",
+    2.0
+   ],
+   [
+    "2000-06-21",
+    2.0
+   ],
+   [
+    "2005-02-28",
+    2.0
+   ],
+   [
+    "2014-06-09",
+    7.0
+   ],
+   [
+    "2020-08-31",
+    4.0
+   ]
+  ],
+  "fy": {
+   "2024-09-28": {
+    "capex": 9447000000.0,
+    "diluted_shares": 15408095000.0,
+    "eps_diluted": 6.08,
+    "equity": 56950000000.0,
+    "fcf": 108807000000.0,
+    "net_income": 93736000000.0,
+    "operating_cash_flow": 118254000000.0,
+    "revenue": 391035000000.0,
+    "total_assets": 364980000000.0,
+    "total_liabilities": 308030000000.0
+   },
+   "2025-09-27": {
+    "capex": 12715000000.0,
+    "diluted_shares": 15004697000.0,
+    "eps_diluted": 7.46,
+    "equity": 73733000000.0,
+    "fcf": 98767000000.0,
+    "net_income": 112010000000.0,
+    "operating_cash_flow": 111482000000.0,
+    "revenue": 416161000000.0,
+    "total_assets": 359241000000.0,
+    "total_liabilities": 285508000000.0
+   },
+   "2026-09-26": {
+    "capex": 9041000000.0,
+    "diluted_shares": 14720306000.0,
+    "eps_diluted": 8.98,
+    "equity": 112093000000.0,
+    "fcf": 136056000000.0,
+    "net_income": 132175000000.0,
+    "operating_cash_flow": 145097000000.0,
+    "revenue": 478834000000.0,
+    "total_assets": 404548000000.0,
+    "total_liabilities": 292455000000.0
+   }
+  },
+  "ttm_end": "2026-09-26",
+  "ttm": {
+   "diluted_shares": 14630318000.0,
+   "eps_diluted": 8.97,
+   "net_income": 132175000000.0,
+   "revenue": 478834000000.0,
+   "total_debt": 80111000000.0
+  }
+ },
+ "AMZN": {
+  "ciks": [
+   1018724
+  ],
+  "fiscal_year_end": "1231",
+  "splits": [
+   [
+    "1998-06-02",
+    2.0
+   ],
+   [
+    "1999-01-05",
+    3.0
+   ],
+   [
+    "1999-09-02",
+    2.0
+   ],
+   [
+    "2022-06-06",
+    20.0
+   ]
+  ],
+  "fy": {
+   "2023-12-31": {
+    "capex": 52729000000.0,
+    "diluted_shares": 10492000000.0,
+    "eps_diluted": 2.9,
+    "equity": 201875000000.0,
+    "fcf": 32217000000.0,
+    "net_income": 30425000000.0,
+    "operating_cash_flow": 84946000000.0,
+    "revenue": 574785000000.0,
+    "total_assets": 527854000000.0,
+    "total_liabilities": 325979000000.0
+   },
+   "2024-12-31": {
+    "capex": 82999000000.0,
+    "diluted_shares": 10721000000.0,
+    "eps_diluted": 5.53,
+    "equity": 285970000000.0,
+    "fcf": 32878000000.0,
+    "net_income": 59248000000.0,
+    "operating_cash_flow": 115877000000.0,
+    "revenue": 637959000000.0,
+    "total_assets": 624894000000.0,
+    "total_liabilities": 338924000000.0
+   },
+   "2025-12-31": {
+    "capex": 131819000000.0,
+    "diluted_shares": 10827000000.0,
+    "eps_diluted": 7.17,
+    "equity": 411065000000.0,
+    "fcf": 7695000000.0,
+    "net_income": 77670000000.0,
+    "operating_cash_flow": 139514000000.0,
+    "revenue": 716924000000.0,
+    "total_assets": 818042000000.0,
+    "total_liabilities": 406977000000.0
+   }
+  },
+  "ttm_end": "2026-09-30",
+  "ttm": {
+   "diluted_shares": 10929000000.0,
+   "eps_diluted": 12.37,
+   "net_income": 134779000000.0,
+   "revenue": 797455000000.0,
+   "total_debt": 180332000000.0
+  }
+ },
+ "CRWV": {
+  "ciks": [
+   1769628
+  ],
+  "fiscal_year_end": "1231",
+  "splits": [],
+  "fy": {
+   "2023-12-31": {
+    "capex": 2943000000.0,
+    "diluted_shares": 192000000.0,
+    "eps_diluted": -3.09,
+    "equity": -597000000.0,
+    "fcf": -1110000000.0,
+    "net_income": -594000000.0,
+    "operating_cash_flow": 1833000000.0,
+    "revenue": 229000000.0
+   },
+   "2024-12-31": {
+    "capex": 8702000000.0,
+    "diluted_shares": 218000000.0,
+    "eps_diluted": -4.3,
+    "equity": -414000000.0,
+    "fcf": -5953000000.0,
+    "net_income": -863000000.0,
+    "operating_cash_flow": 2749000000.0,
+    "revenue": 1915000000.0,
+    "total_assets": 17833000000.0,
+    "total_liabilities": 16525000000.0
+   },
+   "2025-12-31": {
+    "capex": 10309000000.0,
+    "diluted_shares": 436000000.0,
+    "eps_diluted": -2.81,
+    "equity": 3335000000.0,
+    "fcf": -7251000000.0,
+    "net_income": -1167000000.0,
+    "operating_cash_flow": 3058000000.0,
+    "revenue": 5131000000.0,
+    "total_assets": 49302000000.0,
+    "total_liabilities": 45967000000.0
+   }
+  },
+  "ttm_end": "2026-09-30",
+  "ttm": {
+   "diluted_shares": 559000000.0,
+   "eps_diluted": -4.75,
+   "net_income": -2527000000.0,
+   "revenue": 9886000000.0,
+   "total_debt": 47505000000.0
+  }
+ },
+ "JPM": {
+  "ciks": [
+   19617
+  ],
+  "fiscal_year_end": "1231",
+  "splits": [
+   [
+    "1982-04-16",
+    1.5
+   ],
+   [
+    "1984-04-16",
+    1.5
+   ],
+   [
+    "1998-06-15",
+    2.0
+   ],
+   [
+    "2000-06-12",
+    1.5
+   ]
+  ],
+  "fy": {
+   "2023-12-31": {
+    "diluted_shares": 2943100000.0,
+    "eps_diluted": 16.23,
+    "equity": 327878000000.0,
+    "net_income": 49552000000.0,
+    "operating_cash_flow": 12974000000.0,
+    "revenue": 158104000000.0,
+    "total_assets": 3875393000000.0,
+    "total_liabilities": 3547515000000.0
+   },
+   "2024-12-31": {
+    "diluted_shares": 2879000000.0,
+    "eps_diluted": 19.75,
+    "equity": 344758000000.0,
+    "net_income": 58471000000.0,
+    "operating_cash_flow": -42012000000.0,
+    "revenue": 177556000000.0,
+    "total_assets": 4002814000000.0,
+    "total_liabilities": 3658056000000.0
+   },
+   "2025-12-31": {
+    "diluted_shares": 2781500000.0,
+    "eps_diluted": 20.02,
+    "equity": 362438000000.0,
+    "net_income": 57048000000.0,
+    "operating_cash_flow": -147782000000.0,
+    "revenue": 182447000000.0,
+    "total_assets": 4424900000000.0,
+    "total_liabilities": 4062462000000.0
+   }
+  },
+  "ttm_end": "2026-09-30",
+  "ttm": {
+   "diluted_shares": 2683000000.0,
+   "eps_diluted": 23.85,
+   "net_income": 65979000000.0,
+   "revenue": 203153000000.0,
+   "total_debt": 71339000000.0
+  }
+ },
+ "KO": {
+  "ciks": [
+   21344
+  ],
+  "fiscal_year_end": "1231",
+  "splits": [
+   [
+    "1965-02-19",
+    2.0
+   ],
+   [
+    "1968-06-03",
+    2.0
+   ],
+   [
+    "1977-06-01",
+    2.0
+   ],
+   [
+    "1986-07-01",
+    3.0
+   ],
+   [
+    "1990-05-14",
+    2.0
+   ],
+   [
+    "1992-05-12",
+    2.0
+   ],
+   [
+    "1996-05-13",
+    2.0
+   ],
+   [
+    "2012-08-13",
+    2.0
+   ]
+  ],
+  "fy": {
+   "2023-12-31": {
+    "capex": 1852000000.0,
+    "diluted_shares": 4339000000.0,
+    "eps_diluted": 2.47,
+    "equity": 25941000000.0,
+    "fcf": 9747000000.0,
+    "net_income": 10714000000.0,
+    "operating_cash_flow": 11599000000.0,
+    "revenue": 45754000000.0,
+    "total_assets": 97703000000.0,
+    "total_liabilities": 70223000000.0
+   },
+   "2024-12-31": {
+    "capex": 2064000000.0,
+    "diluted_shares": 4320000000.0,
+    "eps_diluted": 2.46,
+    "equity": 24856000000.0,
+    "fcf": 4741000000.0,
+    "net_income": 10631000000.0,
+    "operating_cash_flow": 6805000000.0,
+    "revenue": 47061000000.0,
+    "total_assets": 100549000000.0,
+    "total_liabilities": 74177000000.0
+   },
+   "2025-12-31": {
+    "capex": 2112000000.0,
+    "diluted_shares": 4313000000.0,
+    "eps_diluted": 3.04,
+    "equity": 32169000000.0,
+    "fcf": 5296000000.0,
+    "net_income": 13107000000.0,
+    "operating_cash_flow": 7408000000.0,
+    "revenue": 47941000000.0,
+    "total_assets": 104816000000.0,
+    "total_liabilities": 70541000000.0
+   }
+  },
+  "ttm_end": "2026-10-02",
+  "ttm": {
+   "diluted_shares": 4314000000.0,
+   "eps_diluted": 3.4000000000000004,
+   "net_income": 14629000000.0,
+   "revenue": 51054000000.0,
+   "total_debt": 36623000000.0
+  }
+ },
+ "MCD": {
+  "ciks": [
+   63908
+  ],
+  "fiscal_year_end": "1231",
+  "splits": [
+   [
+    "1971-06-14",
+    1.5
+   ],
+   [
+    "1972-06-06",
+    2.0
+   ],
+   [
+    "1982-10-07",
+    1.5
+   ],
+   [
+    "1984-09-25",
+    1.5
+   ],
+   [
+    "1986-06-26",
+    1.5
+   ],
+   [
+    "1987-06-23",
+    1.5
+   ],
+   [
+    "1989-06-19",
+    2.0
+   ],
+   [
+    "1994-06-27",
+    2.0
+   ],
+   [
+    "1999-03-08",
+    2.0
+   ]
+  ],
+  "fy": {
+   "2023-12-31": {
+    "capex": 2357000000.0,
+    "diluted_shares": 732300000.0,
+    "eps_diluted": 11.56,
+    "equity": -4707000000.0,
+    "fcf": 7255000000.0,
+    "net_income": 8469000000.0,
+    "operating_cash_flow": 9612000000.0,
+    "revenue": 25494000000.0,
+    "total_assets": 56147000000.0,
+    "total_liabilities": 60854000000.0
+   },
+   "2024-12-31": {
+    "capex": 2775000000.0,
+    "diluted_shares": 721900000.0,
+    "eps_diluted": 11.39,
+    "equity": -3797000000.0,
+    "fcf": 6672000000.0,
+    "net_income": 8223000000.0,
+    "operating_cash_flow": 9447000000.0,
+    "revenue": 25920000000.0,
+    "total_assets": 55182000000.0,
+    "total_liabilities": 58979000000.0
+   },
+   "2025-12-31": {
+    "capex": 3365000000.0,
+    "diluted_shares": 716400000.0,
+    "eps_diluted": 11.95,
+    "equity": -1791000000.0,
+    "fcf": 7186000000.0,
+    "net_income": 8563000000.0,
+    "operating_cash_flow": 10551000000.0,
+    "revenue": 26885000000.0,
+    "total_assets": 59515000000.0,
+    "total_liabilities": 61306000000.0
+   }
+  },
+  "ttm_end": "2026-09-30",
+  "ttm": {
+   "diluted_shares": 708300000.0,
+   "eps_diluted": 12.639999999999999,
+   "net_income": 8995000000.0,
+   "revenue": 27782000000.0,
+   "total_debt": 39820000000.0
+  }
+ },
+ "MSFT": {
+  "ciks": [
+   789019
+  ],
+  "fiscal_year_end": "0630",
+  "splits": [
+   [
+    "1987-09-21",
+    2.0
+   ],
+   [
+    "1990-04-16",
+    2.0
+   ],
+   [
+    "1991-06-27",
+    1.5
+   ],
+   [
+    "1992-06-15",
+    1.5
+   ],
+   [
+    "1994-05-23",
+    2.0
+   ],
+   [
+    "1996-12-09",
+    2.0
+   ],
+   [
+    "1998-02-23",
+    2.0
+   ],
+   [
+    "1999-03-29",
+    2.0
+   ],
+   [
+    "2003-02-18",
+    2.0
+   ]
+  ],
+  "fy": {
+   "2024-06-30": {
+    "capex": 44477000000.0,
+    "diluted_shares": 7469000000.0,
+    "eps_diluted": 11.8,
+    "equity": 268477000000.0,
+    "fcf": 74071000000.0,
+    "net_income": 88136000000.0,
+    "operating_cash_flow": 118548000000.0,
+    "revenue": 245122000000.0,
+    "total_assets": 512163000000.0,
+    "total_liabilities": 243686000000.0
+   },
+   "2025-06-30": {
+    "capex": 64551000000.0,
+    "diluted_shares": 7465000000.0,
+    "eps_diluted": 13.64,
+    "equity": 343479000000.0,
+    "fcf": 71611000000.0,
+    "net_income": 101832000000.0,
+    "operating_cash_flow": 136162000000.0,
+    "revenue": 281724000000.0,
+    "total_assets": 619003000000.0,
+    "total_liabilities": 275524000000.0
+   },
+   "2026-06-30": {
+    "capex": 115948000000.0,
+    "diluted_shares": 7453000000.0,
+    "eps_diluted": 17.95,
+    "equity": 442387000000.0,
+    "fcf": 66987000000.0,
+    "net_income": 133749000000.0,
+    "operating_cash_flow": 182935000000.0,
+    "revenue": 331839000000.0,
+    "total_assets": 758376000000.0,
+    "total_liabilities": 315989000000.0
+   }
+  },
+  "ttm_end": "2026-09-30",
+  "ttm": {
+   "diluted_shares": 7446000000.0,
+   "eps_diluted": 19.159999999999997,
+   "net_income": 142631000000.0,
+   "revenue": 346445000000.0,
+   "total_debt": 35481000000.0
+  }
+ },
+ "NVDA": {
+  "ciks": [
+   1045810
+  ],
+  "fiscal_year_end": "0131",
+  "splits": [
+   [
+    "2000-06-27",
+    2.0
+   ],
+   [
+    "2001-09-10",
+    2.0
+   ],
+   [
+    "2006-04-07",
+    2.0
+   ],
+   [
+    "2007-09-11",
+    1.5
+   ],
+   [
+    "2021-07-20",
+    4.0
+   ],
+   [
+    "2024-06-10",
+    10.0
+   ]
+  ],
+  "fy": {
+   "2024-01-28": {
+    "capex": 1069000000.0,
+    "diluted_shares": 24940000000.0,
+    "eps_diluted": 1.19,
+    "equity": 42978000000.0,
+    "fcf": 27021000000.0,
+    "net_income": 29760000000.0,
+    "operating_cash_flow": 28090000000.0,
+    "revenue": 60922000000.0,
+    "total_assets": 65728000000.0,
+    "total_liabilities": 22750000000.0
+   },
+   "2025-01-26": {
+    "capex": 3236000000.0,
+    "diluted_shares": 24804000000.0,
+    "eps_diluted": 2.94,
+    "equity": 79327000000.0,
+    "fcf": 60853000000.0,
+    "net_income": 72880000000.0,
+    "operating_cash_flow": 64089000000.0,
+    "revenue": 130497000000.0,
+    "total_assets": 111601000000.0,
+    "total_liabilities": 32274000000.0
+   },
+   "2026-01-25": {
+    "capex": 6042000000.0,
+    "diluted_shares": 24514000000.0,
+    "eps_diluted": 4.9,
+    "equity": 157293000000.0,
+    "fcf": 96676000000.0,
+    "net_income": 120067000000.0,
+    "operating_cash_flow": 102718000000.0,
+    "revenue": 215938000000.0,
+    "total_assets": 206803000000.0,
+    "total_liabilities": 49510000000.0
+   }
+  },
+  "ttm_end": "2026-07-26",
+  "ttm": {
+   "diluted_shares": 24285000000.0,
+   "eps_diluted": 7.91,
+   "net_income": 192879000000.0,
+   "revenue": 302969000000.0,
+   "total_debt": 33366000000.0
+  }
+ },
+ "RIVN": {
+  "ciks": [
+   1874178
+  ],
+  "fiscal_year_end": "1231",
+  "splits": [],
+  "fy": {
+   "2023-12-31": {
+    "capex": 1026000000.0,
+    "diluted_shares": 947000000.0,
+    "eps_diluted": -5.74,
+    "equity": 9141000000.0,
+    "fcf": -5892000000.0,
+    "net_income": -5432000000.0,
+    "operating_cash_flow": -4866000000.0,
+    "revenue": 4434000000.0,
+    "total_assets": 16778000000.0,
+    "total_liabilities": 7637000000.0
+   },
+   "2024-12-31": {
+    "capex": 1141000000.0,
+    "diluted_shares": 1013000000.0,
+    "eps_diluted": -4.69,
+    "equity": 6562000000.0,
+    "fcf": -2857000000.0,
+    "net_income": -4747000000.0,
+    "operating_cash_flow": -1716000000.0,
+    "revenue": 4970000000.0,
+    "total_assets": 15410000000.0,
+    "total_liabilities": 8848000000.0
+   },
+   "2025-12-31": {
+    "capex": 1710000000.0,
+    "diluted_shares": 1186000000.0,
+    "eps_diluted": -3.07,
+    "equity": 4594000000.0,
+    "fcf": -2489000000.0,
+    "net_income": -3646000000.0,
+    "operating_cash_flow": -779000000.0,
+    "revenue": 5387000000.0,
+    "total_assets": 14864000000.0,
+    "total_liabilities": 10270000000.0
+   }
+  },
+  "ttm_end": "2026-09-30",
+  "ttm": {
+   "diluted_shares": 1446000000.0,
+   "eps_diluted": -2.2399999999999998,
+   "net_income": -2973000000.0,
+   "revenue": 6480000000.0,
+   "total_debt": 4446000000.0
+  }
+ },
+ "WMT": {
+  "ciks": [
+   104169
+  ],
+  "fiscal_year_end": "0131",
+  "splits": [
+   [
+    "1975-08-25",
+    2.0
+   ],
+   [
+    "1980-12-17",
+    2.0
+   ],
+   [
+    "1982-07-12",
+    2.0
+   ],
+   [
+    "1983-07-11",
+    2.0
+   ],
+   [
+    "1985-10-07",
+    2.0
+   ],
+   [
+    "1987-07-13",
+    2.0
+   ],
+   [
+    "1990-07-09",
+    2.0
+   ],
+   [
+    "1993-02-26",
+    2.0
+   ],
+   [
+    "1999-04-20",
+    2.0
+   ],
+   [
+    "2024-02-26",
+    3.0
+   ]
+  ],
+  "fy": {
+   "2024-01-31": {
+    "capex": 20606000000.0,
+    "diluted_shares": 8108000000.0,
+    "eps_diluted": 1.91,
+    "equity": 83861000000.0,
+    "fcf": 15120000000.0,
+    "net_income": 15511000000.0,
+    "operating_cash_flow": 35726000000.0,
+    "revenue": 648125000000.0,
+    "total_assets": 252399000000.0,
+    "total_liabilities": 162050000000.0
+   },
+   "2025-01-31": {
+    "capex": 23783000000.0,
+    "diluted_shares": 8081000000.0,
+    "eps_diluted": 2.41,
+    "equity": 91013000000.0,
+    "fcf": 12660000000.0,
+    "net_income": 19436000000.0,
+    "operating_cash_flow": 36443000000.0,
+    "revenue": 680985000000.0,
+    "total_assets": 260823000000.0,
+    "total_liabilities": 163402000000.0
+   },
+   "2026-01-31": {
+    "capex": 26642000000.0,
+    "diluted_shares": 8022000000.0,
+    "eps_diluted": 2.73,
+    "equity": 99617000000.0,
+    "fcf": 14923000000.0,
+    "net_income": 21893000000.0,
+    "operating_cash_flow": 41565000000.0,
+    "revenue": 713163000000.0,
+    "total_assets": 284668000000.0,
+    "total_liabilities": 178781000000.0
+   }
+  },
+  "ttm_end": "2026-07-31",
+  "ttm": {
+   "diluted_shares": 7978000000.0,
+   "eps_diluted": 2.77,
+   "net_income": 22076000000.0,
+   "revenue": 735840000000.0,
+   "total_debt": 50411000000.0
+  }
+ },
+ "XOM": {
+  "ciks": [
+   2115436,
+   34088
+  ],
+  "fiscal_year_end": "1231",
+  "splits": [
+   [
+    "1976-07-26",
+    2.0
+   ],
+   [
+    "1981-06-12",
+    2.0
+   ],
+   [
+    "1987-09-15",
+    2.0
+   ],
+   [
+    "1997-04-14",
+    2.0
+   ],
+   [
+    "2001-07-19",
+    2.0
+   ]
+  ],
+  "fy": {
+   "2023-12-31": {
+    "capex": 21919000000.0,
+    "diluted_shares": 4052000000.0,
+    "eps_diluted": 8.89,
+    "equity": 204802000000.0,
+    "fcf": 33450000000.0,
+    "net_income": 36010000000.0,
+    "operating_cash_flow": 55369000000.0,
+    "revenue": 344582000000.0,
+    "total_assets": 376317000000.0,
+    "total_liabilities": 163779000000.0
+   },
+   "2024-12-31": {
+    "capex": 24306000000.0,
+    "diluted_shares": 4298000000.0,
+    "eps_diluted": 7.84,
+    "equity": 263705000000.0,
+    "fcf": 30716000000.0,
+    "net_income": 33680000000.0,
+    "operating_cash_flow": 55022000000.0,
+    "revenue": 349585000000.0,
+    "total_assets": 453475000000.0,
+    "total_liabilities": 182869000000.0
+   },
+   "2025-12-31": {
+    "capex": 28358000000.0,
+    "diluted_shares": 4305000000.0,
+    "eps_diluted": 6.7,
+    "equity": 259386000000.0,
+    "fcf": 23612000000.0,
+    "net_income": 28844000000.0,
+    "operating_cash_flow": 51970000000.0,
+    "revenue": 332238000000.0,
+    "total_assets": 448980000000.0,
+    "total_liabilities": 182354000000.0
+   }
+  },
+  "ttm_end": "2026-09-30",
+  "ttm": {
+   "diluted_shares": 4140000000.0,
+   "eps_diluted": 9.74,
+   "net_income": 40622000000.0,
+   "revenue": 396627000000.0,
+   "total_debt": 34250000000.0
+  }
+ }
+}

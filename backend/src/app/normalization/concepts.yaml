@@ -15,8 +15,10 @@
 revenue:
   type: flow
   tags:
-    - RevenueFromContractWithCustomerExcludingAssessedTax   # ASC 606, desde 2018
+    # `Revenues` primero: cuando existe es el total del estado de resultados. El tag de
+    # ASC 606 puede ser solo una parte (WMT: ventas netas sin membresías; spike 0.6).
     - Revenues
+    - RevenueFromContractWithCustomerExcludingAssessedTax   # ASC 606, desde 2018
     - SalesRevenueNet                                        # antes de 2018
     - RevenueFromContractWithCustomerIncludingAssessedTax
     - SalesRevenueGoodsNet
@@ -122,6 +124,12 @@ short_term_debt:
 long_term_debt:
   type: instant
   tags: [LongTermDebtNoncurrent, LongTermDebtAndCapitalLeaseObligations]
+debt_total_reported:   # respaldo de total_debt si no hay desglose corriente/no corriente
+  type: instant
+  tags:
+    - LongTermDebt                              # incluye la porción corriente
+    - DebtLongtermAndShorttermCombinedAmount
+    - DebtInstrumentCarryingAmount              # valor bruto, antes de descuentos (CRWV 2026)
 total_liabilities:
   type: instant
   tags: [Liabilities]
@@ -134,6 +142,12 @@ equity:
 minority_interest:
   type: instant
   tags: [MinorityInterest]
+temporary_equity:   # capital temporal (entre pasivo y capital), ej. NVDA 2016 por sus convertibles
+  type: instant
+  tags:
+    - TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests
+    - TemporaryEquityCarryingAmountAttributableToParent
+    - TemporaryEquityValueExcludingAdditionalPaidInCapital
 retained_earnings:
   type: instant
   tags: [RetainedEarningsAccumulatedDeficit]

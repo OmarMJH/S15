@@ -43,6 +43,13 @@ En las pruebas nunca se llama a APIs reales.
 
 En `.env`: `SEC_USER_AGENT` ("Nombre correo@dominio") habilita los fundamentales de la SEC y `FRED_API_KEY` la tasa libre de riesgo. Sin ellos la app funciona con precios, técnico y riesgo, y la vista **Estado de datos** (`/datos`) indica qué falta. La prioridad de proveedores está en `backend/config/providers.yaml`.
 
+### Fundamentales
+
+- **Mapa de conceptos:** `backend/src/app/normalization/concepts.yaml` (tags XBRL → conceptos).
+- **CIKs anteriores:** `predecessors.yaml`, para empresas que cambiaron de CIK.
+- **Reprocesar:** después de cambiar cualquiera de los dos, `make renormalize` (o `make renormalize TICKERS="XOM MCD"`) vuelve a normalizar con las respuestas guardadas, sin llamar a la SEC.
+- **Validación:** la tabla contra los 10-K está en [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Los fixtures de regresión se regeneran con `backend/scripts/build_sec_fixtures.py`.
+
 ## Estructura
 
 ```

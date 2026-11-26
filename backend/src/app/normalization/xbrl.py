@@ -9,7 +9,12 @@ Pasos:
 5. Trimestres: el hecho de 3 meses si existe; si no, acumulado − acumulado anterior
    (el flujo de efectivo de los 10-Q casi siempre viene acumulado). Q4 = anual − 9 meses.
 6. TTM: suma de 4 trimestres (flujos y por acción) o último trimestre (saldos y acciones).
-7. Conceptos derivados: utilidad bruta, EBITDA, FCF, deuda total, efectivo + inversiones CP.
+7. Conceptos derivados: utilidad bruta, EBITDA, FCF, deuda total (corto + largo plazo, o el
+   total reportado si no hay desglose), efectivo + inversiones CP.
+
+Correcciones de errores del emisor detectadas en el spike 0.6: acciones en millones con
+unidad `shares` (`_fix_share_scale`) y CIK nuevo tras una reorganización
+(`merge_company_facts`, con el mapa `predecessors.yaml`).
 """
 
 from collections import Counter, defaultdict
@@ -42,6 +47,24 @@ DAYS_PER_MONTH = 30.44
 FYE_TOLERANCE = timedelta(days=15)
 PERIOD_END_TOLERANCE = timedelta(days=7)
 KEY_CONCEPTS = ("revenue", "net_income", "total_assets", "operating_cash_flow")
+# Totales que deben salir del mismo filing que el activo total (ver `_anchor`).
+BALANCE_IDENTITY = frozenset(
+    {
+        "total_assets",
+        "total_liabilities",
+        "equity",
+        "minority_interest",
+        "temporary_equity",
+        "liabilities_and_equity",
+    }
+)
+# EPS básico y diluido iguales: no hay dilución y las acciones diluidas son las básicas.
+EPS_EQUAL_TOLERANCE = 0.01
+AMBIGUOUS_MIN_FACTS = 2
+AMBIGUOUS_MIN_SHARE = 0.25
+# Acciones reportadas en miles o millones con unidad `shares` (MCD desde el 10-K de 2023).
+SHARE_SCALE_FACTORS = (1_000, 1_000_000)
+SHARE_SCALE_TOLERANCE = 0.25
 MAX_EXAMPLES = 20
 
 
@@ -186,6 +209,7 @@ class _Value:
     filed: date
     start: date | None
     end: date
+    accn: str | None = None
 
 
 def _latest_by_period(facts: Iterable[XbrlFactIn]) -> dict[tuple[date | None, date], XbrlFactIn]:
@@ -214,17 +238,66 @@ def split_factor(filed: date, splits: Sequence[tuple[date, float]]) -> float:
     return factor
 
 
+def _anchor(
+    facts: Iterable[XbrlFactIn],
+    latest: dict[tuple[date | None, date], XbrlFactIn],
+    anchors: dict[date, str],
+    *,
+    strict: bool,
+) -> dict[tuple[date | None, date], XbrlFactIn]:
+    """Saldos: prefiere el hecho del mismo filing que dio el activo total de esa fecha.
+
+    `strict` (totales de la identidad del balance): si ese filing no trae el concepto en esa
+    fecha, no se toma de otro.
+    """
+    out = {k: f for k, f in latest.items() if not (strict and k[0] is None and k[1] in anchors)}
+    for f in facts:
+        if f.form in PERIODIC_FORMS and f.start is None and anchors.get(f.end) == f.accn:
+            out[(None, f.end)] = f
+    return out
+
+
+def _balance_anchors(facts: CompanyFacts) -> dict[date, str]:
+    """Filing del que sale el balance de cada fecha: el más reciente que trae el estado de
+    situación completo (activo total y total de pasivo + capital).
+
+    No basta el último que reporta el activo: tablas como los datos trimestrales o el
+    resumen de 5 años del 10-K traen solo el activo total (JPM, XOM).
+    """
+    taxonomy = facts.facts.get(TAXONOMY, {})
+
+    def filings(tag: str) -> dict[date, set[tuple[date, str]]]:
+        out: dict[date, set[tuple[date, str]]] = defaultdict(set)
+        for f in taxonomy.get(tag, {}).get("USD", []):
+            if f.form in PERIODIC_FORMS and f.start is None:
+                out[f.end].add((f.filed, f.accn))
+        return out
+
+    assets, totals = filings("Assets"), filings("LiabilitiesAndStockholdersEquity")
+    return {end: max(found & totals.get(end, set()) or found)[1] for end, found in assets.items()}
+
+
 def _select(
-    spec: ConceptSpec, facts: CompanyFacts, splits: Sequence[tuple[date, float]] = ()
+    spec: ConceptSpec,
+    facts: CompanyFacts,
+    splits: Sequence[tuple[date, float]] = (),
+    anchors: dict[date, str] | None = None,
+    *,
+    strict: bool = False,
 ) -> dict[tuple[date | None, date], _Value]:
     """Un valor por periodo: el del tag de mayor prioridad; si no hay, la suma de `sum_of`.
 
     Los valores por acción y los conteos de acciones se ajustan por splits posteriores.
+    `anchors` (fin → accession del activo total) arma cada balance con un solo filing: si
+    un filing posterior reexpresó solo el capital (MSFT con ASC 606), mezclarlo con el
+    activo y el pasivo originales daría un balance que no cuadra.
     """
     taxonomy = facts.facts.get(TAXONOMY, {})
-    by_tag = {
-        tag: _latest_by_period(taxonomy.get(tag, {}).get(spec.unit, [])) for tag in spec.all_tags
-    }
+    by_tag = {}
+    for tag in spec.all_tags:
+        raw = taxonomy.get(tag, {}).get(spec.unit, [])
+        latest = _latest_by_period(raw)
+        by_tag[tag] = _anchor(raw, latest, anchors, strict=strict) if anchors else latest
 
     def adjusted(f: XbrlFactIn) -> float:
         if not splits or spec.type not in ("per_share", "shares"):
@@ -236,7 +309,7 @@ def _select(
     for tag in spec.tags:
         for key, f in by_tag[tag].items():
             if key not in selected:
-                selected[key] = _Value(adjusted(f), tag, f.filed, f.start, f.end)
+                selected[key] = _Value(adjusted(f), tag, f.filed, f.start, f.end, f.accn)
     if spec.sum_of:
         keys = {k for tag in spec.sum_of for k in by_tag[tag]} - set(selected)
         for key in keys:
@@ -249,6 +322,53 @@ def _select(
                 end=key[1],
             )
     return selected
+
+
+def _fix_share_scale(selected: dict[str, dict[tuple[date | None, date], _Value]]) -> list[str]:
+    """Corrige acciones promedio reportadas en miles o millones con unidad `shares`.
+
+    Referencia: utilidad neta ÷ EPS del mismo periodo. Si las acciones resultan ~10³ o ~10⁶
+    veces menores, se multiplican por ese factor. Devuelve los periodos corregidos.
+    """
+    income = selected.get("net_income", {})
+    fixed: list[str] = []
+    for shares_name, eps_name in (("diluted_shares", "eps_diluted"), ("basic_shares", "eps_basic")):
+        shares, eps = selected.get(shares_name, {}), selected.get(eps_name, {})
+        for key, v in list(shares.items()):
+            ni, per_share = income.get(key), eps.get(key)
+            if ni is None or per_share is None or v.value <= 0 or per_share.value == 0:
+                continue
+            implied = ni.value / per_share.value
+            for factor in SHARE_SCALE_FACTORS:
+                if abs(implied / (v.value * factor) - 1) <= SHARE_SCALE_TOLERANCE:
+                    shares[key] = replace(v, value=v.value * factor, tag=f"{v.tag} ×{factor:,}")
+                    months = f" ({_months(key[0], key[1])} m)" if key[0] else ""
+                    fixed.append(f"{shares_name} {key[1].isoformat()}{months}")
+                    break
+    return sorted(fixed)
+
+
+def merge_company_facts(primary: CompanyFacts, previous: Sequence[CompanyFacts]) -> CompanyFacts:
+    """Agrega los hechos de CIKs anteriores de la misma empresa (reorganización como holding).
+
+    En un periodo que reportan ambos gana el filing más reciente (`_latest_by_period`), que es
+    el de la empresa actual.
+    """
+    merged = {
+        taxonomy: {
+            tag: {unit: list(values) for unit, values in units.items()}
+            for tag, units in tags.items()
+        }
+        for taxonomy, tags in primary.facts.items()
+    }
+    for other in previous:
+        for taxonomy, tags in other.facts.items():
+            for tag, units in tags.items():
+                for unit, values in units.items():
+                    merged.setdefault(taxonomy, {}).setdefault(tag, {}).setdefault(unit, []).extend(
+                        values
+                    )
+    return primary.model_copy(update={"facts": merged})
 
 
 def _months(start: date, end: date) -> int:
@@ -279,8 +399,12 @@ class _Calendar:
         self.ambiguous: list[tuple[int, int]] = []
         for key, counter in counts.items():
             ranked = sorted(counter.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)
-            self.ends[key] = ranked[0][0]
-            if any(abs((d - ranked[0][0]).days) > 20 for d, _ in ranked[1:]):
+            top, top_count = ranked[0]
+            self.ends[key] = top
+            # Un hecho suelto con otra fecha (ej. declaración de dividendos) se ignora en
+            # `locate`; solo es ambiguo si la otra fecha tiene peso.
+            threshold = max(AMBIGUOUS_MIN_FACTS, top_count * AMBIGUOUS_MIN_SHARE)
+            if any(abs((d - top).days) > 20 and n >= threshold for d, n in ranked[1:]):
                 self.ambiguous.append(key)
 
     def locate(self, end: date) -> tuple[int, int] | None:
@@ -515,6 +639,19 @@ def _derive(rows: list[FinancialRow]) -> list[FinancialRow]:
                 [ebit, da],
                 "operating_income+depreciation_amortization",
             )
+        elif (
+            (pretax := g("pretax_income"))
+            and (interest := g("interest_expense"))
+            and (da := g("depreciation_amortization"))
+        ):
+            # Sin utilidad de operación (XOM y otras petroleras): EBIT = antes de impuestos +
+            # intereses.
+            make(
+                "ebitda",
+                pretax.value + interest.value + da.value,
+                [pretax, interest, da],
+                "pretax_income+interest_expense+depreciation_amortization",
+            )
         if (cfo := g("operating_cash_flow")) and (capex := g("capex")):
             make("fcf", cfo.value - capex.value, [cfo, capex], "operating_cash_flow-capex")
         if cash := g("cash"):
@@ -533,17 +670,28 @@ def _derive(rows: list[FinancialRow]) -> list[FinancialRow]:
                 debt_parts,
                 "long_term_debt+short_term_debt",
             )
+        elif reported := g("debt_total_reported"):
+            make("total_debt", reported.value, [reported], reported.source_tag or "debt_total")
+        if (
+            "diluted_shares" not in group
+            and (basic := g("basic_shares"))
+            and (eps_d := g("eps_diluted"))
+            and (eps_b := g("eps_basic"))
+            and abs(eps_d.value - eps_b.value) <= EPS_EQUAL_TOLERANCE
+        ):
+            # XOM dejó de reportar acciones diluidas en 2014: su EPS diluido = básico.
+            make("diluted_shares", basic.value, [basic, eps_d, eps_b], "basic_shares")
         if (
             "total_liabilities" not in group
             and (le := g("liabilities_and_equity"))
             and (eq := g("equity"))
         ):
-            mi = g("minority_interest")
+            others = [r for r in (g("minority_interest"), g("temporary_equity")) if r is not None]
             make(
                 "total_liabilities",
-                le.value - eq.value - (mi.value if mi else 0.0),
-                [le, eq, *([mi] if mi else [])],
-                "liabilities_and_equity-equity-minority_interest",
+                le.value - eq.value - sum(r.value for r in others),
+                [le, eq, *others],
+                "-".join(["liabilities_and_equity", "equity", *(r.concept for r in others)]),
             )
     return derived
 
@@ -576,6 +724,8 @@ def _quality(rows: list[FinancialRow], concepts: dict[str, ConceptSpec]) -> list
         rhs = liabilities.value + equity.value
         if equity.source_tag == "StockholdersEquity" and (mi := b.get("minority_interest")):
             rhs += mi.value
+        if temporary := b.get("temporary_equity"):
+            rhs += temporary.value
         if abs(assets.value - rhs) / abs(assets.value) > 0.01:
             unbalanced.append(end.isoformat())
     if unbalanced:
@@ -599,11 +749,13 @@ def _quality(rows: list[FinancialRow], concepts: dict[str, ConceptSpec]) -> list
         if r.concept == "revenue" and r.period_type == "Q" and r.fiscal_quarter:
             quarters_by_year[r.fiscal_year].add(r.fiscal_quarter)
     if quarters_by_year:
-        last_year = max(quarters_by_year)
+        first_year, last_year = min(quarters_by_year), max(quarters_by_year)
         gaps = [
             f"FY{fy}Q{q}"
             for fy, qs in sorted(quarters_by_year.items())
-            if fy != last_year  # el año en curso aún no termina
+            # El año en curso aún no termina y el primero con XBRL (2009-2011) suele venir
+            # incompleto.
+            if fy not in (first_year, last_year)
             for q in range(1, 5)
             if q not in qs
         ]
@@ -647,7 +799,18 @@ def normalize(
         issue = Issue("sin_datos_xbrl", {"detail": "no hay 10-K/10-Q con tags us-gaap del mapa"})
         return NormalizationResult(rows=[], facts=stored, issues=[issue])
 
-    selected = {name: _select(spec, facts, splits) for name, spec in concepts.items()}
+    anchors = _balance_anchors(facts)
+    selected = {
+        name: _select(
+            spec,
+            facts,
+            splits,
+            anchors if spec.type == "instant" else None,
+            strict=name in BALANCE_IDENTITY,
+        )
+        for name, spec in concepts.items()
+    }
+    rescaled = _fix_share_scale(selected)
     ends = [end for values in selected.values() for (_, end) in values]
     cal = _Calendar(fye, ends)
 
@@ -656,6 +819,13 @@ def normalize(
     ]
     rows += _derive(rows)
     issues = _quality(rows, concepts)
+    if rescaled:
+        issues.append(
+            Issue(
+                "escala_acciones_corregida",
+                {"count": len(rescaled), "periods": rescaled[:MAX_EXAMPLES]},
+            )
+        )
     if cal.ambiguous:
         periods = [f"FY{fy}Q{q}" for fy, q in sorted(cal.ambiguous)]
         issues.append(Issue("fin_de_periodo_ambiguo", {"periods": periods[:MAX_EXAMPLES]}))
