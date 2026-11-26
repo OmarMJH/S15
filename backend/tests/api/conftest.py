@@ -210,7 +210,17 @@ class FakeSec:
 class FakeMacro:
     name = "fred"
 
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, date | None]] = []
+        self.configured = True
+        self.fail = False
+
     def get_series(self, series_id: str, start: date | None = None) -> MacroSeriesData:
+        self.calls.append((series_id, start))
+        if not self.configured:
+            raise NotConfigured(self.name, "falta FRED_API_KEY en .env")
+        if self.fail:
+            raise EmptyData(self.name, f"sin datos de {series_id}")
         days = _business_days(start or FIRST_DAY, NOW.date())
         return MacroSeriesData(
             series_id=series_id,

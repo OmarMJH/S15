@@ -151,6 +151,12 @@ def ensure_instrument(
 # --- Datasets ----------------------------------------------------------------------------
 
 
+def prices_fresh(session: Session, inst: Instrument, now: datetime) -> bool:
+    """Ya hay precios del último cierre hábil publicado."""
+    last = last_price_date(session, inst.id)
+    return last is not None and last >= last_completed_session(now)
+
+
 def ensure_prices(
     session: Session, providers: Providers, inst: Instrument, now: datetime
 ) -> list[str]:
@@ -237,11 +243,15 @@ def ensure_fundamentals(
     return FundamentalsStatus(True, None, warnings)
 
 
+def risk_free_checked_since(session: Session, since: datetime) -> bool:
+    """La tasa libre de riesgo se descargó con éxito a partir de `since`."""
+    fresh = freshness.get_freshness(session, None, f"macro:{RISK_FREE_SHORT}")
+    return bool(fresh and fresh.last_success_at and fresh.last_success_at > since)
+
+
 def ensure_risk_free(session: Session, providers: Providers, now: datetime) -> list[str]:
     """Tasa libre de riesgo (DTB3) al día. Sin ella, Sharpe y Sortino usan R_f = 0."""
-    dataset = f"macro:{RISK_FREE_SHORT}"
-    fresh = freshness.get_freshness(session, None, dataset)
-    if fresh and fresh.last_success_at and now - fresh.last_success_at < MACRO_MAX_AGE:
+    if risk_free_checked_since(session, now - MACRO_MAX_AGE):
         return []
     try:
         refresh_series(session, providers.macro, RISK_FREE_SHORT)

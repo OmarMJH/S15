@@ -5,7 +5,6 @@ description = "Backend de la plataforma de análisis de acciones (S15)"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20.1",
-    "apscheduler>=3.11,<4",
     "fastapi>=0.165.0",
     "httpx2>=2.16.2",
     "numpy>=2.5.5",
@@ -67,7 +66,7 @@ plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["yfinance.*", "pandas_market_calendars.*", "apscheduler.*"]
+module = ["yfinance.*", "pandas_market_calendars.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

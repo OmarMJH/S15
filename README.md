@@ -16,7 +16,7 @@ make up                   # construye y levanta db, api y worker
 ```
 
 La app queda en <http://localhost:8000> y la documentación de la API en <http://localhost:8000/api/docs>.
-Docker arranca junto con WSL; si WSL estuvo cerrado a la hora de un job, el worker lo recupera al arrancar.
+Docker arranca junto con WSL; si WSL estuvo cerrado a la hora de un job, el worker lo corre al arrancar, una sola vez aunque se hayan perdido varios horarios. El historial queda en la tabla `job_runs`.
 
 ## Desarrollo
 
@@ -46,7 +46,7 @@ En `.env`: `SEC_USER_AGENT` ("Nombre correo@dominio") habilita los fundamentales
 ## Estructura
 
 ```
-backend/    FastAPI + SQLAlchemy + Alembic + APScheduler (paquete `app`)
+backend/    FastAPI + SQLAlchemy + Alembic + worker de jobs (paquete `app`)
 frontend/   React + TypeScript + Vite
 docker/     scripts de inicialización de la base
 ```

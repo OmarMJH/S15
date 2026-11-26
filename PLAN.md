@@ -558,7 +558,7 @@ Sin preguntas abiertas en esta sección.
 | HTTP y resiliencia | **httpx2** + **tenacity** + limitador de peticiones propio por proveedor | Respetar el límite de cada API y reintentar con espera creciente ante errores 429. `httpx2` es el fork de httpx que mantiene Pydantic; Starlette (base de FastAPI) ya lo usa en su cliente de pruebas. |
 | Base de datos | **PostgreSQL** | Soporta sin bloqueos que el job escriba mientras la API lee. JSONB para guardar las respuestas crudas de las APIs. Se mueve igual a la nube. |
 | ORM y migraciones | **SQLAlchemy 2** + **Alembic** | Estándar en Python; cambios de esquema versionados. |
-| Jobs programados | **APScheduler** en un proceso *worker* separado | Suficiente para unos cuantos jobs diarios; no requiere Redis ni Celery. |
+| Jobs programados | Proceso *worker* propio: revisa cada minuto qué horarios quedaron pendientes según `job_runs` | Cubre unos cuantos jobs diarios sin Redis ni Celery. Se descartó APScheduler (2026-11-25): su calendario vive en memoria y no sabe qué se perdió mientras WSL estuvo cerrado; al calcularlo contra la base, la recuperación y la deduplicación salen solas (2.3). |
 | Frontend | **React + TypeScript + Vite** (SPA) | Interfaz muy interactiva: pestañas, gráficas sincronizadas, formularios con recálculo en vivo. No hace falta render en servidor ni SEO. |
 | Datos en el frontend | **TanStack Query** | Caché, estados de carga y reintentos por sección de la pantalla. |
 | Contrato API ↔ frontend | **openapi-typescript** | Tipos de TypeScript generados desde el OpenAPI de FastAPI, sin duplicar modelos a mano. |
@@ -580,7 +580,7 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
            │ (fuera de la lista)                    │ (lista de interés)
    ┌───────┴────────┐                       ┌───────┴────────┐
    │ api            │                       │ worker         │
-   │ FastAPI        ├──────┐         ┌──────┤ APScheduler    │
+   │ FastAPI        ├──────┐         ┌──────┤ jobs + job_runs│
    └───────┬────────┘      │         │      └────────────────┘
            │            ┌──┴─────────┴──┐
            │            │  PostgreSQL   │
@@ -611,7 +611,11 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
 | Perfiles y pares | Semanal | Perfil, industria y pares. |
 | Mantenimiento | Semanal | Limpieza de caché vencida y respaldo de la base (`pg_dump`). |
 
-- **Recuperación:** al arrancar, el worker compara con la última ejecución exitosa y corre los jobs que se perdieron, por ejemplo si la computadora estuvo apagada o WSL cerrado. Como WSL se abre a mano (6.3), esto pasa seguido, así que la recuperación es parte del flujo normal.
+- **Recuperación sin repeticiones:** como WSL se abre a mano (6.3), lo normal es que al arrancar haya horarios que pasaron con todo apagado. Cada minuto, el worker calcula el último horario de cada job y lo compara con `job_runs`:
+  - Varios horarios perdidos del mismo job (por ejemplo, tres días con WSL cerrado) se cubren con **una sola** ejecución, la del horario más reciente. No se corre una por día: cada job descarga desde lo último guardado.
+  - Si la ejecución falla por completo o se corta (WSL cerrado a la mitad), se reintenta cada 30 min, hasta 3 veces por horario. Si solo falló una parte (`partial`), no se reintenta: eso se vuelve a pedir en el siguiente horario o al abrir la ficha.
+  - Dentro de cada job, lo que ya está al día no se vuelve a pedir (3.7). Por ejemplo, si se abre WSL a las 18:20 y la recuperación ya trajo el cierre del día, el job de las 18:30 corre sin llamar a ningún proveedor.
+  - Un candado de Postgres (`pg_try_advisory_lock`) impide que dos workers sobre la misma base corran a la vez, y los jobs van en serie.
 - **Actualización manual:** un botón "Actualizar ahora" en la lista de interés deja una solicitud en la base y el worker la toma en menos de un minuto. Así nunca corren dos actualizaciones a la vez.
 
 ### 2.4 Capa de proveedores
@@ -727,7 +731,7 @@ Las APIs gratuitas fallan con frecuencia, así que el estado de los datos debe e
 |---------|-------------|-----------------------|
 | React | Streamlit / Dash (todo en Python) | Más rápidos para prototipar, pero limitados para la ficha con pestañas, gráficas sincronizadas y formularios en vivo. |
 | PostgreSQL | SQLite / DuckDB | SQLite es viable y más simple, pero maneja peor las escrituras concurrentes del job y la API. DuckDB es excelente para análisis, pero solo un proceso puede escribir a la vez. |
-| APScheduler | Celery + Redis | Demasiada infraestructura para unos cuantos jobs diarios. |
+| Worker propio con horario en la base | APScheduler / Celery + Redis | APScheduler guarda su calendario en memoria y no detecta lo que se perdió con WSL cerrado. Celery + Redis es demasiada infraestructura para unos cuantos jobs diarios. |
 | Indicadores propios | pandas-ta / TA-Lib | pandas-ta tiene su continuidad en duda y TA-Lib depende de una librería en C. TA-Lib queda solo para validar. |
 | SPA con Vite | Next.js | No se necesita render en servidor ni SEO para un solo usuario. |
 | Lightweight Charts + ECharts | Plotly o Recharts para todo | Plotly es pesada; Recharts no trae velas ni heatmap. |
@@ -830,7 +834,7 @@ Todas llevan además `source` y `loaded_at`.
 | `api_calls` | `id` | `provider`, `endpoint`, `ts`, `status`, `latency_ms`. Alimenta el uso de cuota | MVP |
 | `data_freshness` | `instrument_id` + `dataset` | `last_success_at`, `last_attempt_at`, `last_error`, `source` | MVP |
 | `data_issues` | `id` | `instrument_id`, `dataset`, `check`, `details`, `detected_at`, `resolved` | MVP |
-| `job_runs` | `id` | `job`, `started_at`, `finished_at`, `status`, `stats` (JSON), `error` | Fase 2 |
+| `job_runs` | `id` | `job`, `scheduled_for` (horario que cubre), `started_at`, `finished_at`, `status` (`running`, `success`, `partial`, `error`, `interrupted`), `stats` (JSON), `error` | MVP (2026-11-25) |
 | `job_requests` | `id` | `job`, `params`, `requested_at`, `picked_at`, `done_at` | Fase 2 |
 
 #### Retención y tamaño
@@ -1005,6 +1009,7 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 | 0.6 | Pendiente | Requiere `SEC_USER_AGENT` en `.env`. La normalización está probada con `companyfacts` sintéticos que reproducen las trampas de 3.5; falta correrla sobre la muestra real (5.3). |
 | 1.1–1.5 | Hecho | 203 pruebas, 95 % de cobertura del backend. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
+| Worker (adelanto de 2.1) | Hecho (2026-11-25) | Recuperación sin repeticiones (2.3) con `job_runs`, y el job `precios_macro` (SPY y DTB3, días hábiles de NYSE a las 18:30). La lista de interés y los demás jobs llegan con 2.1. |
 
 Del criterio de la fase falta validar las cifras de la muestra contra los 10-K reales (5.2–5.4), que depende de 0.6 y de una revisión manual. Con datos reales de Yahoo, la primera carga de AAPL tardó 6.9 s y la carga con caché 0.6 s.
 
@@ -1019,7 +1024,7 @@ Del criterio de la fase falta validar las cifras de la muestra contra los 10-K r
 
 | # | Entregable | Tamaño |
 |---|-----------|--------|
-| 2.1 | Lista de interés (agregar, quitar, etiquetas) + worker con jobs, recuperación, botón "Actualizar ahora" y snapshot | M |
+| 2.1 | Lista de interés (agregar, quitar, etiquetas) + jobs del worker, botón "Actualizar ahora" y snapshot. La recuperación ya está hecha (4.3.1) | M |
 | 2.2 | Screener: filtros, presets, filtros guardados y treemap | M |
 | 2.3 | Scores: Piotroski, Altman Z y Z″ | S |
 | 2.4 | Valoración: DCF con sensibilidad, DCF inverso, múltiplos históricos, Graham, DDM, football field y escenarios guardados | L |
@@ -1029,7 +1034,7 @@ Del criterio de la fase falta validar las cifras de la muestra contra los 10-K r
 | 2.8 | Técnico avanzado: soportes y resistencias, Fibonacci, marcadores de eventos en la gráfica | S |
 
 **Criterio de terminado de la fase:**
-- La lista de interés se actualiza sola cada día hábil durante 2 semanas seguidas, sin intervención.
+- Durante 2 semanas de uso, cada vez que se abre WSL la lista de interés queda al día sin intervención, con una sola ejecución por job aunque se hayan perdido varios horarios (WSL se abre a mano, 6.3).
 - Los módulos F a L están visibles y probados.
 
 ### 4.5 Fase 3 — Portafolio, alertas y backtesting
@@ -1190,7 +1195,7 @@ El job diario necesita que los contenedores estén corriendo a las 18:30 de Nuev
 **Decisión: Docker Engine dentro de WSL, y WSL se abre a mano cuando se quiere usar la app.**
 1. El servicio `docker` está activado con systemd: arranca junto con WSL y levanta los contenedores que tienen `restart: unless-stopped`.
 2. No se cambia la inactividad de WSL ni se agrega una tarea de inicio en Windows. Con todo cerrado, WSL se apaga y los contenedores también.
-3. Si WSL está cerrado a la hora de un job, la recuperación del worker (2.3) lo corre en cuanto WSL vuelve a arrancar. Este es el caso normal, no un último recurso. También está el botón "Actualizar ahora".
+3. Si WSL está cerrado a la hora de un job, la recuperación del worker (2.3) lo corre en cuanto WSL vuelve a arrancar, una sola vez aunque se hayan perdido varios horarios. Este es el caso normal, no un último recurso. También está el botón "Actualizar ahora".
 
 **Prueba del 2026-11-22 (entregable 0.2):** sin `.wslconfig`, es decir, con la configuración por defecto, WSL se apagó en cuanto se cerraron todas las terminales. Al volver a abrirlo, Docker arrancó solo y el contenedor de prueba se levantó unos 30 s después.
 

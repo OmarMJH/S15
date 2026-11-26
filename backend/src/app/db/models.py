@@ -299,3 +299,28 @@ class DataIssue(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     detected_at: Mapped[datetime] = _loaded_at()
     resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class JobRun(Base):
+    """Ejecuciones de los jobs del worker (PLAN.md 2.3).
+
+    `scheduled_for` es el horario que cubre la ejecución. Si WSL estuvo cerrado varios
+    horarios, solo se registra (y se corre) el más reciente.
+    """
+
+    __tablename__ = "job_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('running', 'success', 'partial', 'error', 'interrupted')", name="status"
+        ),
+        Index("ix_job_runs_job_started_at", "job", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    job: Mapped[str] = mapped_column(String(64), nullable=False)
+    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    stats: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)

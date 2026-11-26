@@ -1,49 +1,66 @@
-"""Proceso worker: jobs programados con APScheduler (PLAN.md 2.3).
+"""Proceso worker: cada minuto revisa qué jobs quedaron pendientes y los corre (PLAN.md 2.3).
 
-Los jobs reales (precios, filings, analistas…) llegan en la fase 2 (entregable 2.1).
-Por ahora solo registra un latido para confirmar que el proceso está vivo.
+El horario se calcula contra `job_runs` en la base, no en memoria. Por eso, al abrir WSL
+después de varios días, cada job atrasado corre una sola vez (ver `app.worker.runner`).
 """
 
 import logging
 import signal
+import threading
+from datetime import UTC, datetime, timedelta
 from types import FrameType
-
-from apscheduler.schedulers.blocking import BlockingScheduler
-from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
-from app.db.session import get_engine
+from app.db.session import get_engine, get_sessionmaker
+from app.providers.registry import get_providers
+from app.worker.jobs import JOBS
+from app.worker.runner import tick
 
 log = logging.getLogger("app.worker")
 
+TICK = timedelta(minutes=1)
+HEARTBEAT = timedelta(minutes=15)
 
-def heartbeat() -> None:
-    try:
-        with get_engine().connect() as conn:
-            conn.execute(text("SELECT 1"))
-        log.info("latido", extra={"database": "ok"})
-    except Exception:
-        log.exception("latido", extra={"database": "error"})
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
 
 
 def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_json)
 
-    scheduler = BlockingScheduler(timezone=settings.jobs_timezone)
-    scheduler.add_job(heartbeat, "interval", minutes=15, id="heartbeat")
+    stop = threading.Event()
 
     def _stop(signum: int, _frame: FrameType | None) -> None:
         log.info("deteniendo worker", extra={"signal": signum})
-        scheduler.shutdown(wait=False)
+        stop.set()
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
 
-    log.info("worker iniciado", extra={"timezone": settings.jobs_timezone})
-    heartbeat()
-    scheduler.start()
+    engine = get_engine()
+    sessions = get_sessionmaker()
+    providers = get_providers()
+    log.info(
+        "worker iniciado",
+        extra={"jobs": {job.name: job.schedule.describe() for job in JOBS}},
+    )
+
+    last_heartbeat: datetime | None = None
+    while not stop.is_set():
+        try:
+            with engine.connect() as conn, sessions() as session:
+                tick(conn, session, providers, JOBS, _utcnow)
+            now = _utcnow()
+            if last_heartbeat is None or now - last_heartbeat >= HEARTBEAT:
+                log.info("latido", extra={"database": "ok"})
+                last_heartbeat = now
+        except Exception:
+            log.exception("error en el ciclo del worker")
+        stop.wait(TICK.total_seconds())
+    log.info("worker detenido")
 
 
 if __name__ == "__main__":
