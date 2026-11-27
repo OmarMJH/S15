@@ -464,6 +464,369 @@
           }
         }
       }
+    },
+    "/api/watchlist": {
+      "get": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Lista de interés con su snapshot",
+        "operationId": "get_watchlist_api_watchlist_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Agrega un ticker (descarga sus datos si hace falta)",
+        "operationId": "add_to_watchlist_api_watchlist_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchlistAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistItemOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Ya estaba en la lista"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/watchlist/{ticker}": {
+      "patch": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Notas y etiquetas",
+        "operationId": "update_watchlist_item_api_watchlist__ticker__patch",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchlistPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Quita un ticker",
+        "operationId": "remove_from_watchlist_api_watchlist__ticker__delete",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tags": {
+      "get": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Etiquetas con su número de tickers",
+        "operationId": "list_tags_api_tags_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Tags Api Tags Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Crea etiqueta",
+        "operationId": "create_tag_api_tags_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tags/{tag_id}": {
+      "patch": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Renombra o cambia el color",
+        "operationId": "update_tag_api_tags__tag_id__patch",
+        "parameters": [
+          {
+            "name": "tag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Tag Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Borra la etiqueta (y la quita de los tickers)",
+        "operationId": "delete_tag_api_tags__tag_id__delete",
+        "parameters": [
+          {
+            "name": "tag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Tag Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/screener/meta": {
+      "get": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Campos, señales y presets",
+        "operationId": "screener_meta_api_screener_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenerMetaOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Horarios, última ejecución y última solicitud",
+        "operationId": "jobs_status_api_jobs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/refresh": {
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Actualizar ahora: el worker la toma en menos de un minuto",
+        "operationId": "request_refresh_api_jobs_refresh_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshRequestOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Ya había una solicitud en cola o en curso"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -929,6 +1292,65 @@
         ],
         "title": "DrawdownOut"
       },
+      "FieldGroupOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldOut"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "fields"
+        ],
+        "title": "FieldGroupOut"
+      },
+      "FieldOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "currency",
+              "per_share",
+              "shares",
+              "percent",
+              "multiple",
+              "ratio",
+              "days",
+              "count"
+            ],
+            "title": "Format"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "format"
+        ],
+        "title": "FieldOut"
+      },
       "FinancialsOut": {
         "properties": {
           "ticker": {
@@ -1000,6 +1422,24 @@
           "warnings"
         ],
         "title": "FinancialsOut"
+      },
+      "FlagOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "FlagOut"
       },
       "GlossaryEntryOut": {
         "properties": {
@@ -1303,6 +1743,149 @@
           "detected_at"
         ],
         "title": "IssueOut"
+      },
+      "JobRunOut": {
+        "properties": {
+          "job": {
+            "type": "string",
+            "title": "Job"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "scheduled_for": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scheduled For"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "success",
+              "partial",
+              "error",
+              "interrupted"
+            ],
+            "title": "Status"
+          },
+          "stats": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Stats"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "label",
+          "scheduled_for",
+          "started_at",
+          "finished_at",
+          "status",
+          "stats",
+          "error"
+        ],
+        "title": "JobRunOut"
+      },
+      "JobScheduleOut": {
+        "properties": {
+          "job": {
+            "type": "string",
+            "title": "Job"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "schedule": {
+            "type": "string",
+            "title": "Schedule"
+          },
+          "manual": {
+            "type": "boolean",
+            "title": "Manual",
+            "description": "Lo incluye «Actualizar ahora»"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "label",
+          "schedule",
+          "manual",
+          "last_run"
+        ],
+        "title": "JobScheduleOut"
+      },
+      "JobsOut": {
+        "properties": {
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefreshRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Última solicitud manual"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobScheduleOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request",
+          "jobs"
+        ],
+        "title": "JobsOut"
       },
       "MetricOut": {
         "properties": {
@@ -1776,7 +2359,8 @@
               "percent",
               "multiple",
               "ratio",
-              "days"
+              "days",
+              "count"
             ],
             "title": "Format"
           },
@@ -1919,6 +2503,69 @@
           "warnings"
         ],
         "title": "RatiosOut"
+      },
+      "RefreshRequestOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "picked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picked At"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done"
+            ],
+            "title": "State"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/JobRunOut"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "requested_at",
+          "picked_at",
+          "done_at",
+          "state",
+          "runs"
+        ],
+        "title": "RefreshRequestOut"
       },
       "RiskOut": {
         "properties": {
@@ -2116,6 +2763,32 @@
           "sharpe_252"
         ],
         "title": "RollingOut"
+      },
+      "ScreenerMetaOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/FieldGroupOut"
+            },
+            "type": "array",
+            "title": "Groups",
+            "description": "Métricas del snapshot por grupo"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/FlagOut"
+            },
+            "type": "array",
+            "title": "Flags",
+            "description": "Señales sí/no del snapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "flags"
+        ],
+        "title": "ScreenerMetaOut"
       },
       "SearchOut": {
         "properties": {
@@ -2396,7 +3069,8 @@
               "percent",
               "multiple",
               "ratio",
-              "days"
+              "days",
+              "count"
             ],
             "title": "Format"
           },
@@ -2431,6 +3105,99 @@
           "derived"
         ],
         "title": "StatementRow"
+      },
+      "TagIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "Sin color: el siguiente libre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TagIn"
+      },
+      "TagOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "color": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Color",
+            "description": "Posición en la paleta categórica (1–6)"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Tickers de la lista con esta etiqueta",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "title": "TagOut"
+      },
+      "TagPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          }
+        },
+        "type": "object",
+        "title": "TagPatch"
       },
       "ValidationError": {
         "properties": {
@@ -2471,6 +3238,275 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WatchlistAdd": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Ticker"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "tags": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Tags",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker"
+        ],
+        "title": "WatchlistAdd"
+      },
+      "WatchlistItemOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "stock",
+              "etf"
+            ],
+            "title": "Type"
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector",
+            "description": "Aproximado a partir del SIC de la SEC"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry",
+            "description": "Descripción del SIC"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "tags": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "Fecha del precio del snapshot; null si aún no hay"
+          },
+          "fundamentals_period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundamentals Period End",
+            "description": "Cierre del último TTM usado"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Values",
+            "description": "Último valor de cada métrica"
+          },
+          "flags": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Flags",
+            "description": "Señales sí/no (precio > SMA 200…)"
+          },
+          "na": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Na",
+            "description": "Motivo de cada valor N/A"
+          },
+          "spark": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Spark",
+            "description": "Cierres semanales del último año"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "type",
+          "exchange",
+          "sector",
+          "industry",
+          "notes",
+          "added_at",
+          "tags",
+          "as_of",
+          "fundamentals_period_end",
+          "values",
+          "flags",
+          "na",
+          "spark"
+        ],
+        "title": "WatchlistItemOut"
+      },
+      "WatchlistOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchlistItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagOut"
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "tags"
+        ],
+        "title": "WatchlistOut"
+      },
+      "WatchlistPatch": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "null o vacío: borra"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags",
+            "description": "Reemplaza las etiquetas"
+          }
+        },
+        "type": "object",
+        "title": "WatchlistPatch"
       }
     }
   }

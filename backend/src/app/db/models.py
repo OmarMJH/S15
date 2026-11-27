@@ -305,7 +305,8 @@ class JobRun(Base):
     """Ejecuciones de los jobs del worker (PLAN.md 2.3).
 
     `scheduled_for` es el horario que cubre la ejecución. Si WSL estuvo cerrado varios
-    horarios, solo se registra (y se corre) el más reciente.
+    horarios, solo se registra (y se corre) el más reciente. `request_id` liga las ejecuciones
+    que pidió el botón "Actualizar ahora".
     """
 
     __tablename__ = "job_runs"
@@ -324,3 +325,75 @@ class JobRun(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     stats: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     error: Mapped[str | None] = mapped_column(Text)
+    request_id: Mapped[int | None] = mapped_column(
+        ForeignKey("job_requests.id", ondelete="SET NULL"), index=True
+    )
+
+
+class JobRequest(Base):
+    """Solicitud manual de actualización ("Actualizar ahora", PLAN.md 2.3).
+
+    La API la deja en la base y el worker la toma en su siguiente ciclo (< 1 min), así nunca
+    corren dos actualizaciones a la vez.
+    """
+
+    __tablename__ = "job_requests"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    job: Mapped[str] = mapped_column(String(64), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    picked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# --- Datos del usuario -------------------------------------------------------------------
+
+
+class WatchlistItem(Base):
+    """Ticker de la lista de interés: universo del screener y de la actualización diaria."""
+
+    __tablename__ = "watchlist_items"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    added_at: Mapped[datetime] = _loaded_at()
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class Tag(Base):
+    """Etiqueta de la lista (ej. "dividendos"). `color`: posición 1–6 de la paleta categórica."""
+
+    __tablename__ = "tags"
+    __table_args__ = (CheckConstraint("color BETWEEN 1 AND 6", name="color"),)
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    color: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    created_at: Mapped[datetime] = _loaded_at()
+
+
+class WatchlistItemTag(Base):
+    __tablename__ = "watchlist_item_tags"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("watchlist_items.instrument_id", ondelete="CASCADE"), primary_key=True
+    )
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True)
+
+
+class MetricsSnapshot(Base):
+    """Foto diaria de cada ticker de la lista: último valor de cada métrica y señal.
+
+    Alimenta el screener y el dashboard (PLAN.md 2.5). `as_of` es la fecha del último precio.
+    """
+
+    __tablename__ = "metrics_snapshot"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()

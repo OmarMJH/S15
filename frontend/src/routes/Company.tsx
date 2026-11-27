@@ -6,6 +6,7 @@ import { ErrorState } from '../components/ui'
 import { Change, DateText } from '../components/values'
 import { cx } from '../lib/cx'
 import { formatValue } from '../lib/format'
+import { WatchButton } from '../components/watchlist/parts'
 import { useTicker } from './useTicker'
 
 const TABS: { slug: string | null; label: string }[] = [
@@ -36,6 +37,11 @@ export function CompanyLayout() {
               .filter(Boolean)
               .join(' · ') || (isPending ? 'Cargando…' : '')}
           </p>
+          {data && (
+            <div className="mt-2">
+              <WatchButton ticker={data.ticker} />
+            </div>
+          )}
         </div>
         {data?.price && (
           <div className="text-right">

@@ -18,6 +18,18 @@ make up                   # construye y levanta db, api y worker
 La app queda en <http://localhost:8000> y la documentación de la API en <http://localhost:8000/api/docs>.
 Docker arranca junto con WSL; si WSL estuvo cerrado a la hora de un job, el worker lo corre al arrancar, una sola vez aunque se hayan perdido varios horarios. El historial queda en la tabla `job_runs`.
 
+### Lista de interés y jobs
+
+En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas; en la ficha, el botón «Agregar a la lista» hace lo mismo. Los tickers de la lista se actualizan solos (horarios de Nueva York):
+
+| Job | Cuándo | Qué hace |
+|-----|--------|----------|
+| `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts` |
+| `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y de SPY, tasa libre de riesgo y snapshot de la lista |
+| `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) |
+
+«Actualizar ahora» deja una solicitud que el worker toma en menos de un minuto. El respaldo automático todavía no está en el job de mantenimiento: usa `make backup`.
+
 ## Desarrollo
 
 ```bash

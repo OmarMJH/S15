@@ -2,6 +2,7 @@ import {
   createSortedRowModel,
   rowSortingFeature,
   sortFn_alphanumeric,
+  sortFn_basic,
   tableFeatures,
   type ColumnDef,
   type RowData,
@@ -11,7 +12,7 @@ import {
 export const tableFeatureSet = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
-  sortFns: { alphanumeric: sortFn_alphanumeric },
+  sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic },
 })
 
 export type Column<T extends RowData> = ColumnDef<typeof tableFeatureSet, T>

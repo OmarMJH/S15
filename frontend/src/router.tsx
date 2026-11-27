@@ -10,6 +10,7 @@ import { SummaryTab } from './routes/company/SummaryTab'
 import { DataStatus } from './routes/DataStatus'
 import { Glossary } from './routes/Glossary'
 import { Home, NotFound } from './routes/Home'
+import { Watchlist } from './routes/Watchlist'
 
 /** Rutas de PLAN.md 2.6 (las de fase 2 y 3 se agregan después). */
 export const routes: RouteObject[] = [
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
           { path: '*', element: <Navigate to="resumen" replace /> },
         ],
       },
+      { path: 'lista', element: <Watchlist /> },
       { path: 'glosario', element: <Glossary /> },
       { path: 'datos', element: <DataStatus /> },
       { path: '*', element: <NotFound /> },

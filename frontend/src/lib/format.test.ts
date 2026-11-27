@@ -77,3 +77,10 @@ describe('formatDate', () => {
     expect(formatDate('no-es-fecha')).toBe(EMPTY)
   })
 })
+
+describe('conteos', () => {
+  it('sin decimales', () => {
+    expect(formatValue(12, 'count')).toBe('12')
+    expect(formatValue(1234.4, 'count')).toBe('1,234')
+  })
+})

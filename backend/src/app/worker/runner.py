@@ -13,6 +13,9 @@ que pasaron con todo apagado. Reglas:
   siguiente horario o al abrir la ficha.
 - Un candado de Postgres impide que dos workers sobre la misma base corran a la vez.
 - Dentro de cada job, lo que ya está al día no se vuelve a pedir (PLAN.md 3.7).
+- "Actualizar ahora" deja una fila en `job_requests`; el worker la toma en su siguiente ciclo y
+  corre los jobs marcados `manual`, antes que los programados. Como esas ejecuciones empiezan
+  después del horario pendiente, también lo cubren y no se repiten.
 """
 
 import logging
@@ -25,7 +28,7 @@ from typing import Any, Literal
 from sqlalchemy import Connection, func, select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import JobRun
+from app.db.models import JobRequest, JobRun
 from app.providers.registry import Providers
 from app.worker.schedule import Schedule
 
@@ -40,10 +43,14 @@ LOCK_KEY = 0x5315_0001
 Clock = Callable[[], datetime]
 
 
+REFRESH_JOB = "actualizar"
+
+
 @dataclass(frozen=True)
 class JobContext:
     now: datetime
-    slot: datetime  # horario que cubre esta ejecución
+    slot: datetime  # horario que cubre esta ejecución (o la hora de la solicitud manual)
+    manual: bool = False
 
 
 @dataclass
@@ -61,6 +68,8 @@ class Job:
     name: str
     schedule: Schedule
     run: JobFunc
+    label: str = ""
+    manual: bool = True  # lo incluye "Actualizar ahora"
 
 
 def pending_slot(session: Session, job: Job, now: datetime) -> datetime | None:
@@ -85,7 +94,8 @@ def pending_slot(session: Session, job: Job, now: datetime) -> datetime | None:
 def mark_interrupted(session: Session, now: datetime) -> int:
     """Cierra las ejecuciones que quedaron `running` porque el worker se detuvo.
 
-    Solo es seguro con el candado tomado: así ningún otro worker tiene un job en curso.
+    Solo es seguro con el candado tomado: así ningún otro worker tiene un job en curso. Las
+    solicitudes manuales que quedaron a medias también se cierran.
     """
     result = session.execute(
         update(JobRun)
@@ -96,6 +106,11 @@ def mark_interrupted(session: Session, now: datetime) -> int:
             error="el worker se detuvo antes de terminar (por ejemplo, al cerrar WSL)",
         )
     )
+    session.execute(
+        update(JobRequest)
+        .where(JobRequest.picked_at.is_not(None), JobRequest.done_at.is_(None))
+        .values(done_at=now)
+    )
     session.commit()
     count: int = result.rowcount  # type: ignore[attr-defined]
     if count:
@@ -104,15 +119,32 @@ def mark_interrupted(session: Session, now: datetime) -> int:
 
 
 def run_job(
-    session: Session, providers: Providers, job: Job, slot: datetime, clock: Clock
+    session: Session,
+    providers: Providers,
+    job: Job,
+    slot: datetime,
+    clock: Clock,
+    *,
+    request_id: int | None = None,
 ) -> JobRun:
     started = clock()
-    run = JobRun(job=job.name, scheduled_for=slot, started_at=started, status="running", stats={})
+    run = JobRun(
+        job=job.name,
+        scheduled_for=slot,
+        started_at=started,
+        status="running",
+        stats={},
+        request_id=request_id,
+    )
     session.add(run)
     session.commit()
-    log.info("job iniciado", extra={"job": job.name, "scheduled_for": slot.isoformat()})
+    log.info(
+        "job iniciado",
+        extra={"job": job.name, "scheduled_for": slot.isoformat(), "manual": bool(request_id)},
+    )
     try:
-        outcome = job.run(session, providers, JobContext(now=started, slot=slot))
+        ctx = JobContext(now=started, slot=slot, manual=request_id is not None)
+        outcome = job.run(session, providers, ctx)
     except Exception as exc:
         session.rollback()
         log.exception("job falló", extra={"job": job.name})
@@ -126,12 +158,43 @@ def run_job(
     return run
 
 
+def pending_request(session: Session) -> JobRequest | None:
+    return session.scalars(
+        select(JobRequest)
+        .where(JobRequest.picked_at.is_(None))
+        .order_by(JobRequest.requested_at, JobRequest.id)
+        .limit(1)
+    ).one_or_none()
+
+
+def run_requests(
+    session: Session, providers: Providers, jobs: Sequence[Job], clock: Clock
+) -> list[JobRun]:
+    """Atiende la solicitud manual más antigua: corre una vez cada job `manual`."""
+    request = pending_request(session)
+    if request is None:
+        return []
+    request.picked_at = clock()
+    session.commit()
+    runs = [
+        run_job(session, providers, job, request.requested_at, clock, request_id=request.id)
+        for job in jobs
+        if job.manual
+    ]
+    request.done_at = clock()
+    session.commit()
+    return runs
+
+
 def run_pending(
     session: Session, providers: Providers, jobs: Sequence[Job], clock: Clock
 ) -> list[JobRun]:
-    """Corre una vez cada job pendiente, en serie. Requiere el candado (`worker_lock`)."""
+    """Corre las solicitudes manuales y luego una vez cada job pendiente, en serie.
+
+    Requiere el candado (`worker_lock`).
+    """
     mark_interrupted(session, clock())
-    runs = []
+    runs = run_requests(session, providers, jobs, clock)
     for job in jobs:
         slot = pending_slot(session, job, clock())
         if slot is not None:

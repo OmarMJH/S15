@@ -1,4 +1,14 @@
-import type { CompanySummary, DataStatus, Financials, Glossary, PriceSeries } from '../api/client'
+import type {
+  CompanySummary,
+  DataStatus,
+  Financials,
+  Glossary,
+  Jobs,
+  PriceSeries,
+  ScreenerMeta,
+  Watchlist,
+  WatchlistItem,
+} from '../api/client'
 
 export const summary: CompanySummary = {
   ticker: 'DEMO',
@@ -204,6 +214,109 @@ export const glossary: Glossary = {
           xbrl_tags: ['Revenues', 'SalesRevenueNet'],
         },
       ],
+    },
+  ],
+}
+
+export const screenerMeta: ScreenerMeta = {
+  groups: [
+    {
+      key: 'precio',
+      label: 'Precio y rendimiento total',
+      fields: [
+        { key: 'price', label: 'Precio', format: 'per_share' },
+        { key: 'change_1d', label: 'Cambio 1D', format: 'percent' },
+        { key: 'return_1y', label: 'Rendimiento 1A', format: 'percent' },
+      ],
+    },
+    {
+      key: 'valoracion',
+      label: 'Valoración',
+      fields: [
+        { key: 'market_cap', label: 'Market cap', format: 'currency' },
+        { key: 'pe', label: 'P/E (TTM)', format: 'multiple' },
+        { key: 'dividend_yield', label: 'Dividend yield', format: 'percent' },
+      ],
+    },
+  ],
+  flags: [{ key: 'above_sma200', label: 'Precio > SMA 200' }],
+}
+
+const demoItem: WatchlistItem = {
+  ticker: 'DEMO',
+  name: 'Demo Corp',
+  type: 'stock',
+  exchange: 'Nasdaq',
+  sector: 'Tecnología',
+  industry: 'Electronic Computers',
+  notes: 'vigilar margen',
+  added_at: '2026-11-20T10:00:00Z',
+  tags: [1],
+  as_of: '2025-03-03',
+  fundamentals_period_end: '2024-12-31',
+  values: {
+    price: 291.27,
+    change_1d: -0.0259,
+    return_1y: 0.184,
+    market_cap: 2_912_700_000_000,
+    pe: 27.4,
+    dividend_yield: 0.003,
+  },
+  flags: { above_sma200: true },
+  na: {},
+  spark: [250, 260, 270, 291.27],
+}
+
+export const watchlist: Watchlist = {
+  items: [
+    demoItem,
+    {
+      ...demoItem,
+      ticker: 'SPY',
+      name: 'SPDR S&P 500 ETF',
+      type: 'etf',
+      sector: null,
+      industry: null,
+      notes: null,
+      tags: [],
+      values: { ...demoItem.values, price: 590.1, market_cap: null, pe: null },
+      na: {
+        market_cap: 'Los ETF no tienen estados financieros',
+        pe: 'Los ETF no tienen estados financieros',
+      },
+    },
+  ],
+  tags: [
+    { id: 1, name: 'dividendos', color: 1, count: 1 },
+    { id: 2, name: 'en vigilancia', color: 2, count: 0 },
+  ],
+}
+
+export const jobs: Jobs = {
+  request: null,
+  jobs: [
+    {
+      job: 'filings',
+      label: 'Filings de la SEC',
+      schedule: 'diario, 07:00 (Nueva York)',
+      manual: true,
+      last_run: {
+        job: 'filings',
+        label: 'Filings de la SEC',
+        scheduled_for: '2026-11-27T12:00:00Z',
+        started_at: '2026-11-27T12:00:30Z',
+        finished_at: '2026-11-27T12:00:40Z',
+        status: 'success',
+        stats: { fresh: 0, unchanged: 1, updated: 1, skipped: 1, failed: 0 },
+        error: null,
+      },
+    },
+    {
+      job: 'precios_macro',
+      label: 'Precios y macro',
+      schedule: 'días hábiles de NYSE, 18:30 (Nueva York)',
+      manual: true,
+      last_run: null,
     },
   ],
 }

@@ -8,6 +8,7 @@ import { Segmented } from '../ui'
 import { cx } from '../../lib/cx'
 
 const NAV = [
+  { to: '/lista', label: 'Lista' },
   { to: '/glosario', label: 'Glosario' },
   { to: '/datos', label: 'Estado de datos' },
 ]

@@ -204,6 +204,7 @@ sections:
           Último cierre diario y su cambio contra el cierre anterior, en dólares y en %. No hay
           datos intradía.
         formula: "Cambio = cierre − cierre anterior · Cambio % = cierre / cierre anterior − 1"
+        keys: [price, change_1d]
 
       - id: volumen-promedio
         term: Volumen promedio 3M
@@ -218,9 +219,11 @@ sections:
         aliases: [máximo 52 semanas, mínimo 52 semanas, 52 week range]
         summary: >-
           Precio máximo y mínimo del último año y la posición del último cierre entre ambos.
-        formula: "Máx = mayor alto de las últimas 252 sesiones · Mín = menor bajo"
+        formula: "Máx = mayor alto de las últimas 252 sesiones · Mín = menor bajo · Distancia al máximo = cierre / Máx − 1"
         details: >-
-          Usa precios ajustados solo por splits, como el encabezado.
+          Usa precios ajustados solo por splits, como el encabezado. En la lista, la distancia al
+          máximo es negativa: −10 % quiere decir que cotiza 10 % abajo de su máximo del año.
+        keys: [pct_from_high]
 
   # --- Valoración -------------------------------------------------------------------------
   - key: valoracion
@@ -734,8 +737,10 @@ sections:
         details: >-
           "Precio" usa el cierre sin dividendos; "total" usa el ajustado, como si se
           reinvirtieran. El inicio es el último cierre en o antes de la fecha; YTD parte del
-          último cierre del año anterior.
+          último cierre del año anterior. La lista de interés y el screener usan el rendimiento
+          total.
         na: ["historia insuficiente: el periodo empieza antes del primer dato"]
+        keys: [return_1m, return_3m, return_6m, return_ytd, return_1y, return_3y, return_5y]
 
       - id: cagr-precio
         term: CAGR del precio
@@ -809,7 +814,8 @@ sections:
         details: >-
           La tarjeta indica las fechas del máximo y del mínimo, y los días que tardó en recuperar
           el máximo. La gráfica de drawdown muestra la caída desde el máximo previo en cada día.
-        keys: [max_drawdown]
+          En la lista de interés la ventana es de 1 año.
+        keys: [max_drawdown, max_drawdown_1y]
 
       - id: var
         term: VaR 95 % (1 día)
@@ -990,7 +996,98 @@ sections:
           SMA 50 está arriba. MACD: alcista si está sobre su señal. RSI: arriba de 70 bajista,
           abajo de 30 alcista. Estocástico (%K): arriba de 80 bajista, abajo de 20 alcista.
           ADX: abajo de 25 neutral; si no, alcista con +DI > −DI. Bollinger: sobre la banda
-          superior bajista, bajo la inferior alcista. Sin historia suficiente, neutral.
+          superior bajista, bajo la inferior alcista. Sin historia suficiente, neutral. La lista
+          muestra cuántas señales son alcistas y cuántas bajistas.
+        keys: [signals_bullish, signals_bearish]
+
+      - id: sobre-sma200
+        term: Precio sobre la SMA 200
+        aliases: [precio > SMA 200, tendencia de largo plazo]
+        summary: >-
+          Si el último cierre está arriba de su media de 200 sesiones: la tendencia de largo
+          plazo es alcista.
+        formula: "Cierre ajustado > SMA200 del cierre ajustado (datos diarios)"
+        na: ["historia insuficiente: menos de 200 sesiones"]
+        keys: [above_sma200]
+
+      - id: golden-cross
+        term: Golden cross
+        aliases: [cruce dorado, SMA 50 > SMA 200, golden cross reciente, death cross]
+        summary: >-
+          La SMA 50 cruza por encima de la SMA 200: señal clásica de cambio a tendencia alcista.
+          El cruce contrario es el death cross.
+        formula: "SMA 50 > SMA 200 · Sesiones desde el cruce = sesiones desde el primer día con la SMA 50 arriba"
+        details: >-
+          Con datos diarios y el cierre ajustado. El screener considera reciente un cruce de las
+          últimas 20 sesiones.
+        na:
+          - "la SMA 50 está debajo de la SMA 200 (no hay golden cross vigente)"
+          - "el cruce es anterior a la historia disponible"
+        keys: [golden_cross, golden_cross_days]
+
+      - id: macd-sobre-senal
+        term: MACD sobre su señal
+        aliases: [cruce del MACD, histograma positivo]
+        summary: >-
+          El MACD está arriba de su línea de señal (histograma positivo): momentum alcista.
+        formula: "MACD (12, 26) > EMA9 del MACD"
+        keys: [macd_bullish]
+
+  # --- Lista de interés -------------------------------------------------------------------
+  - key: lista
+    label: Lista de interés
+    where: [Lista]
+    intro: >-
+      La lista es el universo del screener y de la actualización diaria. Sus métricas salen de
+      una foto diaria de cada ticker, con los mismos cálculos de la ficha.
+    entries:
+      - id: lista-interes
+        term: Lista de interés
+        aliases: [watchlist, favoritos, etiquetas]
+        summary: >-
+          Los tickers que sigues. Se actualizan solos cada día; lo demás se consulta bajo
+          demanda al abrir la ficha.
+        details: >-
+          Al agregar un ticker se descargan sus datos en ese momento (la primera vez tarda unos
+          segundos). Las etiquetas agrupan tickers, por ejemplo "dividendos" o "en vigilancia".
+          Los jobs corren con WSL abierto: filings de la SEC a diario a las 07:00 y precios en
+          días hábiles a las 18:30 (hora de Nueva York). Si WSL estuvo cerrado, cada job corre
+          una sola vez al abrirlo.
+
+      - id: snapshot
+        term: Foto diaria (snapshot)
+        aliases: [snapshot, foto, as of]
+        summary: >-
+          El último valor de cada métrica y señal de cada ticker de la lista, a la fecha del
+          último cierre.
+        details: >-
+          Se recalcula después de cada job de precios o de filings, al agregar un ticker y con
+          «Actualizar ahora». Usa los mismos cálculos de la ficha: múltiplos al último cierre,
+          ratios del último TTM y riesgo del último año. Se guarda un año de fotos.
+
+      - id: actualizar-ahora
+        term: Actualizar ahora
+        aliases: [refrescar, actualizar]
+        summary: >-
+          Pide al worker que corra en ese momento los jobs de filings y de precios.
+        details: >-
+          La solicitud queda en la base y el worker la toma en menos de un minuto, así nunca
+          corren dos actualizaciones a la vez. Lo que ya está al día no se vuelve a pedir; la
+          SEC sí se revisa siempre, porque es una consulta ligera por ticker.
+
+      - id: sector
+        term: Sector
+        aliases: [industria, SIC, GICS]
+        summary: >-
+          Uno de los 11 sectores de los ETFs SPDR (XLK, XLF, XLV…), asignado a partir del código
+          SIC de la SEC.
+        details: >-
+          El SIC clasifica por actividad, no por mercado como GICS, así que es una
+          aproximación: Alphabet (SIC 7370) queda en Tecnología y Visa (7389) en Industrial. La
+          industria es la descripción del SIC. Con Finnhub (fase 2) se podrá usar la industria
+          del proveedor.
+        na: ["la SEC no publica SIC para el ticker (ETFs y algunos emisores)"]
+        keys: [sector]
 
   # --- Estados financieros ----------------------------------------------------------------
   - key: income

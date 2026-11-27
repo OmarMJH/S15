@@ -1,24 +1,49 @@
-import { useTable, type RowData } from '@tanstack/react-table'
+import { useTable, type RowData, type SortingState } from '@tanstack/react-table'
+import type { ReactNode } from 'react'
 
 import { cx } from '../lib/cx'
 import { tableFeatureSet, type Column } from '../lib/table'
 
-/** Tabla ordenable (TanStack Table v9). `columns` y `data` deben ser estables. */
+/**
+ * Tabla ordenable (TanStack Table v9). `columns` y `data` deben ser estables.
+ *
+ * - `sorting` + `onSortingChange`: orden controlado desde fuera (presets, filtros guardados).
+ * - `headerExtras`: contenido junto al encabezado de una columna (ej. enlace al glosario), fuera
+ *   del botón de ordenar para no anidar elementos interactivos.
+ */
 export function DataTable<T extends RowData>({
   columns,
   data,
   caption,
   empty = 'Sin datos',
+  sorting,
+  onSortingChange,
+  headerExtras,
 }: {
   columns: Column<T>[]
   data: T[]
   caption: string
-  empty?: string
+  empty?: ReactNode
+  sorting?: SortingState
+  onSortingChange?: (sorting: SortingState) => void
+  headerExtras?: Partial<Record<string, ReactNode>>
 }) {
-  const table = useTable({ features: tableFeatureSet, columns, data })
+  const table = useTable({
+    features: tableFeatureSet,
+    columns,
+    data,
+    ...(sorting && onSortingChange
+      ? {
+          state: { sorting },
+          onSortingChange: (updater: SortingState | ((old: SortingState) => SortingState)) => {
+            onSortingChange(typeof updater === 'function' ? updater(sorting) : updater)
+          },
+        }
+      : {}),
+  })
 
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -50,6 +75,7 @@ export function DataTable<T extends RowData>({
                     ) : (
                       <table.FlexRender header={header} />
                     )}
+                    {headerExtras?.[header.column.id]}
                   </th>
                 )
               })}

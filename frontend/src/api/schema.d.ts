@@ -157,6 +157,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista de interés con su snapshot */
+        get: operations["get_watchlist_api_watchlist_get"];
+        put?: never;
+        /** Agrega un ticker (descarga sus datos si hace falta) */
+        post: operations["add_to_watchlist_api_watchlist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/watchlist/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Quita un ticker */
+        delete: operations["remove_from_watchlist_api_watchlist__ticker__delete"];
+        options?: never;
+        head?: never;
+        /** Notas y etiquetas */
+        patch: operations["update_watchlist_item_api_watchlist__ticker__patch"];
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Etiquetas con su número de tickers */
+        get: operations["list_tags_api_tags_get"];
+        put?: never;
+        /** Crea etiqueta */
+        post: operations["create_tag_api_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borra la etiqueta (y la quita de los tickers) */
+        delete: operations["delete_tag_api_tags__tag_id__delete"];
+        options?: never;
+        head?: never;
+        /** Renombra o cambia el color */
+        patch: operations["update_tag_api_tags__tag_id__patch"];
+        trace?: never;
+    };
+    "/api/screener/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campos, señales y presets */
+        get: operations["screener_meta_api_screener_meta_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Horarios, última ejecución y última solicitud */
+        get: operations["jobs_status_api_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Actualizar ahora: el worker la toma en menos de un minuto */
+        post: operations["request_refresh_api_jobs_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -274,6 +397,27 @@ export interface components {
             /** Recovery Days */
             recovery_days: number | null;
         };
+        /** FieldGroupOut */
+        FieldGroupOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Fields */
+            fields: components["schemas"]["FieldOut"][];
+        };
+        /** FieldOut */
+        FieldOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "currency" | "per_share" | "shares" | "percent" | "multiple" | "ratio" | "days" | "count";
+        };
         /** FinancialsOut */
         FinancialsOut: {
             /** Ticker */
@@ -295,6 +439,13 @@ export interface components {
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** FlagOut */
+        FlagOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /** GlossaryEntryOut */
         GlossaryEntryOut: {
@@ -422,6 +573,58 @@ export interface components {
              * Format: date-time
              */
             detected_at: string;
+        };
+        /** JobRunOut */
+        JobRunOut: {
+            /** Job */
+            job: string;
+            /** Label */
+            label: string;
+            /**
+             * Scheduled For
+             * Format: date-time
+             */
+            scheduled_for: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "success" | "partial" | "error" | "interrupted";
+            /** Stats */
+            stats: {
+                [key: string]: number;
+            };
+            /** Error */
+            error: string | null;
+        };
+        /** JobScheduleOut */
+        JobScheduleOut: {
+            /** Job */
+            job: string;
+            /** Label */
+            label: string;
+            /** Schedule */
+            schedule: string;
+            /**
+             * Manual
+             * @description Lo incluye «Actualizar ahora»
+             */
+            manual: boolean;
+            last_run: components["schemas"]["JobRunOut"] | null;
+        };
+        /** JobsOut */
+        JobsOut: {
+            /** @description Última solicitud manual */
+            request: components["schemas"]["RefreshRequestOut"] | null;
+            /** Jobs */
+            jobs: components["schemas"]["JobScheduleOut"][];
         };
         /** MetricOut */
         MetricOut: {
@@ -567,7 +770,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "currency" | "per_share" | "shares" | "percent" | "multiple" | "ratio" | "days";
+            format: "currency" | "per_share" | "shares" | "percent" | "multiple" | "ratio" | "days" | "count";
             /** Value */
             value: number | null;
             /** Na Reason */
@@ -603,6 +806,27 @@ export interface components {
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** RefreshRequestOut */
+        RefreshRequestOut: {
+            /** Id */
+            id: number;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Picked At */
+            picked_at: string | null;
+            /** Done At */
+            done_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done";
+            /** Runs */
+            runs: components["schemas"]["JobRunOut"][];
         };
         /** RiskOut */
         RiskOut: {
@@ -651,6 +875,19 @@ export interface components {
             beta_252: (number | null)[];
             /** Sharpe 252 */
             sharpe_252: (number | null)[];
+        };
+        /** ScreenerMetaOut */
+        ScreenerMetaOut: {
+            /**
+             * Groups
+             * @description Métricas del snapshot por grupo
+             */
+            groups: components["schemas"]["FieldGroupOut"][];
+            /**
+             * Flags
+             * @description Señales sí/no del snapshot
+             */
+            flags: components["schemas"]["FlagOut"][];
         };
         /** SearchOut */
         SearchOut: {
@@ -736,11 +973,46 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "currency" | "per_share" | "shares" | "percent" | "multiple" | "ratio" | "days";
+            format: "currency" | "per_share" | "shares" | "percent" | "multiple" | "ratio" | "days" | "count";
             /** Values */
             values: (number | null)[];
             /** Derived */
             derived: boolean[];
+        };
+        /** TagIn */
+        TagIn: {
+            /** Name */
+            name: string;
+            /**
+             * Color
+             * @description Sin color: el siguiente libre
+             */
+            color?: number | null;
+        };
+        /** TagOut */
+        TagOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Color
+             * @description Posición en la paleta categórica (1–6)
+             */
+            color: number;
+            /**
+             * Count
+             * @description Tickers de la lista con esta etiqueta
+             * @default 0
+             */
+            count: number;
+        };
+        /** TagPatch */
+        TagPatch: {
+            /** Name */
+            name?: string | null;
+            /** Color */
+            color?: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -754,6 +1026,107 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WatchlistAdd */
+        WatchlistAdd: {
+            /** Ticker */
+            ticker: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: number[];
+        };
+        /** WatchlistItemOut */
+        WatchlistItemOut: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "stock" | "etf";
+            /** Exchange */
+            exchange: string | null;
+            /**
+             * Sector
+             * @description Aproximado a partir del SIC de la SEC
+             */
+            sector: string | null;
+            /**
+             * Industry
+             * @description Descripción del SIC
+             */
+            industry: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Tags */
+            tags: number[];
+            /**
+             * As Of
+             * @description Fecha del precio del snapshot; null si aún no hay
+             */
+            as_of: string | null;
+            /**
+             * Fundamentals Period End
+             * @description Cierre del último TTM usado
+             */
+            fundamentals_period_end: string | null;
+            /**
+             * Values
+             * @description Último valor de cada métrica
+             */
+            values: {
+                [key: string]: number | null;
+            };
+            /**
+             * Flags
+             * @description Señales sí/no (precio > SMA 200…)
+             */
+            flags: {
+                [key: string]: boolean | null;
+            };
+            /**
+             * Na
+             * @description Motivo de cada valor N/A
+             */
+            na: {
+                [key: string]: string;
+            };
+            /**
+             * Spark
+             * @description Cierres semanales del último año
+             */
+            spark: number[];
+        };
+        /** WatchlistOut */
+        WatchlistOut: {
+            /** Items */
+            items: components["schemas"]["WatchlistItemOut"][];
+            /** Tags */
+            tags: components["schemas"]["TagOut"][];
+        };
+        /** WatchlistPatch */
+        WatchlistPatch: {
+            /**
+             * Notes
+             * @description null o vacío: borra
+             */
+            notes?: string | null;
+            /**
+             * Tags
+             * @description Reemplaza las etiquetas
+             */
+            tags?: number[] | null;
         };
     };
     responses: never;
@@ -1025,6 +1398,314 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GlossaryOut"];
+                };
+            };
+        };
+    };
+    get_watchlist_api_watchlist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistOut"];
+                };
+            };
+        };
+    };
+    add_to_watchlist_api_watchlist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchlistAdd"];
+            };
+        };
+        responses: {
+            /** @description Ya estaba en la lista */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_from_watchlist_api_watchlist__ticker__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_watchlist_item_api_watchlist__ticker__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchlistPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tags_api_tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"][];
+                };
+            };
+        };
+    };
+    create_tag_api_tags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tag_api_tags__tag_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tag_api_tags__tag_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    screener_meta_api_screener_meta_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerMetaOut"];
+                };
+            };
+        };
+    };
+    jobs_status_api_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobsOut"];
+                };
+            };
+        };
+    };
+    request_refresh_api_jobs_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ya había una solicitud en cola o en curso */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshRequestOut"];
                 };
             };
         };

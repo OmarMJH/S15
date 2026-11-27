@@ -52,6 +52,7 @@ from app.services import company_data as cd
 from app.services import freshness
 from app.services.fundamentals import is_financial_company
 from app.services.macro import RISK_FREE_SHORT
+from app.services.ratios import current_ratios, dps_ttm, price_on
 from app.services.readers import (
     FinancialTable,
     load_dividends,
@@ -120,16 +121,6 @@ def _signals(ohlc: pd.DataFrame) -> SignalSummary:
     )
 
 
-def _dps_ttm(dividends: pd.Series, as_of: pd.Timestamp) -> float:
-    window = dividends.loc[as_of - pd.DateOffset(years=1) + pd.Timedelta(days=1) : as_of]
-    return float(window.sum())
-
-
-def _price_on(prices: pd.DataFrame, when: date) -> float | None:
-    sliced = prices.loc[: pd.Timestamp(when), "close"]
-    return None if sliced.empty else float(sliced.iloc[-1])
-
-
 def _benchmark_prices(
     session: Session, providers: Any, symbol: str, now: datetime, warnings: list[str]
 ) -> pd.DataFrame:
@@ -180,7 +171,7 @@ def summary(
         )
         range_out = Range52wOut(**r52.__dict__)
 
-        dps = _dps_ttm(load_dividends(session, inst.id), last_ts)
+        dps = dps_ttm(load_dividends(session, inst.id), last_ts)
         if status.available:
             ttm = load_financials(session, inst.id, "TTM").latest()
             val = valuation_metrics(
@@ -434,7 +425,6 @@ def financials(
 # --- Ratios ------------------------------------------------------------------------------
 
 HISTORY_YEARS = 10
-NA_ESTIMATES = "requiere estimados de analistas (fase 2)"
 
 
 def _percentile(current: float | None, history: list[float | None]) -> float | None:
@@ -453,7 +443,7 @@ def _valuation_history(
     for p in ttm.periods:
         if p.period_end < since:
             continue
-        price = _price_on(prices, p.period_end)
+        price = price_on(prices, p.period_end)
         if price is None:
             continue
         values = ttm.at(p.period_end)
@@ -462,7 +452,7 @@ def _valuation_history(
             shares=values.get("diluted_shares"),
             ttm=values,
             balance=values,
-            dps_ttm=_dps_ttm(dividends, pd.Timestamp(p.period_end)),
+            dps_ttm=dps_ttm(dividends, pd.Timestamp(p.period_end)),
             financial_company=financial,
         )
         for key in VALUATION_KEYS:
@@ -504,35 +494,25 @@ def ratios(
     latest_ttm = ttm.periods[-1].period_end if ttm.periods else None
     since = (latest_ttm or last_ts.date()) - timedelta(days=round(365.25 * HISTORY_YEARS))
 
-    current_val = valuation_metrics(
+    current = current_ratios(
         price=last_price,
-        shares=ttm.latest().get("diluted_shares"),
-        ttm=ttm.latest(),
-        balance=ttm.latest(),
-        dps_ttm=_dps_ttm(dividends, last_ts),
-        financial_company=financial,
+        dps=dps_ttm(dividends, last_ts),
+        ttm=ttm,
+        metrics_ttm=metrics_ttm,
+        metrics_fy=metrics_fy,
+        financial=financial,
     )
-    current_val["peg"] = Metric.na(NA_ESTIMATES) if current_val["pe"].ok else current_val["pe"]
     val_history = _valuation_history(ttm, prices, dividends, financial, since)
-
-    latest_fy = max(metrics_fy) if metrics_fy else None
-    current_fund = metrics_ttm.get(latest_ttm, {}) if latest_ttm else {}
     fy_points = [d for d in sorted(metrics_fy) if d >= since]
 
     groups: list[RatioGroupOut] = []
     for group_key, group_label, items in RATIO_GROUPS:
         metrics: list[RatioOut] = []
         for key, label, fmt in items:
+            value, reason = _clean(current[key].value), current[key].na_reason
             if key in VALUATION_KEYS:
-                m = current_val[key]
-                value, reason = _clean(m.value), m.na_reason
                 history = val_history.get(key, []) if key != "peg" else []
             else:
-                stored = current_fund.get(key) or (
-                    metrics_fy.get(latest_fy, {}).get(key) if latest_fy else None
-                )
-                value = _clean(stored.value) if stored else None
-                reason = stored.na_reason if stored else "faltan datos"
                 history = [
                     HistoryPoint(
                         period_end=d,

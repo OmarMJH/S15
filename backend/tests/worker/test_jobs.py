@@ -1,13 +1,16 @@
 """Job de precios y macro con proveedores falsos: cuenta exactamente qué se pide."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db.models import Instrument, JobRequest, MetricsSnapshot
 from app.services import freshness
-from app.worker.jobs import PRICES_AND_MACRO, prices_and_macro
-from app.worker.runner import JobContext, run_pending
+from app.services import watchlist as wl
+from app.worker.jobs import FILINGS, JOBS, MAINTENANCE, PRICES_AND_MACRO, prices_and_macro
+from app.worker.runner import REFRESH_JOB, JobContext, mark_interrupted, run_pending
 from tests.api.conftest import Fakes
 from tests.worker.helpers import FRIDAY_SLOT, THURSDAY, THURSDAY_SLOT, WEDNESDAY_SLOT, Clock
 
@@ -30,7 +33,13 @@ def test_wsl_cerrado_varios_dias_descarga_una_sola_vez(db_session: Session, cloc
     # Viernes: carga inicial del benchmark y de la tasa libre de riesgo.
     (friday,) = run_pending(db_session, providers, [PRICES_AND_MACRO], clock)
     assert friday.status == "success"
-    assert friday.stats == {"fresh": 0, "updated": 2, "failed": 0, "not_configured": 0}
+    assert friday.stats == {
+        "fresh": 0,
+        "updated": 2,
+        "failed": 0,
+        "not_configured": 0,
+        "snapshots": 0,
+    }
     assert fakes.prices.calls == [("SPY", None)]
     assert [s for s, _ in fakes.macro.calls] == ["DTB3"]
 
@@ -68,7 +77,13 @@ def test_lo_que_ya_esta_al_dia_no_se_pide(db_session: Session, clock: Clock) -> 
     clock.now = THURSDAY_SLOT + timedelta(minutes=1)
     (run,) = run_pending(db_session, providers, [PRICES_AND_MACRO], clock)
 
-    assert run.stats == {"fresh": 1, "updated": 1, "failed": 0, "not_configured": 0}
+    assert run.stats == {
+        "fresh": 1,
+        "updated": 1,
+        "failed": 0,
+        "not_configured": 0,
+        "snapshots": 0,
+    }
     assert fakes.prices.calls == []
     # La tasa se revisó antes del horario de hoy, así que se vuelve a pedir.
     assert len(fakes.macro.calls) == 1
@@ -107,4 +122,138 @@ def test_si_falla_una_parte_queda_parcial(db_session: Session, clock: Clock) -> 
     (run,) = run_pending(db_session, fakes.providers(), [PRICES_AND_MACRO], clock)
 
     assert run.status == "partial"
-    assert run.stats == {"fresh": 0, "updated": 1, "failed": 1, "not_configured": 0}
+    assert run.stats == {
+        "fresh": 0,
+        "updated": 1,
+        "failed": 1,
+        "not_configured": 0,
+        "snapshots": 0,
+    }
+
+
+# --- Lista de interés, filings y "Actualizar ahora" --------------------------------------
+
+# Lunes 3-mar-2025, 17:00 ET (= `tests.api.conftest.NOW`): ya se publicó el cierre del día.
+MONDAY_5PM = datetime(2025, 3, 3, 22, 0, tzinfo=UTC)
+
+
+def _with_demo(db_session: Session, clock: Clock, *symbols: str) -> Fakes:
+    """DEMO (y `symbols`) en la lista, con datos cargados el lunes a las 17:00 ET."""
+    fakes = Fakes()
+    clock.now = MONDAY_5PM
+    for symbol in ("DEMO", *symbols):
+        wl.add(db_session, fakes.providers(), symbol, clock.now)
+    fakes.prices.calls.clear()
+    fakes.macro.calls.clear()
+    fakes.sec.submissions_calls = 0
+    fakes.sec.facts_calls = 0
+    return fakes
+
+
+def _snapshots(db_session: Session) -> list[tuple[str, date]]:
+    rows = db_session.execute(
+        select(Instrument.symbol, MetricsSnapshot.as_of)
+        .join(Instrument, Instrument.id == MetricsSnapshot.instrument_id)
+        .order_by(Instrument.symbol, MetricsSnapshot.as_of)
+    )
+    return [(s, d) for s, d in rows]
+
+
+def test_precios_de_la_lista_y_snapshot(db_session: Session, clock: Clock) -> None:
+    fakes = _with_demo(db_session, clock)
+    assert _snapshots(db_session) == [("DEMO", date(2025, 3, 3))]
+
+    # El miércoles a las 10:00 ET: dos cierres nuevos para DEMO y el benchmark.
+    fakes.prices.last_day = date(2025, 3, 4)
+    clock.now = datetime(2025, 3, 5, 15, 0, tzinfo=UTC)
+    (run,) = run_pending(db_session, fakes.providers(), [PRICES_AND_MACRO], clock)
+
+    assert run.status == "success"
+    assert run.stats["updated"] == 3  # SPY, DEMO y la tasa libre de riesgo
+    assert run.stats["snapshots"] == 1
+    assert sorted(s for s, _ in fakes.prices.calls) == ["DEMO", "SPY"]
+    assert _snapshots(db_session) == [("DEMO", date(2025, 3, 3)), ("DEMO", date(2025, 3, 4))]
+
+
+def test_filings_una_revision_por_horario(db_session: Session, clock: Clock) -> None:
+    fakes = _with_demo(db_session, clock, "SPY")
+    providers = fakes.providers()
+
+    # Lunes 17:00: la ficha ya revisó la SEC después del horario de las 07:00.
+    (monday,) = run_pending(db_session, providers, [FILINGS], clock)
+    assert (monday.stats["fresh"], monday.stats["skipped"]) == (1, 1)  # SPY es ETF
+    assert fakes.sec.submissions_calls == 0
+
+    # Martes 08:00 ET: toca revisar; sin filing nuevo no se descarga companyfacts.
+    clock.now = datetime(2025, 3, 4, 13, 0, tzinfo=UTC)
+    (tuesday,) = run_pending(db_session, providers, [FILINGS], clock)
+    assert tuesday.stats["unchanged"] == 1
+    assert (fakes.sec.submissions_calls, fakes.sec.facts_calls) == (1, 0)
+    assert run_pending(db_session, providers, [FILINGS], clock) == []
+
+    # Miércoles: hay un 10-Q nuevo, así que se recalculan fundamentales y snapshot.
+    fakes.sec.latest_filing = date(2025, 3, 4)
+    clock.now = datetime(2025, 3, 5, 13, 0, tzinfo=UTC)
+    (wednesday,) = run_pending(db_session, providers, [FILINGS], clock)
+    assert wednesday.stats["updated"] == 1
+    assert wednesday.stats["snapshots"] == 1
+    assert (fakes.sec.submissions_calls, fakes.sec.facts_calls) == (2, 1)
+
+
+def test_filings_sin_sec_no_cuenta_como_falla(db_session: Session, clock: Clock) -> None:
+    fakes = _with_demo(db_session, clock)
+    fakes.sec.configured = False
+    clock.now = datetime(2025, 3, 4, 13, 0, tzinfo=UTC)
+
+    (run,) = run_pending(db_session, fakes.providers(), [FILINGS], clock)
+
+    assert run.status == "success"
+    assert run.stats["not_configured"] == 1
+
+
+def test_actualizar_ahora_corre_una_vez_y_cubre_el_horario(
+    db_session: Session, clock: Clock
+) -> None:
+    fakes = _with_demo(db_session, clock)
+    providers = fakes.providers()
+    clock.now = datetime(2025, 3, 4, 13, 0, tzinfo=UTC)  # martes 08:00 ET
+    request = JobRequest(job=REFRESH_JOB, params={}, requested_at=clock.now)
+    db_session.add(request)
+    db_session.commit()
+
+    clock.advance(seconds=40)
+    runs = run_pending(db_session, providers, [FILINGS, PRICES_AND_MACRO], clock)
+
+    assert [(r.job, r.request_id) for r in runs] == [
+        ("filings", request.id),
+        ("precios_macro", request.id),
+    ]
+    assert all(r.scheduled_for == request.requested_at for r in runs)
+    db_session.refresh(request)
+    assert request.picked_at is not None
+    assert request.done_at is not None
+    assert fakes.sec.submissions_calls == 1  # la solicitud fuerza la revisión de la SEC
+    assert fakes.prices.calls == []  # los precios ya tenían el último cierre
+
+    # Ya cubrió los horarios pendientes: el siguiente ciclo no corre nada.
+    clock.advance(minutes=1)
+    assert run_pending(db_session, providers, [FILINGS, PRICES_AND_MACRO], clock) == []
+
+
+def test_solicitud_cortada_se_cierra(db_session: Session, clock: Clock) -> None:
+    request = JobRequest(
+        job=REFRESH_JOB, params={}, requested_at=THURSDAY, picked_at=THURSDAY, done_at=None
+    )
+    db_session.add(request)
+    db_session.commit()
+    clock.now = THURSDAY + timedelta(hours=1)
+
+    mark_interrupted(db_session, clock.now)
+
+    db_session.refresh(request)
+    assert request.done_at == clock.now
+
+
+def test_mantenimiento_no_entra_en_actualizar_ahora() -> None:
+    assert [job.name for job in JOBS if job.manual] == ["filings", "precios_macro"]
+    assert MAINTENANCE.schedule.describe() == "cada domingo, 03:00 (Nueva York)"

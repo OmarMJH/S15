@@ -37,6 +37,7 @@ beforeEach(() => {
     },
     '/api/data-status': { body: dataStatus },
     '/api/glossary': { body: glossary },
+    '/api/watchlist': { body: { items: [], tags: [] } },
   })
 })
 

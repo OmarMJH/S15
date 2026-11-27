@@ -294,6 +294,120 @@ class DataStatusOut(BaseModel):
     issues: list[IssueOut]
 
 
+# --- Lista de interés --------------------------------------------------------------------
+
+
+class TagOut(BaseModel):
+    id: int
+    name: str
+    color: int = Field(ge=1, le=6, description="Posición en la paleta categórica (1–6)")
+    count: int = Field(default=0, description="Tickers de la lista con esta etiqueta")
+
+
+class TagIn(BaseModel):
+    name: str = Field(min_length=1, max_length=32)
+    color: int | None = Field(default=None, ge=1, le=6, description="Sin color: el siguiente libre")
+
+
+class TagPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=32)
+    color: int | None = Field(default=None, ge=1, le=6)
+
+
+class WatchlistItemOut(BaseModel):
+    ticker: str
+    name: str | None
+    type: Literal["stock", "etf"]
+    exchange: str | None
+    sector: str | None = Field(description="Aproximado a partir del SIC de la SEC")
+    industry: str | None = Field(description="Descripción del SIC")
+    notes: str | None
+    added_at: datetime
+    tags: list[int]
+    as_of: date | None = Field(description="Fecha del precio del snapshot; null si aún no hay")
+    fundamentals_period_end: date | None = Field(description="Cierre del último TTM usado")
+    values: dict[str, float | None] = Field(description="Último valor de cada métrica")
+    flags: dict[str, bool | None] = Field(description="Señales sí/no (precio > SMA 200…)")
+    na: dict[str, str] = Field(description="Motivo de cada valor N/A")
+    spark: list[float] = Field(description="Cierres semanales del último año")
+
+
+class WatchlistOut(BaseModel):
+    items: list[WatchlistItemOut]
+    tags: list[TagOut]
+
+
+class WatchlistAdd(BaseModel):
+    ticker: str = Field(min_length=1, max_length=16)
+    notes: str | None = Field(default=None, max_length=2000)
+    tags: list[int] = []
+
+
+class WatchlistPatch(BaseModel):
+    notes: str | None = Field(default=None, max_length=2000, description="null o vacío: borra")
+    tags: list[int] | None = Field(default=None, description="Reemplaza las etiquetas")
+
+
+class FieldOut(BaseModel):
+    key: str
+    label: str
+    format: Format
+
+
+class FieldGroupOut(BaseModel):
+    key: str
+    label: str
+    fields: list[FieldOut]
+
+
+class FlagOut(BaseModel):
+    key: str
+    label: str
+
+
+class ScreenerMetaOut(BaseModel):
+    groups: list[FieldGroupOut] = Field(description="Métricas del snapshot por grupo")
+    flags: list[FlagOut] = Field(description="Señales sí/no del snapshot")
+
+
+# --- Jobs y "Actualizar ahora" -----------------------------------------------------------
+
+RunStatus = Literal["running", "success", "partial", "error", "interrupted"]
+
+
+class JobRunOut(BaseModel):
+    job: str
+    label: str
+    scheduled_for: datetime
+    started_at: datetime
+    finished_at: datetime | None
+    status: RunStatus
+    stats: dict[str, int]
+    error: str | None
+
+
+class RefreshRequestOut(BaseModel):
+    id: int
+    requested_at: datetime
+    picked_at: datetime | None
+    done_at: datetime | None
+    state: Literal["queued", "running", "done"]
+    runs: list[JobRunOut]
+
+
+class JobScheduleOut(BaseModel):
+    job: str
+    label: str
+    schedule: str
+    manual: bool = Field(description="Lo incluye «Actualizar ahora»")
+    last_run: JobRunOut | None
+
+
+class JobsOut(BaseModel):
+    request: RefreshRequestOut | None = Field(description="Última solicitud manual")
+    jobs: list[JobScheduleOut]
+
+
 # --- Glosario ----------------------------------------------------------------------------
 
 

@@ -16,6 +16,18 @@ export type SourceInfo = Schemas['SourceInfo']
 export type SignalSummary = Schemas['SignalSummary']
 export type Glossary = Schemas['GlossaryOut']
 export type GlossaryEntry = Schemas['GlossaryEntryOut']
+export type Watchlist = Schemas['WatchlistOut']
+export type WatchlistItem = Schemas['WatchlistItemOut']
+export type WatchlistAdd = Schemas['WatchlistAdd']
+export type WatchlistPatch = Schemas['WatchlistPatch']
+export type Tag = Schemas['TagOut']
+export type TagIn = Schemas['TagIn']
+export type TagPatch = Schemas['TagPatch']
+export type ScreenerMeta = Schemas['ScreenerMetaOut']
+export type FieldDef = Schemas['FieldOut']
+export type Jobs = Schemas['JobsOut']
+export type JobRun = Schemas['JobRunOut']
+export type RefreshRequest = Schemas['RefreshRequestOut']
 export type PriceRange = PriceSeries['range']
 export type Interval = PriceSeries['interval']
 export type PeriodKind = Financials['period']
@@ -61,19 +73,36 @@ function detailOf(body: unknown): string | null {
   return null
 }
 
+async function failure(res: Response): Promise<ApiError> {
+  let message = `La API respondió ${String(res.status)}`
+  try {
+    message = detailOf(await res.json()) ?? message
+  } catch {
+    // cuerpo vacío o no JSON
+  }
+  return new ApiError(res.status, message)
+}
+
 export async function getJson<T>(path: string, params?: Params, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`/api${path}${buildQuery(params)}`, {
     signal,
     headers: { Accept: 'application/json' },
   })
-  if (!res.ok) {
-    let message = `La API respondió ${String(res.status)}`
-    try {
-      message = detailOf(await res.json()) ?? message
-    } catch {
-      // cuerpo vacío o no JSON
-    }
-    throw new ApiError(res.status, message)
-  }
+  if (!res.ok) throw await failure(res)
   return (await res.json()) as T
+}
+
+/** POST, PATCH o DELETE con cuerpo JSON. Una respuesta 204 devuelve `undefined`. */
+export async function sendJson<T>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) throw await failure(res)
+  return (res.status === 204 ? undefined : await res.json()) as T
 }

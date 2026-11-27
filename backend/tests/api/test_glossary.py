@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.api.companies import INDICATORS
 from app.api.glossary import load_glossary
-from app.api.labels import RATIO_GROUPS, STATEMENTS
+from app.api.labels import LIST_FIELD_GROUPS, LIST_FLAGS, RATIO_GROUPS, STATEMENTS
 from app.api.schemas import GlossaryOut
 from app.normalization.xbrl import load_concepts
 
@@ -28,6 +28,16 @@ def test_cubre_ratios_partidas_e_indicadores() -> None:
     assert ratios - keys == set()
     assert concepts - keys == set()
     assert indicators - keys == set()
+
+
+def test_cubre_los_campos_de_la_lista() -> None:
+    keys = covered(load_glossary())
+
+    fields = {key for _, _, items in LIST_FIELD_GROUPS for key, _, _ in items}
+    flags = {key for key, _ in LIST_FLAGS}
+    assert fields - keys == set()
+    assert flags - keys == set()
+    assert "sector" in keys
 
 
 def test_partidas_reportadas_traen_sus_tags_xbrl() -> None:

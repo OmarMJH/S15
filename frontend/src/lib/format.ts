@@ -7,7 +7,8 @@
  * - Porcentajes con 1 decimal, múltiplos con sufijo `x`, moneda USD.
  */
 
-export type Format = 'currency' | 'per_share' | 'shares' | 'percent' | 'multiple' | 'ratio' | 'days'
+export type Format =
+  'currency' | 'per_share' | 'shares' | 'percent' | 'multiple' | 'ratio' | 'days' | 'count'
 
 export const EMPTY = '—'
 const LOCALE = 'es-MX'
@@ -67,6 +68,8 @@ export function formatValue(value: number | null | undefined, format: Format): s
       return nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
     case 'days':
       return `${nf({ maximumFractionDigits: 0 }).format(value)} días`
+    case 'count':
+      return nf({ maximumFractionDigits: 0 }).format(value)
   }
 }
 

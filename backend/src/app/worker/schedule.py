@@ -40,3 +40,38 @@ class TradingDays:
 
     def describe(self) -> str:
         return f"días hábiles de NYSE, {self.at:%H:%M} (Nueva York)"
+
+
+@dataclass(frozen=True)
+class Daily:
+    """Todos los días a la hora indicada."""
+
+    at: time
+
+    def last_slot(self, now: datetime) -> datetime | None:
+        today = now.astimezone(NEW_YORK).date()
+        slot = datetime.combine(today, self.at, NEW_YORK)
+        return slot if slot <= now else slot - timedelta(days=1)
+
+    def describe(self) -> str:
+        return f"diario, {self.at:%H:%M} (Nueva York)"
+
+
+WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+
+@dataclass(frozen=True)
+class Weekly:
+    """Una vez por semana: `weekday` (0 = lunes … 6 = domingo) a la hora indicada."""
+
+    weekday: int
+    at: time
+
+    def last_slot(self, now: datetime) -> datetime | None:
+        today = now.astimezone(NEW_YORK).date()
+        day = today - timedelta(days=(today.weekday() - self.weekday) % 7)
+        slot = datetime.combine(day, self.at, NEW_YORK)
+        return slot if slot <= now else slot - timedelta(days=7)
+
+    def describe(self) -> str:
+        return f"cada {WEEKDAYS[self.weekday]}, {self.at:%H:%M} (Nueva York)"

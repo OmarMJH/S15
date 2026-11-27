@@ -9,7 +9,16 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from app import __version__
-from app.api import companies, data_status, glossary, health, search
+from app.api import (
+    companies,
+    data_status,
+    glossary,
+    health,
+    jobs,
+    screener,
+    search,
+    watchlist,
+)
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 
@@ -45,6 +54,9 @@ def create_app() -> FastAPI:
         companies.router,
         data_status.router,
         glossary.router,
+        watchlist.router,
+        screener.router,
+        jobs.router,
     ):
         app.include_router(router, prefix="/api")
 

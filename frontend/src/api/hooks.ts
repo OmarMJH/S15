@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   getJson,
+  sendJson,
   type CompanySummary,
   type DataStatus,
   type Financials,
@@ -11,8 +12,18 @@ import {
   type PriceRange,
   type PriceSeries,
   type Ratios,
+  type RefreshRequest,
   type Risk,
+  type ScreenerMeta,
   type SearchOut,
+  type Tag,
+  type TagIn,
+  type TagPatch,
+  type Watchlist,
+  type WatchlistAdd,
+  type WatchlistItem,
+  type WatchlistPatch,
+  type Jobs,
 } from './client'
 
 // Datos de cierre diario: no hace falta refrescar seguido.
@@ -108,5 +119,97 @@ export function useGlossary() {
     queryKey: ['glossary'],
     queryFn: ({ signal }) => getJson<Glossary>('/glossary', undefined, signal),
     staleTime: Infinity,
+  })
+}
+
+// --- Lista de interés --------------------------------------------------------------------
+
+export function useWatchlist() {
+  return useQuery({
+    queryKey: ['watchlist'],
+    queryFn: ({ signal }) => getJson<Watchlist>('/watchlist', undefined, signal),
+    staleTime: 60_000,
+  })
+}
+
+/** Catálogo de campos y señales: fijo mientras corre la app. */
+export function useScreenerMeta() {
+  return useQuery({
+    queryKey: ['screener-meta'],
+    queryFn: ({ signal }) => getJson<ScreenerMeta>('/screener/meta', undefined, signal),
+    staleTime: Infinity,
+  })
+}
+
+function useWatchlistMutation<V, R>(fn: (vars: V) => Promise<R>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['watchlist'] }),
+  })
+}
+
+export function useAddToWatchlist() {
+  return useWatchlistMutation((body: WatchlistAdd) =>
+    sendJson<WatchlistItem>('POST', '/watchlist', body),
+  )
+}
+
+export function useUpdateWatchlistItem() {
+  return useWatchlistMutation(({ ticker, ...body }: WatchlistPatch & { ticker: string }) =>
+    sendJson<WatchlistItem>('PATCH', `/watchlist/${encodeURIComponent(ticker)}`, body),
+  )
+}
+
+export function useRemoveFromWatchlist() {
+  return useWatchlistMutation((ticker: string) =>
+    sendJson<undefined>('DELETE', `/watchlist/${encodeURIComponent(ticker)}`),
+  )
+}
+
+export function useCreateTag() {
+  return useWatchlistMutation((body: TagIn) => sendJson<Tag>('POST', '/tags', body))
+}
+
+export function useUpdateTag() {
+  return useWatchlistMutation(({ id, ...body }: TagPatch & { id: number }) =>
+    sendJson<Tag>('PATCH', `/tags/${String(id)}`, body),
+  )
+}
+
+export function useDeleteTag() {
+  return useWatchlistMutation((id: number) => sendJson<undefined>('DELETE', `/tags/${String(id)}`))
+}
+
+// --- Jobs --------------------------------------------------------------------------------
+
+/** Estado de los jobs; mientras hay una solicitud en curso se consulta cada 3 s. */
+export function useJobs() {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['jobs'],
+    queryFn: async ({ signal }) => {
+      const prev = client.getQueryData<Jobs>(['jobs'])
+      const next = await getJson<Jobs>('/jobs', undefined, signal)
+      // Al terminar una actualización, la lista trae datos nuevos.
+      if (prev?.request && prev.request.state !== 'done' && next.request?.state === 'done') {
+        void client.invalidateQueries({ queryKey: ['watchlist'] })
+      }
+      return next
+    },
+    refetchInterval: (query) => {
+      const state = query.state.data?.request?.state
+      return state === 'queued' || state === 'running' ? 3_000 : 60_000
+    },
+  })
+}
+
+export function useRequestRefresh() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => sendJson<RefreshRequest>('POST', '/jobs/refresh'),
+    onSuccess: (request) => {
+      client.setQueryData<Jobs>(['jobs'], (prev) => (prev ? { ...prev, request } : prev))
+    },
   })
 }

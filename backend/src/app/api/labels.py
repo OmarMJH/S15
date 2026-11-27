@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-Format = Literal["currency", "per_share", "shares", "percent", "multiple", "ratio", "days"]
+Format = Literal["currency", "per_share", "shares", "percent", "multiple", "ratio", "days", "count"]
 
 # Estados financieros: (concepto, etiqueta, formato) en el orden de PLAN.md 1.5.
 STATEMENTS: dict[str, list[tuple[str, str, Format]]] = {
@@ -175,3 +175,52 @@ RATIO_GROUPS: list[tuple[str, str, list[tuple[str, str, Format]]]] = [
 VALUATION_KEYS = frozenset(
     [*(key for key, _, _ in RATIO_GROUPS[0][2]), "buyback_yield", "shareholder_yield"]
 )
+
+# Campos del snapshot para la lista de interés y el screener (PLAN.md 1.11), por grupo:
+# (clave, etiqueta, formato). Los ratios son los mismos de la pestaña Ratios.
+LIST_FIELD_GROUPS: list[tuple[str, str, list[tuple[str, str, Format]]]] = [
+    (
+        "precio",
+        "Precio y rendimiento total",
+        [
+            ("price", "Precio", "per_share"),
+            ("change_1d", "Cambio 1D", "percent"),
+            ("return_1m", "Rendimiento 1M", "percent"),
+            ("return_3m", "Rendimiento 3M", "percent"),
+            ("return_6m", "Rendimiento 6M", "percent"),
+            ("return_ytd", "Rendimiento YTD", "percent"),
+            ("return_1y", "Rendimiento 1A", "percent"),
+            ("return_3y", "Rendimiento 3A", "percent"),
+            ("return_5y", "Rendimiento 5A", "percent"),
+            ("pct_from_high", "Distancia al máximo 52s", "percent"),
+        ],
+    ),
+    (
+        "tecnico",
+        "Técnico",
+        [
+            ("rsi_14", "RSI (14)", "ratio"),
+            ("golden_cross_days", "Sesiones desde el golden cross", "count"),
+            ("signals_bullish", "Señales alcistas", "count"),
+            ("signals_bearish", "Señales bajistas", "count"),
+        ],
+    ),
+    (
+        "riesgo",
+        "Riesgo",
+        [
+            ("volatility", "Volatilidad 1A", "percent"),
+            ("beta", "Beta (5A, semanal)", "ratio"),
+            ("sharpe", "Sharpe 1A", "ratio"),
+            ("max_drawdown_1y", "Máx. drawdown 1A", "percent"),
+        ],
+    ),
+    *RATIO_GROUPS,
+]
+
+# Señales sí/no del snapshot: (clave, etiqueta).
+LIST_FLAGS: list[tuple[str, str]] = [
+    ("above_sma200", "Precio > SMA 200"),
+    ("golden_cross", "SMA 50 > SMA 200"),
+    ("macd_bullish", "MACD sobre su señal"),
+]

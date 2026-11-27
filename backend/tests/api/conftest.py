@@ -151,7 +151,9 @@ def demo_facts() -> CompanyFacts:
     return f.build()
 
 
-def _submissions(cik: int, name: str, form: str) -> CompanySubmissions:
+def _submissions(
+    cik: int, name: str, form: str, filed: date = date(2025, 2, 1)
+) -> CompanySubmissions:
     return CompanySubmissions(
         cik=cik,
         name=name,
@@ -165,7 +167,7 @@ def _submissions(cik: int, name: str, form: str) -> CompanySubmissions:
             FilingRef(
                 accession="x",
                 form=form,
-                filing_date=date(2025, 2, 1),
+                filing_date=filed,
                 report_date=date(2024, 12, 31),
             )
         ],
@@ -178,6 +180,8 @@ class FakeSec:
     def __init__(self) -> None:
         self.configured = True
         self.facts_calls = 0
+        self.submissions_calls = 0
+        self.latest_filing = date(2025, 2, 1)  # fecha del último 10-K de DEMO
 
     def _check(self) -> None:
         if not self.configured:
@@ -195,8 +199,9 @@ class FakeSec:
 
     def get_submissions(self, cik: int, *, instrument_id: int | None = None) -> CompanySubmissions:
         self._check()
+        self.submissions_calls += 1
         if cik == 1:
-            return _submissions(1, "Demo Corp", "10-K")
+            return _submissions(1, "Demo Corp", "10-K", self.latest_filing)
         if cik == 2:
             return _submissions(2, "Foreign Semiconductor ADR", "20-F")
         raise NotFound(self.name, f"CIK {cik}")

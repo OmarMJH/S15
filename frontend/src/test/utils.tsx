@@ -29,19 +29,40 @@ export function renderRoute(path: string) {
   return { ...result, router }
 }
 
-/** Reemplaza fetch global con respuestas JSON por prefijo de ruta. */
-export function mockFetchJson(routes: Record<string, { status?: number; body: unknown }>) {
-  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+interface MockRoute {
+  status?: number
+  body?: unknown
+  /** Arma la respuesta con el cuerpo de la petición (en lugar de `body`). */
+  respond?: (request: unknown) => unknown
+}
+
+/**
+ * Reemplaza fetch global con respuestas JSON por ruta. La llave es un prefijo de ruta (GET) o
+ * "MÉTODO /ruta" ("POST /api/watchlist"); gana el prefijo más largo.
+ */
+export function mockFetchJson(routes: Record<string, MockRoute>) {
+  const entries = Object.entries(routes)
+    .map(([key, value]) => {
+      const [method, route] = key.includes(' ') ? key.split(' ', 2) : ['GET', key]
+      return { method, route, ...value }
+    })
+    .sort((a, b) => b.route.length - a.route.length)
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const path = url.replace(/^https?:\/\/[^/]+/, '')
-    const match = Object.entries(routes).find(([route]) => path.startsWith(route))
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const match = entries.find((e) => e.method === method && path.startsWith(e.route))
     if (!match) return Promise.resolve(new Response('not found', { status: 404 }))
-    const [, { status = 200, body }] = match
+    const request: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    const body = match.respond ? match.respond(request) : match.body
+    const status = match.status ?? 200
     return Promise.resolve(
-      new Response(JSON.stringify(body), {
-        status,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      status === 204
+        ? new Response(null, { status })
+        : new Response(JSON.stringify(body), {
+            status,
+            headers: { 'Content-Type': 'application/json' },
+          }),
     )
   })
   vi.stubGlobal('fetch', fetchMock)

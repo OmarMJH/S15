@@ -820,11 +820,11 @@ Todas llevan además `source` y `loaded_at`.
 
 | Tabla | Llave | Columnas principales | Fase |
 |-------|-------|----------------------|------|
-| `watchlist_items` | `instrument_id` | `added_at`, `notes` | Fase 2 |
-| `tags`, `watchlist_item_tags` | `id` / `item` + `tag` | `name`, `color` | Fase 2 |
+| `watchlist_items` | `instrument_id` | `added_at`, `notes` | Fase 2 (hecho, 2.1) |
+| `tags`, `watchlist_item_tags` | `id` / `item` + `tag` | `name` (único), `color` (posición 1–6 de la paleta categórica) | Fase 2 (hecho, 2.1) |
 | `saved_screens` | `id` | `name`, `filters`, `columns`, `sort` (JSON) | Fase 2 |
 | `dcf_scenarios` | `id` | `instrument_id`, `name`, `assumptions` y `result` (JSON), `created_at` | Fase 2 |
-| `metrics_snapshot` | `instrument_id` + `as_of` | `metrics` (JSON con el último valor de cada métrica y señal) | Fase 2 |
+| `metrics_snapshot` | `instrument_id` + `as_of` | `metrics` (JSON con el último valor de cada métrica y señal) | Fase 2 (hecho, 2.1) |
 | Portafolio y alertas | — | Se diseñan al iniciar la fase 3 | Fase 3 |
 
 #### Operación
@@ -835,8 +835,8 @@ Todas llevan además `source` y `loaded_at`.
 | `api_calls` | `id` | `provider`, `endpoint`, `ts`, `status`, `latency_ms`. Alimenta el uso de cuota | MVP |
 | `data_freshness` | `instrument_id` + `dataset` | `last_success_at`, `last_attempt_at`, `last_error`, `source` | MVP |
 | `data_issues` | `id` | `instrument_id`, `dataset`, `check`, `details`, `detected_at`, `resolved` | MVP |
-| `job_runs` | `id` | `job`, `scheduled_for` (horario que cubre), `started_at`, `finished_at`, `status` (`running`, `success`, `partial`, `error`, `interrupted`), `stats` (JSON), `error` | MVP (2026-11-25) |
-| `job_requests` | `id` | `job`, `params`, `requested_at`, `picked_at`, `done_at` | Fase 2 |
+| `job_runs` | `id` | `job`, `scheduled_for` (horario que cubre), `started_at`, `finished_at`, `status` (`running`, `success`, `partial`, `error`, `interrupted`), `stats` (JSON), `error`, `request_id` (solicitud manual que la originó) | MVP (2026-11-25) |
+| `job_requests` | `id` | `job`, `params`, `requested_at`, `picked_at`, `done_at` | Fase 2 (hecho, 2.1) |
 
 #### Retención y tamaño
 
@@ -1024,7 +1024,7 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 | 1.1–1.5 | Hecho | 297 pruebas del backend (2026-11-27), 95 % de cobertura. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
 | Glosario | Hecho (2026-11-27) | Vista `/glosario` con 134 entradas (convenciones, ratios, riesgo, técnico y partidas con sus tags XBRL) y enlaces desde cada métrica de la ficha. Una prueba exige entrada para cada dato nuevo. |
-| Worker (adelanto de 2.1) | Hecho (2026-11-25) | Recuperación sin repeticiones (2.3) con `job_runs`, y el job `precios_macro` (SPY y DTB3, días hábiles de NYSE a las 18:30). La lista de interés y los demás jobs llegan con 2.1. |
+| Worker (adelanto de 2.1) | Hecho (2026-11-25) | Recuperación sin repeticiones (2.3) con `job_runs`, y el job `precios_macro` (SPY y DTB3, días hábiles de NYSE a las 18:30). |
 
 **Fase 1 cerrada (2026-11-27).** Se cumplen los tres criterios:
 - Las acciones con 10-K/10-Q muestran sus 5 pestañas, y TSM (20-F) muestra Resumen, Gráfica y Riesgo.
@@ -1058,6 +1058,21 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 **Criterio de terminado de la fase:**
 - Durante 2 semanas de uso, cada vez que se abre WSL la lista de interés queda al día sin intervención, con una sola ejecución por job aunque se hayan perdido varios horarios (WSL se abre a mano, 6.3).
 - Los módulos F a L están visibles y probados.
+
+### 4.4.1 Estado de la fase 2 (2026-11-27)
+
+| # | Estado | Notas |
+|---|--------|-------|
+| 2.1 | Hecho (2026-11-27) | Vista `/lista` con notas y etiquetas, botón en la ficha, snapshot diario y jobs `filings` (diario, 07:00), `precios_macro` (días hábiles, 18:30) y `mantenimiento` (domingos, 03:00). «Actualizar ahora» probado con un worker real: 4 consultas a la SEC para 4 acciones y ninguna repetición de horarios. Falta el respaldo automático en `mantenimiento` (ver decisiones). |
+
+**Decisiones de implementación de la fase 2:**
+- **Sector a partir del SIC** (`normalization/sectors.py`): la SEC no publica sector, así que cada rango SIC se asigna a uno de los 11 sectores de los ETFs SPDR. Es aproximado (Alphabet queda en Tecnología, Visa en Industrial); con Finnhub (2.5) se puede usar la industria del proveedor.
+- **Snapshot:** `metrics_snapshot.metrics` guarda `values` (números), `flags` (señales sí/no), `na` (motivo de cada N/A), `spark` (cierres semanales de un año), sector e industria. Se arma solo con datos guardados, con las mismas funciones de la ficha (`services/ratios.py` comparte el cálculo de los ratios actuales con la pestaña Ratios). Los rendimientos de la lista son totales (con dividendos).
+- **Al agregar un ticker** se descargan sus datos en ese momento, como al abrir la ficha, y se guarda su snapshot; así aparece completo sin esperar al job.
+- **«Actualizar ahora»** corre `filings` y `precios_macro` con `job_runs.request_id` apuntando a la solicitud. Esas ejecuciones empiezan después del horario pendiente, así que lo cubren y no se repite. La revisión de `submissions` sí se repite (una consulta ligera por ticker); los precios al día no se vuelven a pedir.
+- **Un split detectado por el job de precios** recalcula los fundamentales en ese momento, sin esperar al job de filings.
+- **Retención:** de `raw_responses` se conserva el último lote (lo descargado en la misma hora) por proveedor + endpoint + instrumento + parámetros sin `start`. La SEC no lleva el CIK en los parámetros, así que agrupar solo por parámetros dejaría una sola respuesta de `companyfacts` para todas las empresas.
+- **Respaldo automático pendiente:** la imagen no trae `pg_dump` 18 (Debian trae el 17, que no respalda un servidor 18). Requiere el repositorio de PGDG en el Dockerfile y montar `BACKUP_COPY_DIR`; mientras tanto, `make backup`.
 
 ### 4.5 Fase 3 — Portafolio, alertas y backtesting
 

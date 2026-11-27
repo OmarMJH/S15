@@ -19,13 +19,24 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced
 }
 
-/** Búsqueda por ticker o nombre (patrón combobox de ARIA). */
+/**
+ * Búsqueda por ticker o nombre (patrón combobox de ARIA). Por defecto abre la ficha del ticker
+ * elegido; con `onSelect`, se lo pasa a quien la usa (ej. agregar a la lista).
+ */
 export function TickerSearch({
   autoFocus = false,
   size = 'md',
+  onSelect,
+  label = 'Buscar empresa por ticker o nombre',
+  placeholder = 'Buscar ticker o empresa (ej. AAPL, Microsoft)',
+  disabled = false,
 }: {
   autoFocus?: boolean
   size?: 'md' | 'lg'
+  onSelect?: (ticker: string) => void
+  label?: string
+  placeholder?: string
+  disabled?: boolean
 }) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -40,7 +51,8 @@ export function TickerSearch({
     setText('')
     setOpen(false)
     setActive(-1)
-    void navigate(`/empresa/${encodeURIComponent(ticker.toUpperCase())}/resumen`)
+    if (onSelect) onSelect(ticker.toUpperCase())
+    else void navigate(`/empresa/${encodeURIComponent(ticker.toUpperCase())}/resumen`)
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -64,7 +76,7 @@ export function TickerSearch({
   return (
     <div className="relative w-full">
       <label htmlFor={`${listId}-input`} className="sr-only">
-        Buscar empresa por ticker o nombre
+        {label}
       </label>
       <input
         id={`${listId}-input`}
@@ -77,7 +89,8 @@ export function TickerSearch({
         autoComplete="off"
         spellCheck={false}
         value={text}
-        placeholder="Buscar ticker o empresa (ej. AAPL, Microsoft)"
+        disabled={disabled}
+        placeholder={placeholder}
         onChange={(e) => {
           setText(e.target.value)
           setOpen(true)
@@ -131,7 +144,9 @@ export function TickerSearch({
             <li className="px-3 py-2 text-xs text-ink-muted">
               Sin coincidencias en el catálogo.{' '}
               {TICKER.test(text.trim()) && (
-                <>Presiona Enter para abrir {text.trim().toUpperCase()}.</>
+                <>
+                  Presiona Enter para {onSelect ? 'usar' : 'abrir'} {text.trim().toUpperCase()}.
+                </>
               )}
             </li>
           )}

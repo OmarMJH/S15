@@ -1,43 +1,69 @@
 """Jobs programados del worker (PLAN.md 2.3).
 
-Por ahora solo hay precios y macro del benchmark. En la fase 2 (entregable 2.1) se suman la
-lista de interés y los jobs de filings, analistas, perfiles y mantenimiento.
+- `filings` (diario, 07:00): revisa en la SEC si hay 10-Q/10-K nuevos de la lista de interés.
+  `companyfacts` solo se descarga si hay filing nuevo.
+- `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista y del benchmark, tasa libre
+  de riesgo y snapshot de la lista.
+- `mantenimiento` (domingos, 03:00): limpieza de datos vencidos. El respaldo automático
+  (`pg_dump`) sigue pendiente: la imagen no trae el cliente de Postgres 18; mientras tanto,
+  `make backup`.
+
+Los jobs de analistas, eventos, perfiles y pares llegan con Finnhub (entregables 2.5 y 2.6).
+Dentro de cada job, lo que ya está al día no se vuelve a pedir (PLAN.md 3.7).
 """
 
+from collections.abc import Iterable
+from contextlib import suppress
 from datetime import time
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from app.db.models import Instrument
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
 from app.services import company_data as cd
+from app.services.fundamentals import refresh_fundamentals
 from app.services.macro import RISK_FREE_SHORT, refresh_series
+from app.services.retention import cleanup
+from app.services.snapshot import refresh_snapshots
+from app.services.watchlist import watchlist_instruments
 from app.worker.runner import Job, JobContext, JobOutcome
-from app.worker.schedule import TradingDays
+from app.worker.schedule import Daily, TradingDays, Weekly
 
 
 def daily_symbols(session: Session) -> list[str]:
-    """Tickers del job diario. En 2.1 se agrega la lista de interés."""
-    return [cd.BENCHMARK]
+    """Tickers del job de precios: el benchmark y la lista de interés."""
+    symbols = [cd.BENCHMARK]
+    symbols += [i.symbol for i in watchlist_instruments(session) if i.symbol != cd.BENCHMARK]
+    return symbols
 
 
 def _only_not_configured(exc: AllProvidersFailed) -> bool:
     return all(isinstance(err, NotConfigured) for err in exc.errors)
 
 
-def _outcome(stats: dict[str, int], errors: list[str]) -> JobOutcome:
+def _outcome(stats: dict[str, int], errors: list[str], ok: Iterable[str]) -> JobOutcome:
     if not errors:
         return JobOutcome("success", stats)
-    status: Literal["partial", "error"] = (
-        "partial" if stats["fresh"] + stats["updated"] > 0 else "error"
-    )
+    status: Literal["partial", "error"] = "partial" if sum(stats[k] for k in ok) > 0 else "error"
     return JobOutcome(status, stats, "; ".join(errors)[:2000])
 
 
+def _refresh_split(session: Session, providers: Providers, inst: Instrument) -> None:
+    """Un split nuevo cambia el EPS y las acciones de toda la historia: se recalcula ya."""
+    if inst.type == "etf" or inst.cik is None:
+        return
+    if cd.fundamentals_due(session, inst, None).split:
+        # Si falla queda en data_freshness y el job de filings lo reintenta.
+        with suppress(AllProvidersFailed):
+            refresh_fundamentals(session, providers.fundamentals, inst, force=True)
+        session.commit()
+
+
 def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
-    """Precios y tasa libre de riesgo. Lo que ya está al día no se vuelve a pedir."""
-    stats = {"fresh": 0, "updated": 0, "failed": 0, "not_configured": 0}
+    """Precios y tasa libre de riesgo; al final, el snapshot de la lista."""
+    stats = {"fresh": 0, "updated": 0, "failed": 0, "not_configured": 0, "snapshots": 0}
     errors: list[str] = []
 
     for symbol in daily_symbols(session):
@@ -54,6 +80,7 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
             errors.append(f"{symbol}: {problems[0]}")
         else:
             stats["updated"] += 1
+            _refresh_split(session, providers, inst)
 
     # La API también la refresca al abrir Riesgo; si ya se hizo después del horario, basta.
     if cd.risk_free_checked_since(session, ctx.slot):
@@ -71,8 +98,70 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
                 stats["failed"] += 1
                 errors.append(f"{RISK_FREE_SHORT}: {cd.describe_failure(exc)}")
 
-    return _outcome(stats, errors)
+    stats["snapshots"] = refresh_snapshots(session, watchlist_instruments(session))
+    session.commit()
+    return _outcome(stats, errors, ("fresh", "updated"))
 
 
-PRICES_AND_MACRO = Job("precios_macro", TradingDays(time(18, 30)), prices_and_macro)
-JOBS: tuple[Job, ...] = (PRICES_AND_MACRO,)
+def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
+    """Filings nuevos de la lista. Lo revisado después del horario (o de la solicitud) no se
+    vuelve a pedir; con filing nuevo se recalculan fundamentales, ratios y snapshot."""
+    stats = {
+        "fresh": 0,
+        "unchanged": 0,
+        "updated": 0,
+        "skipped": 0,
+        "failed": 0,
+        "not_configured": 0,
+        "snapshots": 0,
+    }
+    errors: list[str] = []
+    changed: list[Instrument] = []
+
+    for item in watchlist_instruments(session):
+        inst = cd.ensure_instrument(session, providers, item.symbol, ctx.now)  # completa el CIK
+        if inst.type == "etf" or inst.cik is None:
+            stats["skipped"] += 1
+            continue
+        check = cd.fundamentals_due(session, inst, ctx.slot)
+        if not check.due:
+            stats["fresh"] += 1
+            continue
+        try:
+            result = refresh_fundamentals(session, providers.fundamentals, inst, force=check.split)
+            session.commit()
+        except AllProvidersFailed as exc:
+            session.commit()
+            if _only_not_configured(exc):
+                stats["not_configured"] += 1
+            else:
+                stats["failed"] += 1
+                errors.append(f"{inst.symbol}: {cd.describe_failure(exc)}")
+            continue
+        if result.status == "updated":
+            stats["updated"] += 1
+            changed.append(inst)
+        elif result.status == "unchanged":
+            stats["unchanged"] += 1
+        else:
+            stats["skipped"] += 1  # 20-F/40-F o sin CIK
+
+    if changed:
+        stats["snapshots"] = refresh_snapshots(session, changed)
+        session.commit()
+    return _outcome(stats, errors, ("fresh", "unchanged", "updated"))
+
+
+def maintenance(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
+    return JobOutcome("success", cleanup(session, ctx.now))
+
+
+FILINGS = Job("filings", Daily(time(7, 0)), filings, label="Filings de la SEC")
+PRICES_AND_MACRO = Job(
+    "precios_macro", TradingDays(time(18, 30)), prices_and_macro, label="Precios y macro"
+)
+MAINTENANCE = Job(
+    "mantenimiento", Weekly(6, time(3, 0)), maintenance, label="Mantenimiento", manual=False
+)
+# En serie y en este orden: los fundamentales nuevos entran al snapshot del job de precios.
+JOBS: tuple[Job, ...] = (FILINGS, PRICES_AND_MACRO, MAINTENANCE)

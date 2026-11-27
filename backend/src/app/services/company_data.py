@@ -209,6 +209,22 @@ def _missing_cik_reason(session: Session) -> str:
     return "el catálogo de la SEC no se ha podido cargar"
 
 
+@dataclass(frozen=True)
+class FundamentalsDue:
+    due: bool  # hay que revisar `submissions`
+    split: bool  # hubo un split después de la última normalización: recalcular todo
+
+
+def fundamentals_due(session: Session, inst: Instrument, since: datetime | None) -> FundamentalsDue:
+    """¿Toca revisar fundamentales? Sí, si la última revisión exitosa es anterior a `since`
+    (o nunca hubo) o si llegó un split después. Con `since=None` solo cuenta el split."""
+    fresh = freshness.get_freshness(session, inst.id, "fundamentals")
+    last_ok = fresh.last_success_at if fresh else None
+    split = _new_split_since(session, inst, last_ok)
+    stale = since is not None and (last_ok is None or last_ok < since)
+    return FundamentalsDue(stale or split, split)
+
+
 def ensure_fundamentals(
     session: Session, providers: Providers, inst: Instrument, now: datetime
 ) -> FundamentalsStatus:
@@ -218,12 +234,10 @@ def ensure_fundamentals(
     if inst.cik is None:
         return FundamentalsStatus(False, f"No disponibles: {_missing_cik_reason(session)}")
     warnings: list[str] = []
-    fresh = freshness.get_freshness(session, inst.id, "fundamentals")
-    last_ok = fresh.last_success_at if fresh else None
-    split_pending = _new_split_since(session, inst, last_ok)
-    if last_ok is None or now - last_ok > FUNDAMENTALS_MAX_AGE or split_pending:
+    check = fundamentals_due(session, inst, now - FUNDAMENTALS_MAX_AGE)
+    if check.due:
         try:
-            refresh_fundamentals(session, providers.fundamentals, inst, force=split_pending)
+            refresh_fundamentals(session, providers.fundamentals, inst, force=check.split)
             session.commit()
         except AllProvidersFailed as exc:
             session.commit()

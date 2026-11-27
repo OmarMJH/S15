@@ -27,7 +27,11 @@ export function Home() {
         ))}
       </p>
       <p className="mt-8 text-xs text-ink-muted">
-        El dashboard de mercado, la lista de interés y el screener llegan en la fase 2. Revisa el{' '}
+        Sigue tus empresas en la{' '}
+        <Link to="/lista" className="underline">
+          lista de interés
+        </Link>
+        : se actualiza sola cada día. Revisa el{' '}
         <Link to="/datos" className="underline">
           estado de los datos
         </Link>{' '}
