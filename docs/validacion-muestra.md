@@ -2,6 +2,8 @@
 
 Cierre del spike 0.6 y del criterio de la fase 1 ([PLAN.md](../PLAN.md) 4.3, 5.2–5.4). Las cifras son las que muestra la app, en **millones de USD** salvo el EPS, que está en USD por acción. Las generé el 2026-11-26 con los datos de la SEC guardados en la base.
 
+**Resultado (2026-11-27):** se revisaron a mano contra los 10-K. Todas las cifras de las dos tablas cuadran exactas, incluido el EPS ajustado por splits.
+
 ## Cómo verificar
 
 1. Abre el enlace del 10-K (índice del filing en EDGAR) y entra al documento principal.
@@ -17,17 +19,17 @@ La app usa el **filing más reciente** de cada periodo. Si un 10-K posterior ree
 
 | Empresa | Año fiscal | Ingresos | Utilidad neta | EPS diluido | Flujo operativo | Capex | Activo total | Capital contable | 10-K | ¿Cuadra? |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| AAPL | FY2026 (26-sep-2026) | 478,834 | 132,175 | 8.98 | 145,097 | 9,041 | 404,548 | 112,093 | [0000320193-26-000026](https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm) | ☐ |
-| MSFT | FY2026 (30-jun-2026) | 331,839 | 133,749 | 17.95 | 182,935 | 115,948 | 758,376 | 442,387 | [0001193125-26-323660](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm) | ☐ |
-| NVDA | FY2026 (25-ene-2026) | 215,938 | 120,067 | 4.90 | 102,718 | 6,042 | 206,803 | 157,293 | [0001045810-26-000021](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/0001045810-26-000021-index.htm) | ☐ |
-| WMT | FY2026 (31-ene-2026) | 713,163 | 21,893 | 2.73 | 41,565 | 26,642 | 284,668 | 99,617 | [0000104169-26-000055](https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/0000104169-26-000055-index.htm) | ☐ |
-| AMZN | FY2025 (31-dic-2025) | 716,924 | 77,670 | 7.17 | 139,514 | 131,819 | 818,042 | 411,065 | [0001018724-26-000004](https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm) | ☐ |
-| KO | FY2025 (31-dic-2025) | 47,941 | 13,107 | 3.04 | 7,408 | 2,112 | 104,816 | 32,169 | [0001628280-26-010047](https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm) | ☐ |
-| JPM | FY2025 (31-dic-2025) | 182,447 | 57,048 | 20.02 | -147,782 | N/A | 4,424,900 | 362,438 | [0001628280-26-008131](https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/0001628280-26-008131-index.htm) | ☐ |
-| XOM | FY2025 (31-dic-2025) | 332,238 | 28,844 | 6.70 | 51,970 | 28,358 | 448,980 | 259,386 | [0000034088-26-000045](https://www.sec.gov/Archives/edgar/data/34088/000003408826000045/0000034088-26-000045-index.htm) | ☐ |
-| MCD | FY2025 (31-dic-2025) | 26,885 | 8,563 | 11.95 | 10,551 | 3,365 | 59,515 | -1,791 | [0000063908-26-000035](https://www.sec.gov/Archives/edgar/data/63908/000006390826000035/0000063908-26-000035-index.htm) | ☐ |
-| RIVN | FY2025 (31-dic-2025) | 5,387 | -3,646 | -3.07 | -779 | 1,710 | 14,864 | 4,594 | [0001874178-26-000008](https://www.sec.gov/Archives/edgar/data/1874178/000187417826000008/0001874178-26-000008-index.htm) | ☐ |
-| CRWV | FY2025 (31-dic-2025) | 5,131 | -1,167 | -2.81 | 3,058 | 10,309 | 49,302 | 3,335 | [0001769628-26-000104](https://www.sec.gov/Archives/edgar/data/1769628/000176962826000104/0001769628-26-000104-index.htm) | ☐ |
+| AAPL | FY2026 (26-sep-2026) | 478,834 | 132,175 | 8.98 | 145,097 | 9,041 | 404,548 | 112,093 | [0000320193-26-000026](https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm) | ☑ |
+| MSFT | FY2026 (30-jun-2026) | 331,839 | 133,749 | 17.95 | 182,935 | 115,948 | 758,376 | 442,387 | [0001193125-26-323660](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm) | ☑ |
+| NVDA | FY2026 (25-ene-2026) | 215,938 | 120,067 | 4.90 | 102,718 | 6,042 | 206,803 | 157,293 | [0001045810-26-000021](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/0001045810-26-000021-index.htm) | ☑ |
+| WMT | FY2026 (31-ene-2026) | 713,163 | 21,893 | 2.73 | 41,565 | 26,642 | 284,668 | 99,617 | [0000104169-26-000055](https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/0000104169-26-000055-index.htm) | ☑ |
+| AMZN | FY2025 (31-dic-2025) | 716,924 | 77,670 | 7.17 | 139,514 | 131,819 | 818,042 | 411,065 | [0001018724-26-000004](https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm) | ☑ |
+| KO | FY2025 (31-dic-2025) | 47,941 | 13,107 | 3.04 | 7,408 | 2,112 | 104,816 | 32,169 | [0001628280-26-010047](https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm) | ☑ |
+| JPM | FY2025 (31-dic-2025) | 182,447 | 57,048 | 20.02 | -147,782 | N/A | 4,424,900 | 362,438 | [0001628280-26-008131](https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/0001628280-26-008131-index.htm) | ☑ |
+| XOM | FY2025 (31-dic-2025) | 332,238 | 28,844 | 6.70 | 51,970 | 28,358 | 448,980 | 259,386 | [0000034088-26-000045](https://www.sec.gov/Archives/edgar/data/34088/000003408826000045/0000034088-26-000045-index.htm) | ☑ |
+| MCD | FY2025 (31-dic-2025) | 26,885 | 8,563 | 11.95 | 10,551 | 3,365 | 59,515 | -1,791 | [0000063908-26-000035](https://www.sec.gov/Archives/edgar/data/63908/000006390826000035/0000063908-26-000035-index.htm) | ☑ |
+| RIVN | FY2025 (31-dic-2025) | 5,387 | -3,646 | -3.07 | -779 | 1,710 | 14,864 | 4,594 | [0001874178-26-000008](https://www.sec.gov/Archives/edgar/data/1874178/000187417826000008/0001874178-26-000008-index.htm) | ☑ |
+| CRWV | FY2025 (31-dic-2025) | 5,131 | -1,167 | -2.81 | 3,058 | 10,309 | 49,302 | 3,335 | [0001769628-26-000104](https://www.sec.gov/Archives/edgar/data/1769628/000176962826000104/0001769628-26-000104-index.htm) | ☑ |
 
 **Qué renglón del 10-K corresponde a cada cifra, donde puede haber duda:**
 
@@ -46,9 +48,9 @@ La SEC no reexpresa los filings viejos. La app divide el EPS de los años anteri
 
 | Empresa | Año fiscal | EPS en el 10-K original | Split posterior | En la app | 10-K original | ¿Cuadra? |
 |---|---|---:|---|---:|---|---|
-| NVDA | FY2024 (28-ene-2024) | 11.93 | 10:1 (jun-2024) | 1.19 | [0001045810-24-000029](https://www.sec.gov/Archives/edgar/data/1045810/000104581024000029/0001045810-24-000029-index.htm) | ☐ |
-| WMT | FY2023 (31-ene-2023) | 4.27 | 3:1 (feb-2024) | 1.42 | [0000104169-23-000020](https://www.sec.gov/Archives/edgar/data/104169/000010416923000020/0000104169-23-000020-index.htm) | ☐ |
-| AMZN | FY2021 (31-dic-2021) | 64.81 | 20:1 (jun-2022) | 3.24 | [0001018724-22-000005](https://www.sec.gov/Archives/edgar/data/1018724/000101872422000005/0001018724-22-000005-index.htm) | ☐ |
+| NVDA | FY2024 (28-ene-2024) | 11.93 | 10:1 (jun-2024) | 1.19 | [0001045810-24-000029](https://www.sec.gov/Archives/edgar/data/1045810/000104581024000029/0001045810-24-000029-index.htm) | ☑ |
+| WMT | FY2023 (31-ene-2023) | 4.27 | 3:1 (feb-2024) | 1.42 | [0000104169-23-000020](https://www.sec.gov/Archives/edgar/data/104169/000010416923000020/0000104169-23-000020-index.htm) | ☑ |
+| AMZN | FY2021 (31-dic-2021) | 64.81 | 20:1 (jun-2022) | 3.24 | [0001018724-22-000005](https://www.sec.gov/Archives/edgar/data/1018724/000101872422000005/0001018724-22-000005-index.htm) | ☑ |
 
 ## Errores de los emisores que la app corrige
 

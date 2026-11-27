@@ -1,7 +1,7 @@
 # Plan de desarrollo — Plataforma de análisis de acciones
 
 > Documento vivo: se amplía sección por sección.
-> Última actualización: 2026-11-22
+> Última actualización: 2026-11-27
 
 ## Índice
 
@@ -1014,19 +1014,26 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 - Las cifras de la muestra de validación (5.3) cuadran dentro de las tolerancias (5.4).
 - La primera carga de un ticker nuevo tarda menos de 15 s y la carga con caché menos de 1 s.
 
-### 4.3.1 Estado de las fases 0 y 1 (2026-11-23)
+### 4.3.1 Estado de las fases 0 y 1 (2026-11-27)
 
 | # | Estado | Notas |
 |---|--------|-------|
 | 0.1–0.4 | Hecho | CI en verde en cada push (backend, frontend e imagen Docker). Dependabot mensual sin saltos de versión de Python, Node ni TypeScript. |
 | 0.5 | Pendiente | Requiere obtener las API keys (FRED, Finnhub, Alpaca o Tiingo). yfinance ya se probó con datos reales. |
-| 0.6 | Hecho (2026-11-26) | Corrió sobre la muestra real (5.3). Ingresos, utilidad neta, FCF y activos se reconstruyen en todas las empresas con 10-K; las excepciones están documentadas en 3.5. Las trampas nuevas que aparecieron están en 3.5. Las cifras quedaron como prueba de regresión con fixtures reales. Falta la revisión manual contra los 10-K: [`docs/validacion-muestra.md`](docs/validacion-muestra.md). |
+| 0.6 | Hecho (2026-11-26) | Corrió sobre la muestra real (5.3). Ingresos, utilidad neta, FCF y activos se reconstruyen en todas las empresas con 10-K; las excepciones están documentadas en 3.5. Las trampas nuevas que aparecieron están en 3.5. Las cifras quedaron como prueba de regresión con fixtures reales. Revisadas a mano contra los 10-K el 2026-11-27: cuadran exactas ([`docs/validacion-muestra.md`](docs/validacion-muestra.md)). |
 | 1.1–1.5 | Hecho | 297 pruebas del backend (2026-11-27), 95 % de cobertura. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
 | Glosario | Hecho (2026-11-27) | Vista `/glosario` con 134 entradas (convenciones, ratios, riesgo, técnico y partidas con sus tags XBRL) y enlaces desde cada métrica de la ficha. Una prueba exige entrada para cada dato nuevo. |
 | Worker (adelanto de 2.1) | Hecho (2026-11-25) | Recuperación sin repeticiones (2.3) con `job_runs`, y el job `precios_macro` (SPY y DTB3, días hábiles de NYSE a las 18:30). La lista de interés y los demás jobs llegan con 2.1. |
 
-Del criterio de la fase solo falta la revisión manual de las cifras de la muestra contra los 10-K (5.2–5.4), con la tabla de [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Las anclas que ya revisé (ingresos y utilidad neta de un año por empresa, y el EPS ajustado por split de NVDA, WMT y AMZN) cuadran y forman parte de las pruebas. Primera carga con la SEC activa: entre 2.5 y 9 s por ticker; con caché, menos de 1 s.
+**Fase 1 cerrada (2026-11-27).** Se cumplen los tres criterios:
+- Las acciones con 10-K/10-Q muestran sus 5 pestañas, y TSM (20-F) muestra Resumen, Gráfica y Riesgo.
+- Las cifras de la muestra (5.3) cuadran exactas con los 10-K. Se revisaron a mano el último año de cada empresa y el EPS ajustado por splits de NVDA, WMT y AMZN ([`docs/validacion-muestra.md`](docs/validacion-muestra.md)).
+- La primera carga con la SEC activa tarda entre 2.5 y 9 s por ticker, y con caché menos de 1 s.
+
+La restauración de un respaldo (6.5) también se probó: el dump del 2026-11-27 se restauró en una base temporal y coincidió el conteo de filas de las 16 tablas.
+
+Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, la tasa libre de riesgo se toma como 0 y la ficha lo avisa. Finnhub se necesita desde la 2.5, y FRED para el dashboard macro (2.7).
 
 **Decisiones de implementación de la fase 1:**
 - La API vive bajo `/api` y es síncrona (FastAPI corre los endpoints en un pool de hilos); para un solo usuario no hace falta código asíncrono.
