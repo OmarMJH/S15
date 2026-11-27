@@ -720,6 +720,59 @@ sections:
         formula: "Compensación en acciones / Ingresos"
         keys: [sbc_to_revenue]
 
+  # --- Scores de calidad ------------------------------------------------------------------
+  - key: scores
+    label: Scores de calidad
+    where: [Ratios, Lista]
+    intro: >-
+      Puntajes compuestos que resumen varios ratios en un número. Se calculan por año fiscal al
+      normalizar los fundamentales; la Z de Altman actual usa además el último TTM y el precio
+      del día.
+    entries:
+      - id: piotroski
+        term: Piotroski F-Score
+        aliases: [F-Score, Piotroski, calidad]
+        summary: >-
+          Nueve pruebas de rentabilidad, apalancamiento y eficiencia del último año fiscal contra
+          el anterior; cada una cumplida suma un punto (0–9).
+        formula: "Suma de 9 criterios cumplidos (1 punto cada uno)"
+        details: >-
+          Rentabilidad: ROA > 0 (utilidad neta / activo al inicio del año), flujo operativo > 0,
+          ROA mayor que el año anterior y flujo operativo > utilidad neta. Apalancamiento y
+          liquidez: deuda de largo plazo / activo promedio menor que el año anterior (sin deuda
+          ninguno de los dos años cuenta como cumplido; sin el dato se toma 0), razón
+          circulante mayor y acciones diluidas que no aumentan. Eficiencia: margen bruto mayor y
+          ventas / activo al inicio del año mayores. Usa tres años fiscales seguidos.
+        reading: >-
+          8–9: fuerte; 0–2: débil. Si un criterio no se puede evaluar se muestra "7 de 8": el
+          puntaje cuenta solo los evaluables.
+        na:
+          - "menos de 7 criterios evaluables (por ejemplo, menos de tres años de historia)"
+          - "empresa financiera: no aplica"
+        keys: [piotroski]
+
+      - id: altman-z
+        term: Altman Z-Score
+        aliases: [Z-Score, Altman, Z doble prima, quiebra]
+        summary: >-
+          Probabilidad de quiebra a partir de liquidez, utilidades acumuladas, rentabilidad,
+          apalancamiento y rotación. Hay dos modelos según la actividad.
+        formula: "Z = 1.2·X1 + 1.4·X2 + 3.3·X3 + 0.6·X4 + 1.0·X5 · Z″ = 6.56·X1 + 3.26·X2 + 6.72·X3 + 1.05·X4"
+        details: >-
+          X1 = capital de trabajo / activo total; X2 = utilidades retenidas / activo total;
+          X3 = EBIT / activo total; X4 = capital a valor de mercado (Z) o en libros (Z″) / pasivo
+          total; X5 = ventas / activo total. La Z original aplica a manufactureras (SIC
+          2000–3999) y la Z″ al resto. El valor actual usa el último TTM y el precio del día; la
+          historia, cada año fiscal al precio de su cierre. Sin EBIT reportado se usa utilidad
+          antes de impuestos + intereses; sin pasivo total, activo − capital − minoritario.
+        reading: >-
+          Z: arriba de 2.99 zona segura, 1.81–2.99 gris, abajo de 1.81 peligro. Z″: arriba de 2.6
+          segura, 1.1–2.6 gris, abajo de 1.1 peligro.
+        na:
+          - "falta algún componente (por ejemplo, utilidades retenidas)"
+          - "empresa financiera: no aplica a bancos ni aseguradoras"
+        keys: [altman_z, altman_zone]
+
   # --- Riesgo y rendimiento ---------------------------------------------------------------
   - key: riesgo
     label: Riesgo y rendimiento

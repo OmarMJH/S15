@@ -14,6 +14,7 @@ import {
   type Ratios,
   type RefreshRequest,
   type Risk,
+  type Scores,
   type ScreenerMeta,
   type SearchOut,
   type Tag,
@@ -91,6 +92,15 @@ export function useRatios(ticker: string) {
     queryKey: ['ratios', ticker],
     queryFn: ({ signal }) =>
       getJson<Ratios>(`/companies/${encodeURIComponent(ticker)}/ratios`, undefined, signal),
+    staleTime: STALE,
+  })
+}
+
+export function useScores(ticker: string) {
+  return useQuery({
+    queryKey: ['scores', ticker],
+    queryFn: ({ signal }) =>
+      getJson<Scores>(`/companies/${encodeURIComponent(ticker)}/scores`, undefined, signal),
     staleTime: STALE,
   })
 }

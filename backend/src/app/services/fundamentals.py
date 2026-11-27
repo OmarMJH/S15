@@ -4,7 +4,7 @@
 2. Emisores 20-F/40-F: fundamentales no disponibles (PLAN.md 3.9); se detiene aquí.
 3. `companyfacts` solo si hay un filing más reciente que el último procesado (o `force`),
    junto con el de los CIKs anteriores de la empresa (`predecessors.yaml`).
-4. Normaliza → `xbrl_facts`, `financials` y `fundamental_metrics` (FY y TTM).
+4. Normaliza → `xbrl_facts`, `financials`, `fundamental_metrics` (FY y TTM) y `scores` (FY).
 
 `renormalize` repite el paso 4 con las respuestas crudas guardadas, sin llamar a la SEC.
 """
@@ -32,6 +32,7 @@ from app.db.models import (
     FundamentalMetric,
     Instrument,
     RawResponse,
+    Score,
     XbrlFact,
 )
 from app.db.upsert import upsert
@@ -42,6 +43,8 @@ from app.providers.schemas import CompanyFacts, CompanySubmissions
 from app.providers.sec_edgar import parse_company_facts
 from app.services import freshness
 from app.services.quality import Issue
+from app.services.readers import load_prices
+from app.services.scores import compute_score_rows
 
 log = logging.getLogger(__name__)
 
@@ -332,6 +335,18 @@ def _store_normalized(
         delete(FundamentalMetric).where(FundamentalMetric.instrument_id == instrument.id)
     )
     upsert(session, FundamentalMetric, metric_rows)
+    session.execute(delete(Score).where(Score.instrument_id == instrument.id))
+    upsert(
+        session,
+        Score,
+        compute_score_rows(
+            instrument.id,
+            result.rows,
+            load_prices(session, instrument.id),
+            sic=sic,
+            financial_company=is_financial_company(sic),
+        ),
+    )
 
     # Cada normalización revisa el historial completo: los avisos anteriores se reemplazan.
     freshness.resolve_issues(session, instrument.id, DATASET)

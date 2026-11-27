@@ -15,11 +15,11 @@ const n = (s: string) => s.replace(/\s/g, ' ')
 
 describe('abbreviate', () => {
   it('usa B para miles de millones, M y K', () => {
-    expect(abbreviate(1_234_567_890)).toBe('1.2 B')
-    expect(abbreviate(350_000_000)).toBe('350.0 M')
-    expect(abbreviate(12_300)).toBe('12.3 K')
-    expect(abbreviate(3_400_000_000_000)).toBe('3.4 T')
-    expect(abbreviate(-2_500_000)).toBe('-2.5 M')
+    expect(n(abbreviate(1_234_567_890))).toBe('1.2 B')
+    expect(n(abbreviate(350_000_000))).toBe('350.0 M')
+    expect(n(abbreviate(12_300))).toBe('12.3 K')
+    expect(n(abbreviate(3_400_000_000_000))).toBe('3.4 T')
+    expect(n(abbreviate(-2_500_000))).toBe('-2.5 M')
   })
 
   it('no abrevia valores menores a mil', () => {
@@ -30,10 +30,10 @@ describe('abbreviate', () => {
 
 describe('formatValue', () => {
   it('moneda abreviada y con centavos para montos chicos', () => {
-    expect(formatValue(2_950_000_000_000, 'currency')).toBe('$3.0 T')
-    expect(formatValue(1_500_000, 'currency')).toBe('$1.5 M')
+    expect(n(formatValue(2_950_000_000_000, 'currency'))).toBe('$3.0 T')
+    expect(n(formatValue(1_500_000, 'currency'))).toBe('$1.5 M')
     expect(formatValue(342.56, 'currency')).toBe('$342.56')
-    expect(formatValue(-45_000_000, 'currency')).toBe('-$45.0 M')
+    expect(n(formatValue(-45_000_000, 'currency'))).toBe('-$45.0 M')
   })
 
   it('porcentaje con 1 decimal, múltiplo con x, ratio, días y por acción', () => {
@@ -41,9 +41,15 @@ describe('formatValue', () => {
     expect(n(formatValue(-0.005, 'percent'))).toBe('-0.5 %')
     expect(formatValue(15.345, 'multiple')).toBe('15.3x')
     expect(formatValue(1.5, 'ratio')).toBe('1.50')
-    expect(formatValue(45.6, 'days')).toBe('46 días')
+    expect(n(formatValue(45.6, 'days'))).toBe('46 días')
     expect(formatValue(6.08, 'per_share')).toBe('$6.08')
-    expect(formatValue(15_200_000_000, 'shares')).toBe('15.2 B')
+    expect(n(formatValue(15_200_000_000, 'shares'))).toBe('15.2 B')
+  })
+
+  it('el número nunca se separa de su unidad al cortar la línea', () => {
+    expect(formatValue(0.1234, 'percent')).toBe('12.3\u00a0%')
+    expect(formatValue(1_500_000, 'currency')).toBe('$1.5\u00a0M')
+    expect(formatValue(45.6, 'days')).toBe('46\u00a0días')
   })
 
   it('valores faltantes o no finitos', () => {

@@ -789,7 +789,7 @@ Sin preguntas abiertas en esta sección.
 | `xbrl_facts` | `instrument_id` + `taxonomy` + `tag` + `unit` + `period_start` + `period_end` + `accession` | `value`, `form`, `filed`, `fy`, `fp`, `frame`. Solo los tags del mapa de conceptos; el JSON completo queda en `raw_responses` | MVP |
 | `financials` | `instrument_id` + `period_type` + `period_end` + `concept` | `period_type` (Q / FY / TTM), `period_start`, `fiscal_year`, `fiscal_quarter`, `value`, `source_tag`, `derived` (sí/no), `filed` | MVP |
 | `fundamental_metrics` | `instrument_id` + `period_type` + `period_end` + `metric` | `value`. Ratios que no dependen del precio: márgenes, ROE, rotaciones, crecimiento | MVP |
-| `scores` | `instrument_id` + `period_end` + `score` | `value`, `details` (JSON con el resultado de cada criterio) | Fase 2 |
+| `scores` | `instrument_id` + `period_end` + `score` | `fiscal_year`, `value`, `details` (JSON con el resultado de cada criterio o componente, el modelo, la zona y el motivo si es N/A) | Fase 2 (hecho, 2.3) |
 
 Los múltiplos de valoración (P/E, EV/EBITDA…) no se guardan por periodo porque dependen del precio de cada día. Se calculan al vuelo: precio del día ÷ métrica TTM vigente en esa fecha. Su último valor queda en el snapshot.
 
@@ -1063,6 +1063,7 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 2.3 | Hecho (2026-11-27) | Sección «Scores de calidad» arriba de los ratios: F-Score con checklist y barras por año, Z de Altman con barra de zonas, componentes y serie por año. Ambos entran al snapshot y al screener. Revisado con datos reales: AAPL F = 9 y Z = 13.2; JPM N/A por financiera; XOM y MCD con 8 criterios evaluables (no reportan costo de ventas). |
 | 2.1 | Hecho (2026-11-27) | Vista `/lista` con notas y etiquetas, botón en la ficha, snapshot diario y jobs `filings` (diario, 07:00), `precios_macro` (días hábiles, 18:30) y `mantenimiento` (domingos, 03:00). «Actualizar ahora» probado con un worker real: 4 consultas a la SEC para 4 acciones y ninguna repetición de horarios. Falta el respaldo automático en `mantenimiento` (ver decisiones). |
 
 **Decisiones de implementación de la fase 2:**
@@ -1072,6 +1073,9 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 - **«Actualizar ahora»** corre `filings` y `precios_macro` con `job_runs.request_id` apuntando a la solicitud. Esas ejecuciones empiezan después del horario pendiente, así que lo cubren y no se repite. La revisión de `submissions` sí se repite (una consulta ligera por ticker); los precios al día no se vuelven a pedir.
 - **Un split detectado por el job de precios** recalcula los fundamentales en ese momento, sin esperar al job de filings.
 - **Retención:** de `raw_responses` se conserva el último lote (lo descargado en la misma hora) por proveedor + endpoint + instrumento + parámetros sin `start`. La SEC no lleva el CIK en los parámetros, así que agrupar solo por parámetros dejaría una sola respuesta de `companyfacts` para todas las empresas.
+- **Piotroski:** se calcula por año fiscal con tres años seguidos (el activo inicial de cada año es el cierre del anterior). Sin deuda de largo plazo reportada se toma 0, y sin deuda en ninguno de los dos años el criterio cuenta como cumplido. "No emitió acciones" se mide con las acciones diluidas promedio. Una diferencia menor a 1e-9 relativo es ruido de punto flotante y no cuenta como mejora. Si un criterio no se puede evaluar, el puntaje cuenta solo los evaluables ("6 de 8"); con menos de 7, N/A. Las financieras quedan N/A.
+- **Altman:** Z original para manufactura (SIC 2000–3999) y Z″ para el resto; N/A para financieras. La historia por año fiscal usa el precio al cierre del año; el valor actual, el último TTM y el precio del día, como los múltiplos. Sin EBIT reportado se usa utilidad antes de impuestos + intereses.
+- **Orden de los entregables:** la 2.3 se hizo antes que la 2.2 porque el screener filtra por F-Score y zona Z.
 - **Respaldo automático pendiente:** la imagen no trae `pg_dump` 18 (Debian trae el 17, que no respalda un servidor 18). Requiere el repositorio de PGDG en el Dockerfile y montar `BACKUP_COPY_DIR`; mientras tanto, `make backup`.
 
 ### 4.5 Fase 3 — Portafolio, alertas y backtesting

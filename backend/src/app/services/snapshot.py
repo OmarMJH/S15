@@ -33,6 +33,7 @@ from app.services.readers import (
     load_metrics,
     load_prices,
 )
+from app.services.scores import PIOTROSKI, current_altman, load_scores
 
 SNAPSHOT_VERSION = 1
 # Sesiones desde el cruce de la SMA 50 sobre la SMA 200 para considerarlo reciente.
@@ -187,20 +188,32 @@ def compute_snapshot(
     note = _fundamentals_note(session, inst)
     ttm = load_financials(session, inst.id, "TTM") if note is None else None
     period_end: date | None = None
+    zone: str | None = None
     if ttm is None or not ttm.periods:
         reason = note or "fundamentales no disponibles"
-        ratios = {key: Metric.na(reason) for key in RATIO_KEYS}
+        ratios = {key: Metric.na(reason) for key in (*RATIO_KEYS, "piotroski", "altman_z")}
         ratios["dividend_yield"] = Metric(dps / price) if price > 0 else Metric.na("precio ≤ 0")
     else:
         period_end = ttm.periods[-1].period_end
+        sic = profile.sic if profile else None
+        financial = is_financial_company(sic)
         ratios = current_ratios(
             price=price,
             dps=dps,
             ttm=ttm,
             metrics_ttm=load_metrics(session, inst.id, "TTM"),
             metrics_fy=load_metrics(session, inst.id, "FY"),
-            financial=is_financial_company(profile.sic if profile else None),
+            financial=financial,
         )
+        f_scores = load_scores(session, inst.id).get(PIOTROSKI, [])
+        if f_scores:
+            last = f_scores[-1]
+            ratios["piotroski"] = Metric(last.value, last.details.get("na_reason"))
+        else:
+            ratios["piotroski"] = Metric.na("faltan datos")
+        z = current_altman(ttm.latest(), price=price, sic=sic, financial_company=financial)
+        ratios["altman_z"] = Metric(z.value, z.na_reason)
+        zone = z.zone
     for key, metric in ratios.items():
         values[key] = _num(metric.value)
         if values[key] is None and metric.na_reason:
@@ -215,6 +228,7 @@ def compute_snapshot(
         "sector": sector_for_sic(profile.sic if profile else None),
         "industry": profile.sic_description if profile else None,
         "fundamentals_period_end": period_end.isoformat() if period_end else None,
+        "altman_zone": zone,
         "values": {k: _num(v) for k, v in values.items()},
         "flags": flags,
         "na": na,

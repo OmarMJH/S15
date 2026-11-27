@@ -15,11 +15,15 @@ from sqlalchemy.orm import Session
 
 from app.analytics import risk, technical
 from app.analytics.ratios import Metric, valuation_metrics
+from app.analytics.scores import MODELS as SCORE_MODELS
 from app.api.deps import NowDep, ProvidersDep, SessionDep
-from app.api.labels import RATIO_GROUPS, STATEMENT_LABELS, STATEMENTS, VALUATION_KEYS
+from app.api.labels import RATIO_GROUPS, STATEMENT_LABELS, STATEMENTS, VALUATION_KEYS, Format
 from app.api.schemas import (
+    AltmanComponentOut,
+    AltmanOut,
     Bar,
     CompanySummary,
+    CriterionOut,
     CumulativeOut,
     DrawdownOut,
     FinancialsOut,
@@ -31,6 +35,7 @@ from app.api.schemas import (
     PeriodKind,
     PeriodOut,
     PeriodReturns,
+    PiotroskiOut,
     PriceInfo,
     PriceRange,
     PriceSeriesOut,
@@ -40,14 +45,17 @@ from app.api.schemas import (
     RatiosOut,
     RiskOut,
     RollingOut,
+    ScorePoint,
+    ScoresOut,
     SeriesOut,
     SignalOut,
     SignalSummary,
     SourceInfo,
     Statement,
     StatementRow,
+    Zone,
 )
-from app.db.models import CompanyProfile, Instrument
+from app.db.models import CompanyProfile, Instrument, Score
 from app.services import company_data as cd
 from app.services import freshness
 from app.services.fundamentals import is_financial_company
@@ -61,6 +69,7 @@ from app.services.readers import (
     load_metrics,
     load_prices,
 )
+from app.services.scores import ALTMAN, PIOTROSKI, current_altman, load_scores
 
 router = APIRouter(prefix="/companies/{ticker}", tags=["empresas"])
 
@@ -688,5 +697,132 @@ def risk_view(
             _source(session, inst.id, "prices"),
             _source(session, None, f"macro:{RISK_FREE_SHORT}"),
         ],
+        warnings=warnings,
+    )
+
+
+# --- Scores de calidad -------------------------------------------------------------------
+
+CRITERION_FORMATS: dict[str, Format] = {
+    "roa_positive": "percent",
+    "cfo_positive": "currency",
+    "roa_improved": "percent",
+    "accruals": "currency",
+    "leverage_down": "percent",
+    "current_ratio_up": "ratio",
+    "no_dilution": "shares",
+    "gross_margin_up": "percent",
+    "asset_turnover_up": "ratio",
+}
+MODEL_LABELS = {"Z": "Z original (manufactura)", "Z''": "Z″ (no manufactura)"}
+COMPONENT_LABELS = {
+    "x1": "Capital de trabajo / activo total",
+    "x2": "Utilidades retenidas / activo total",
+    "x3": "EBIT / activo total",
+    "x4": "Capital a valor de mercado / pasivo total",
+    "x5": "Ventas / activo total",
+}
+
+
+def _zone(value: Any) -> Zone | None:
+    return value if value in ("segura", "gris", "peligro") else None
+
+
+def _piotroski_out(rows: list[Score]) -> PiotroskiOut | None:
+    if not rows:
+        return None
+    last = rows[-1]
+    details = last.details
+    return PiotroskiOut(
+        fiscal_year=last.fiscal_year,
+        period_end=last.period_end,
+        score=None if last.value is None else int(last.value),
+        evaluated=int(details.get("evaluated", 0)),
+        na_reason=details.get("na_reason"),
+        criteria=[
+            CriterionOut(
+                key=c["key"],
+                label=c["label"],
+                group=c["group"],
+                passed=c["passed"],
+                current=_clean(c["current"]),
+                previous=_clean(c["previous"]),
+                format=CRITERION_FORMATS.get(c["key"], "ratio"),
+                note=c.get("note"),
+            )
+            for c in details.get("criteria", [])
+        ],
+        history=[
+            ScorePoint(fiscal_year=r.fiscal_year, period_end=r.period_end, value=r.value)
+            for r in rows
+        ],
+    )
+
+
+@router.get("/scores", response_model=ScoresOut, summary="Scores de calidad (módulo F)")
+def scores(
+    ticker: TickerPath, session: SessionDep, providers: ProvidersDep, now: NowDep
+) -> ScoresOut:
+    inst = _resolve(session, providers, ticker, now)
+    warnings = _ensure_prices(session, providers, inst, now)
+    status = cd.ensure_fundamentals(session, providers, inst, now)
+    warnings += status.warnings
+    sources = [_source(session, inst.id, "prices"), _source(session, inst.id, "fundamentals")]
+    profile = session.get(CompanyProfile, inst.id)
+    sic = profile.sic if profile else None
+    financial = is_financial_company(sic)
+    if not status.available:
+        return ScoresOut(
+            ticker=inst.symbol,
+            available=False,
+            note=status.note,
+            financial_company=financial,
+            piotroski=None,
+            altman=None,
+            sources=sources,
+            warnings=warnings,
+        )
+
+    stored = load_scores(session, inst.id)
+    prices = load_prices(session, inst.id)
+    ttm = load_financials(session, inst.id, "TTM")
+    price = float(prices["close"].iloc[-1]) if not prices.empty else None
+    z = current_altman(ttm.latest(), price=price, sic=sic, financial_company=financial)
+    weights, safe, distress = SCORE_MODELS[z.model]
+    labels = {**COMPONENT_LABELS}
+    if z.model == "Z''":
+        labels["x4"] = "Capital contable / pasivo total"
+    altman = AltmanOut(
+        model=z.model,
+        label=MODEL_LABELS[z.model],
+        value=_clean(z.value),
+        zone=z.zone,
+        na_reason=z.na_reason,
+        period_end=ttm.periods[-1].period_end if ttm.periods else None,
+        price_date=prices.index[-1].date() if not prices.empty else None,
+        safe_above=safe,
+        distress_below=distress,
+        components=[
+            AltmanComponentOut(key=k, label=labels[k], weight=w, value=_clean(z.components.get(k)))
+            for k, w in weights.items()
+        ],
+        history=[
+            ScorePoint(
+                fiscal_year=r.fiscal_year,
+                period_end=r.period_end,
+                value=_clean(r.value),
+                zone=_zone(r.details.get("zone")),
+            )
+            for r in stored.get(ALTMAN, [])
+        ],
+    )
+    return ScoresOut(
+        ticker=inst.symbol,
+        available=True,
+        note=None,
+        financial_company=financial,
+        piotroski=_piotroski_out(stored.get(PIOTROSKI, [])),
+        altman=altman,
+        sources=sources,
         warnings=warnings,
     )

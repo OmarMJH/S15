@@ -39,6 +39,7 @@ def _item(entry: wl.Entry, snap: dict[str, Any] | None) -> WatchlistItemOut:
         added_at=entry.item.added_at,
         tags=entry.tag_ids,
         as_of=_date(snap.get("as_of")),
+        altman_zone=snap.get("altman_zone"),
         fundamentals_period_end=_date(snap.get("fundamentals_period_end")),
         values=snap.get("values", {}),
         flags=snap.get("flags", {}),

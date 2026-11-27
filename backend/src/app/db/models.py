@@ -200,6 +200,26 @@ class FundamentalMetric(Base):
     loaded_at: Mapped[datetime] = _loaded_at()
 
 
+class Score(Base):
+    """Scores de calidad por año fiscal (PLAN.md 1.8): `piotroski` y `altman_z`.
+
+    `details` guarda los criterios (Piotroski) o los componentes, el modelo y la zona (Altman),
+    y el motivo si el valor es N/A. La Z de Altman usa el precio al cierre del año fiscal.
+    """
+
+    __tablename__ = "scores"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    period_end: Mapped[date] = mapped_column(Date, primary_key=True)
+    score: Mapped[str] = mapped_column(String(32), primary_key=True)
+    fiscal_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    value: Mapped[float | None] = mapped_column(Double)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
 # --- Macro -------------------------------------------------------------------------------
 
 

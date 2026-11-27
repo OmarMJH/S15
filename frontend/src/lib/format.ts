@@ -11,6 +11,8 @@ export type Format =
   'currency' | 'per_share' | 'shares' | 'percent' | 'multiple' | 'ratio' | 'days' | 'count'
 
 export const EMPTY = '—'
+/** Espacio no separable entre el número y su unidad: "30.7 %" nunca se parte en dos líneas. */
+const NBSP = '\u00a0'
 const LOCALE = 'es-MX'
 
 const cache = new Map<string, Intl.NumberFormat>()
@@ -40,7 +42,7 @@ export function abbreviate(value: number, digits = 1): string {
   const abs = Math.abs(value)
   for (const [size, suffix] of UNITS) {
     if (abs >= size) {
-      return `${nf({ minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value / size)} ${suffix}`
+      return `${nf({ minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value / size)}${NBSP}${suffix}`
     }
   }
   return nf({ maximumFractionDigits: abs < 10 ? 2 : 0 }).format(value)
@@ -61,13 +63,13 @@ export function formatValue(value: number | null | undefined, format: Format): s
     case 'shares':
       return abbreviate(value)
     case 'percent':
-      return `${nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value * 100)} %`
+      return `${nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value * 100)}${NBSP}%`
     case 'multiple':
       return `${nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)}x`
     case 'ratio':
       return nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
     case 'days':
-      return `${nf({ maximumFractionDigits: 0 }).format(value)} días`
+      return `${nf({ maximumFractionDigits: 0 }).format(value)}${NBSP}días`
     case 'count':
       return nf({ maximumFractionDigits: 0 }).format(value)
   }
@@ -76,7 +78,7 @@ export function formatValue(value: number | null | undefined, format: Format): s
 /** Cifra completa para el tooltip: "1,234,567,890". */
 export function formatFull(value: number | null | undefined, format: Format = 'currency'): string {
   if (!isNumber(value)) return EMPTY
-  if (format === 'percent') return `${nf({ maximumFractionDigits: 4 }).format(value * 100)} %`
+  if (format === 'percent') return `${nf({ maximumFractionDigits: 4 }).format(value * 100)}${NBSP}%`
   const digits = format === 'per_share' || Math.abs(value) < 100 ? 4 : 0
   const body = nf({ maximumFractionDigits: digits }).format(value)
   return format === 'currency' || format === 'per_share' ? `$${body}` : body

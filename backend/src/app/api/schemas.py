@@ -190,6 +190,71 @@ class RatiosOut(BaseModel):
     warnings: list[str]
 
 
+# --- Scores de calidad -------------------------------------------------------------------
+
+Zone = Literal["segura", "gris", "peligro"]
+
+
+class CriterionOut(BaseModel):
+    key: str
+    label: str
+    group: Literal["rentabilidad", "apalancamiento", "eficiencia"]
+    passed: bool | None = Field(description="null: no se pudo evaluar")
+    current: float | None
+    previous: float | None
+    format: Format
+    note: str | None
+
+
+class ScorePoint(BaseModel):
+    fiscal_year: int
+    period_end: date
+    value: float | None
+    zone: Zone | None = None
+
+
+class PiotroskiOut(BaseModel):
+    fiscal_year: int
+    period_end: date
+    score: int | None
+    evaluated: int = Field(description="Criterios que se pudieron evaluar (de 9)")
+    na_reason: str | None
+    criteria: list[CriterionOut]
+    history: list[ScorePoint]
+
+
+class AltmanComponentOut(BaseModel):
+    key: str
+    label: str
+    weight: float
+    value: float | None
+
+
+class AltmanOut(BaseModel):
+    model: Literal["Z", "Z''"]
+    label: str
+    value: float | None
+    zone: Zone | None
+    na_reason: str | None
+    period_end: date | None = Field(description="Cierre del último TTM usado")
+    price_date: date | None
+    safe_above: float = Field(description="Arriba de este valor: zona segura")
+    distress_below: float = Field(description="Abajo de este valor: zona de peligro")
+    components: list[AltmanComponentOut]
+    history: list[ScorePoint] = Field(description="Por año fiscal, al precio del cierre del año")
+
+
+class ScoresOut(BaseModel):
+    ticker: str
+    available: bool
+    note: str | None
+    financial_company: bool
+    piotroski: PiotroskiOut | None
+    altman: AltmanOut | None
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
 # --- Riesgo ------------------------------------------------------------------------------
 
 
@@ -325,6 +390,9 @@ class WatchlistItemOut(BaseModel):
     added_at: datetime
     tags: list[int]
     as_of: date | None = Field(description="Fecha del precio del snapshot; null si aún no hay")
+    altman_zone: Literal["segura", "gris", "peligro"] | None = Field(
+        default=None, description="Zona de la Z de Altman actual"
+    )
     fundamentals_period_end: date | None = Field(description="Cierre del último TTM usado")
     values: dict[str, float | None] = Field(description="Último valor de cada métrica")
     flags: dict[str, bool | None] = Field(description="Señales sí/no (precio > SMA 200…)")

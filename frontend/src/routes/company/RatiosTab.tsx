@@ -13,6 +13,7 @@ import { meanStd } from '../../lib/financials'
 import { formatDate, formatValue } from '../../lib/format'
 import { useChartColors, type ChartColors } from '../../lib/theme-context'
 import { useTicker } from '../useTicker'
+import { ScoresSection } from './ScoresSection'
 
 function historyOption(colors: ChartColors, metric: RatioMetric): ChartOption {
   const values = metric.history.map((h) => h.value)
@@ -94,6 +95,7 @@ export function RatiosTab() {
         {data.financial_company &&
           ' Empresa financiera: los ratios que no aplican se muestran como N/A.'}
       </p>
+      <ScoresSection ticker={ticker} />
       {metric && option && (
         <Card
           title={`${metric.label}: historia con media y banda ±1σ`}

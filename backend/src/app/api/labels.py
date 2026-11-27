@@ -215,6 +215,14 @@ LIST_FIELD_GROUPS: list[tuple[str, str, list[tuple[str, str, Format]]]] = [
             ("max_drawdown_1y", "Máx. drawdown 1A", "percent"),
         ],
     ),
+    (
+        "scores",
+        "Scores de calidad",
+        [
+            ("piotroski", "Piotroski F-Score", "count"),
+            ("altman_z", "Altman Z", "ratio"),
+        ],
+    ),
     *RATIO_GROUPS,
 ]
 

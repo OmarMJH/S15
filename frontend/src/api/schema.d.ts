@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scores de calidad (módulo F) */
+        get: operations["scores_api_companies__ticker__scores_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-status": {
         parameters: {
             query?: never;
@@ -284,6 +301,57 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AltmanComponentOut */
+        AltmanComponentOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Weight */
+            weight: number;
+            /** Value */
+            value: number | null;
+        };
+        /** AltmanOut */
+        AltmanOut: {
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "Z" | "Z''";
+            /** Label */
+            label: string;
+            /** Value */
+            value: number | null;
+            /** Zone */
+            zone: ("segura" | "gris" | "peligro") | null;
+            /** Na Reason */
+            na_reason: string | null;
+            /**
+             * Period End
+             * @description Cierre del último TTM usado
+             */
+            period_end: string | null;
+            /** Price Date */
+            price_date: string | null;
+            /**
+             * Safe Above
+             * @description Arriba de este valor: zona segura
+             */
+            safe_above: number;
+            /**
+             * Distress Below
+             * @description Abajo de este valor: zona de peligro
+             */
+            distress_below: number;
+            /** Components */
+            components: components["schemas"]["AltmanComponentOut"][];
+            /**
+             * History
+             * @description Por año fiscal, al precio del cierre del año
+             */
+            history: components["schemas"]["ScorePoint"][];
+        };
         /** Bar */
         Bar: {
             /**
@@ -342,6 +410,34 @@ export interface components {
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** CriterionOut */
+        CriterionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "rentabilidad" | "apalancamiento" | "eficiencia";
+            /**
+             * Passed
+             * @description null: no se pudo evaluar
+             */
+            passed: boolean | null;
+            /** Current */
+            current: number | null;
+            /** Previous */
+            previous: number | null;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "currency" | "per_share" | "shares" | "percent" | "multiple" | "ratio" | "days" | "count";
+            /** Note */
+            note: string | null;
         };
         /** CumulativeOut */
         CumulativeOut: {
@@ -673,6 +769,29 @@ export interface components {
                 [key: string]: number | null;
             };
         };
+        /** PiotroskiOut */
+        PiotroskiOut: {
+            /** Fiscal Year */
+            fiscal_year: number;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Score */
+            score: number | null;
+            /**
+             * Evaluated
+             * @description Criterios que se pudieron evaluar (de 9)
+             */
+            evaluated: number;
+            /** Na Reason */
+            na_reason: string | null;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionOut"][];
+            /** History */
+            history: components["schemas"]["ScorePoint"][];
+        };
         /** PriceInfo */
         PriceInfo: {
             /** Last */
@@ -876,6 +995,37 @@ export interface components {
             /** Sharpe 252 */
             sharpe_252: (number | null)[];
         };
+        /** ScorePoint */
+        ScorePoint: {
+            /** Fiscal Year */
+            fiscal_year: number;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Value */
+            value: number | null;
+            /** Zone */
+            zone?: ("segura" | "gris" | "peligro") | null;
+        };
+        /** ScoresOut */
+        ScoresOut: {
+            /** Ticker */
+            ticker: string;
+            /** Available */
+            available: boolean;
+            /** Note */
+            note: string | null;
+            /** Financial Company */
+            financial_company: boolean;
+            piotroski: components["schemas"]["PiotroskiOut"] | null;
+            altman: components["schemas"]["AltmanOut"] | null;
+            /** Sources */
+            sources: components["schemas"]["SourceInfo"][];
+            /** Warnings */
+            warnings: string[];
+        };
         /** ScreenerMetaOut */
         ScreenerMetaOut: {
             /**
@@ -1076,6 +1226,11 @@ export interface components {
              * @description Fecha del precio del snapshot; null si aún no hay
              */
             as_of: string | null;
+            /**
+             * Altman Zone
+             * @description Zona de la Z de Altman actual
+             */
+            altman_zone?: ("segura" | "gris" | "peligro") | null;
             /**
              * Fundamentals Period End
              * @description Cierre del último TTM usado
@@ -1349,6 +1504,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scores_api_companies__ticker__scores_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoresOut"];
                 };
             };
             /** @description Validation Error */

@@ -423,6 +423,48 @@
         }
       }
     },
+    "/api/companies/{ticker}/scores": {
+      "get": {
+        "tags": [
+          "empresas"
+        ],
+        "summary": "Scores de calidad (módulo F)",
+        "operationId": "scores_api_companies__ticker__scores_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoresOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/data-status": {
       "get": {
         "tags": [
@@ -831,6 +873,160 @@
   },
   "components": {
     "schemas": {
+      "AltmanComponentOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "weight",
+          "value"
+        ],
+        "title": "AltmanComponentOut"
+      },
+      "AltmanOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "enum": [
+              "Z",
+              "Z''"
+            ],
+            "title": "Model"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "segura",
+                  "gris",
+                  "peligro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          },
+          "na_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Na Reason"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End",
+            "description": "Cierre del último TTM usado"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "safe_above": {
+            "type": "number",
+            "title": "Safe Above",
+            "description": "Arriba de este valor: zona segura"
+          },
+          "distress_below": {
+            "type": "number",
+            "title": "Distress Below",
+            "description": "Abajo de este valor: zona de peligro"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/AltmanComponentOut"
+            },
+            "type": "array",
+            "title": "Components"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ScorePoint"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Por año fiscal, al precio del cierre del año"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "label",
+          "value",
+          "zone",
+          "na_reason",
+          "period_end",
+          "price_date",
+          "safe_above",
+          "distress_below",
+          "components",
+          "history"
+        ],
+        "title": "AltmanOut"
+      },
       "Bar": {
         "properties": {
           "date": {
@@ -1082,6 +1278,98 @@
           "warnings"
         ],
         "title": "CompanySummary"
+      },
+      "CriterionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "rentabilidad",
+              "apalancamiento",
+              "eficiencia"
+            ],
+            "title": "Group"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed",
+            "description": "null: no se pudo evaluar"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "currency",
+              "per_share",
+              "shares",
+              "percent",
+              "multiple",
+              "ratio",
+              "days",
+              "count"
+            ],
+            "title": "Format"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "group",
+          "passed",
+          "current",
+          "previous",
+          "format",
+          "note"
+        ],
+        "title": "CriterionOut"
       },
       "CumulativeOut": {
         "properties": {
@@ -2063,6 +2351,71 @@
         ],
         "title": "PeriodReturns"
       },
+      "PiotroskiOut": {
+        "properties": {
+          "fiscal_year": {
+            "type": "integer",
+            "title": "Fiscal Year"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "evaluated": {
+            "type": "integer",
+            "title": "Evaluated",
+            "description": "Criterios que se pudieron evaluar (de 9)"
+          },
+          "na_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Na Reason"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionOut"
+            },
+            "type": "array",
+            "title": "Criteria"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ScorePoint"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fiscal_year",
+          "period_end",
+          "score",
+          "evaluated",
+          "na_reason",
+          "criteria",
+          "history"
+        ],
+        "title": "PiotroskiOut"
+      },
       "PriceInfo": {
         "properties": {
           "last": {
@@ -2764,6 +3117,126 @@
         ],
         "title": "RollingOut"
       },
+      "ScorePoint": {
+        "properties": {
+          "fiscal_year": {
+            "type": "integer",
+            "title": "Fiscal Year"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "segura",
+                  "gris",
+                  "peligro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fiscal_year",
+          "period_end",
+          "value"
+        ],
+        "title": "ScorePoint"
+      },
+      "ScoresOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "financial_company": {
+            "type": "boolean",
+            "title": "Financial Company"
+          },
+          "piotroski": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PiotroskiOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "altman": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AltmanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "available",
+          "note",
+          "financial_company",
+          "piotroski",
+          "altman",
+          "sources",
+          "warnings"
+        ],
+        "title": "ScoresOut"
+      },
       "ScreenerMetaOut": {
         "properties": {
           "groups": {
@@ -3369,6 +3842,23 @@
             ],
             "title": "As Of",
             "description": "Fecha del precio del snapshot; null si aún no hay"
+          },
+          "altman_zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "segura",
+                  "gris",
+                  "peligro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altman Zone",
+            "description": "Zona de la Z de Altman actual"
           },
           "fundamentals_period_end": {
             "anyOf": [
