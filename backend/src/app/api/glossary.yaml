@@ -1128,6 +1128,54 @@ sections:
           corren dos actualizaciones a la vez. Lo que ya está al día no se vuelve a pedir; la
           SEC sí se revisa siempre, porque es una consulta ligera por ticker.
 
+      - id: screener
+        term: Screener y presets
+        aliases: [filtros, presets, value, quality, growth, dividendos, momentum, CSV]
+        summary: >-
+          Filtra la lista por cualquier métrica, sector, señal, score o etiqueta. Los presets
+          son puntos de partida que puedes ajustar y guardar.
+        details: >-
+          Un filtro de rango incluye sus extremos; un valor N/A no lo cumple. Presets: Value
+          (P/E ≤ 15, P/B ≤ 2, F-Score ≥ 7); Quality (ROIC > 15 %, variación del margen
+          operativo de 5 años ≤ 3 puntos, deuda neta / EBITDA < 2); Growth (CAGR de ingresos a 3
+          años ≥ 15 %); Dividendos (yield ≥ 3 %, payout ≤ 70 %, CAGR del dividendo por acción a
+          5 años > 0); Magic Formula (ranking de Greenblatt); Momentum (precio sobre la SMA 200
+          y rendimiento positivo a 6 y 12 meses). El filtro se aplica en el navegador sobre la
+          foto diaria; los filtros guardados quedan en la base. El mapa agrupa por sector, con
+          el tamaño según el market cap y el color según el rendimiento del periodo elegido.
+
+      - id: magic-formula
+        term: Magic Formula (Greenblatt)
+        aliases: [Greenblatt, retorno sobre capital, return on capital, ranking]
+        summary: >-
+          Ranking que combina qué tan barata es la empresa (earnings yield) con qué tan bien usa
+          su capital (retorno sobre capital).
+        formula: "Posición = rank(EBIT / EV) + rank(EBIT / (capital de trabajo neto + activo fijo neto)) · Retorno sobre capital = EBIT TTM / (activo circulante − pasivo circulante + PP&E neto)"
+        details: >-
+          Cada métrica se ordena de mayor a menor dentro de la lista (1 = la más alta) y la
+          suma de las dos posiciones da el orden final; los empates los rompe el earnings yield.
+          Es relativo: cambia al agregar o quitar tickers. Excluye financieras y servicios
+          públicos, como propone Greenblatt.
+        reading: "1 es la mejor combinación de precio y calidad de la lista."
+        na:
+          - "financiera o servicio público"
+          - "falta el earnings yield (EV o EBIT ≤ 0) o el retorno sobre capital"
+          - "capital invertido ≤ 0"
+        keys: [magic_formula_rank, return_on_capital]
+
+      - id: estabilidad-margen
+        term: Variación del margen operativo 5A
+        aliases: [estabilidad, márgenes estables, desviación estándar]
+        summary: >-
+          Qué tanto cambió el margen operativo en los últimos 5 años fiscales: 0 es idéntico
+          todos los años.
+        formula: "Desviación estándar muestral del margen operativo anual de los últimos 5 años"
+        reading: >-
+          En puntos porcentuales: 2 % quiere decir que el margen suele moverse ±2 puntos
+          alrededor de su promedio.
+        na: ["menos de 4 de los últimos 5 años con margen operativo"]
+        keys: [operating_margin_stability]
+
       - id: sector
         term: Sector
         aliases: [industria, SIC, GICS]

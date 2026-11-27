@@ -13,6 +13,8 @@ import {
   type PriceSeries,
   type Ratios,
   type RefreshRequest,
+  type SavedScreen,
+  type SavedScreenIn,
   type Risk,
   type Scores,
   type ScreenerMeta,
@@ -189,6 +191,38 @@ export function useUpdateTag() {
 
 export function useDeleteTag() {
   return useWatchlistMutation((id: number) => sendJson<undefined>('DELETE', `/tags/${String(id)}`))
+}
+
+// --- Filtros guardados del screener ------------------------------------------------------
+
+export function useScreens() {
+  return useQuery({
+    queryKey: ['screens'],
+    queryFn: ({ signal }) => getJson<SavedScreen[]>('/screens', undefined, signal),
+    staleTime: 60_000,
+  })
+}
+
+function useScreenMutation<V, R>(fn: (vars: V) => Promise<R>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['screens'] }),
+  })
+}
+
+export function useSaveScreen() {
+  return useScreenMutation((body: SavedScreenIn) => sendJson<SavedScreen>('POST', '/screens', body))
+}
+
+export function useReplaceScreen() {
+  return useScreenMutation(({ id, ...body }: SavedScreenIn & { id: number }) =>
+    sendJson<SavedScreen>('PUT', `/screens/${String(id)}`, body),
+  )
+}
+
+export function useDeleteScreen() {
+  return useScreenMutation((id: number) => sendJson<undefined>('DELETE', `/screens/${String(id)}`))
 }
 
 // --- Jobs --------------------------------------------------------------------------------

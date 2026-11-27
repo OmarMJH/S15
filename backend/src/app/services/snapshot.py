@@ -18,12 +18,12 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.analytics import risk, technical
-from app.analytics.ratios import Metric
+from app.analytics.ratios import Metric, return_on_capital, stability
 from app.db.models import CompanyProfile, Instrument, MetricsSnapshot
 from app.db.upsert import upsert
 from app.normalization.sectors import sector_for_sic
 from app.services import company_data as cd
-from app.services.fundamentals import FOREIGN_FILERS, is_financial_company
+from app.services.fundamentals import FOREIGN_FILERS
 from app.services.macro import RISK_FREE_SHORT
 from app.services.ratios import RATIO_KEYS, current_ratios, dps_ttm
 from app.services.readers import (
@@ -33,9 +33,16 @@ from app.services.readers import (
     load_metrics,
     load_prices,
 )
-from app.services.scores import PIOTROSKI, current_altman, load_scores
+from app.services.scores import (
+    PIOTROSKI,
+    current_altman,
+    ensure_scores,
+    is_financial_company,
+    load_scores,
+)
 
-SNAPSHOT_VERSION = 1
+# Sube cuando cambia el contenido: la API recalcula al vuelo las fotos de una versión anterior.
+SNAPSHOT_VERSION = 2
 # Sesiones desde el cruce de la SMA 50 sobre la SMA 200 para considerarlo reciente.
 RECENT_CROSS_SESSIONS = 20
 RETURN_PERIODS = {
@@ -48,6 +55,10 @@ RETURN_PERIODS = {
     "return_5y": "5A",
 }
 NA_ETF = "Los ETF no tienen estados financieros"
+# Métricas fundamentales del snapshot que no están en la pestaña Ratios.
+EXTRA_KEYS = ("piotroski", "altman_z", "return_on_capital", "operating_margin_stability")
+# Años fiscales (de los últimos 5) necesarios para medir la estabilidad del margen.
+STABILITY_MIN_YEARS = 4
 
 
 @dataclass(frozen=True)
@@ -191,20 +202,27 @@ def compute_snapshot(
     zone: str | None = None
     if ttm is None or not ttm.periods:
         reason = note or "fundamentales no disponibles"
-        ratios = {key: Metric.na(reason) for key in (*RATIO_KEYS, "piotroski", "altman_z")}
+        ratios = {key: Metric.na(reason) for key in (*RATIO_KEYS, *EXTRA_KEYS)}
         ratios["dividend_yield"] = Metric(dps / price) if price > 0 else Metric.na("precio ≤ 0")
     else:
         period_end = ttm.periods[-1].period_end
         sic = profile.sic if profile else None
         financial = is_financial_company(sic)
+        metrics_fy = load_metrics(session, inst.id, "FY")
         ratios = current_ratios(
             price=price,
             dps=dps,
             ttm=ttm,
             metrics_ttm=load_metrics(session, inst.id, "TTM"),
-            metrics_fy=load_metrics(session, inst.id, "FY"),
+            metrics_fy=metrics_fy,
             financial=financial,
         )
+        ratios["return_on_capital"] = return_on_capital(ttm.latest(), financial_company=financial)
+        margins = [metrics_fy[d].get("operating_margin") for d in sorted(metrics_fy)[-5:]]
+        ratios["operating_margin_stability"] = stability(
+            [m.value if m else None for m in margins], min_points=STABILITY_MIN_YEARS
+        )
+        ensure_scores(session, inst.id, sic)
         f_scores = load_scores(session, inst.id).get(PIOTROSKI, [])
         if f_scores:
             last = f_scores[-1]

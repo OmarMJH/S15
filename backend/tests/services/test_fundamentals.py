@@ -22,11 +22,11 @@ from app.services import fundamentals
 from app.services.freshness import get_freshness
 from app.services.fundamentals import (
     NoRawData,
-    is_financial_company,
     load_predecessors,
     refresh_fundamentals,
     renormalize,
 )
+from app.services.scores import is_financial_company
 from tests.normalization.factsbuilder import Facts
 
 pytestmark = pytest.mark.db

@@ -147,6 +147,7 @@ def demo_facts() -> CompanyFacts:
             ("AccountsReceivableNetCurrent", 60),
             ("AccountsPayableCurrent", 40),
             ("RetainedEarningsAccumulatedDeficit", 250),
+            ("PropertyPlantAndEquipmentNet", 400),
         ):
             f.instants(tag, ends, [base * g] * 4)
     return f.build()

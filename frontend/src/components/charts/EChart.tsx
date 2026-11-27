@@ -1,4 +1,4 @@
-import { BarChart, HeatmapChart, LineChart } from 'echarts/charts'
+import { BarChart, HeatmapChart, LineChart, TreemapChart } from 'echarts/charts'
 import {
   DataZoomComponent,
   GridComponent,
@@ -18,6 +18,7 @@ echarts.use([
   LineChart,
   BarChart,
   HeatmapChart,
+  TreemapChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
@@ -28,24 +29,38 @@ echarts.use([
   CanvasRenderer,
 ])
 
+export interface ChartClick {
+  name?: string
+  data?: unknown
+}
+
 /** Contenedor de ECharts: se redimensiona con su caja y se libera al desmontar. */
 export function EChart({
   option,
   height = 260,
   label,
+  onClick,
 }: {
   option: ChartOption
   height?: number
   label: string
+  onClick?: (params: ChartClick) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const chart = useRef<echarts.ECharts | null>(null)
+  const clickRef = useRef(onClick)
+  useEffect(() => {
+    clickRef.current = onClick
+  }, [onClick])
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const instance = echarts.init(el, undefined, { renderer: 'canvas' })
     chart.current = instance
+    instance.on('click', (params) => {
+      clickRef.current?.(params)
+    })
     const observer = new ResizeObserver(() => {
       instance.resize()
     })

@@ -2,6 +2,11 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.db.models import MetricsSnapshot, Score
+from app.services.snapshot import SNAPSHOT_VERSION
 
 pytestmark = pytest.mark.db
 
@@ -53,3 +58,30 @@ def test_scores_en_la_lista(client: TestClient) -> None:
     etf = client.post("/api/watchlist", json={"ticker": "SPY"}).json()
     assert etf["values"]["piotroski"] is None
     assert etf["na"]["altman_z"] == "Los ETF no tienen estados financieros"
+
+
+def test_scores_faltantes_se_calculan_al_pedirlos(client: TestClient, db_session: Session) -> None:
+    # Empresa normalizada antes de existir la tabla scores.
+    client.get("/api/companies/DEMO/summary")
+    db_session.execute(delete(Score))
+    db_session.commit()
+
+    body = client.get("/api/companies/DEMO/scores").json()
+
+    assert body["piotroski"]["score"] == 4
+    assert len(body["altman"]["history"]) == 6
+    assert db_session.scalar(select(func.count()).select_from(Score)) == 12
+
+
+def test_snapshot_de_version_anterior_se_recalcula(client: TestClient, db_session: Session) -> None:
+    client.post("/api/watchlist", json={"ticker": "DEMO"})
+    snap = db_session.scalars(select(MetricsSnapshot)).one()
+    snap.metrics = {"version": 1, "as_of": snap.metrics["as_of"], "values": {"pe": 1.0}}
+    db_session.commit()
+
+    item = client.get("/api/watchlist").json()["items"][0]
+
+    assert item["values"]["pe"] != 1.0
+    assert "piotroski" in item["values"]
+    db_session.refresh(snap)
+    assert snap.metrics["version"] == SNAPSHOT_VERSION

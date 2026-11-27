@@ -822,7 +822,7 @@ Todas llevan además `source` y `loaded_at`.
 |-------|-------|----------------------|------|
 | `watchlist_items` | `instrument_id` | `added_at`, `notes` | Fase 2 (hecho, 2.1) |
 | `tags`, `watchlist_item_tags` | `id` / `item` + `tag` | `name` (único), `color` (posición 1–6 de la paleta categórica) | Fase 2 (hecho, 2.1) |
-| `saved_screens` | `id` | `name`, `filters`, `columns`, `sort` (JSON) | Fase 2 |
+| `saved_screens` | `id` | `name` (único), `filters`, `columns`, `sort` (JSON), `created_at`, `updated_at` | Fase 2 (hecho, 2.2) |
 | `dcf_scenarios` | `id` | `instrument_id`, `name`, `assumptions` y `result` (JSON), `created_at` | Fase 2 |
 | `metrics_snapshot` | `instrument_id` + `as_of` | `metrics` (JSON con el último valor de cada métrica y señal) | Fase 2 (hecho, 2.1) |
 | Portafolio y alertas | — | Se diseñan al iniciar la fase 3 | Fase 3 |
@@ -1063,6 +1063,7 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 2.2 | Hecho (2026-11-27) | Screener en `/lista`: presets, filtros por rango, señal, sector, zona Z y etiquetas, columnas configurables, CSV, filtros guardados y mapa por sector. Revisado con 12 tickers reales en claro, oscuro y a 390 px. |
 | 2.3 | Hecho (2026-11-27) | Sección «Scores de calidad» arriba de los ratios: F-Score con checklist y barras por año, Z de Altman con barra de zonas, componentes y serie por año. Ambos entran al snapshot y al screener. Revisado con datos reales: AAPL F = 9 y Z = 13.2; JPM N/A por financiera; XOM y MCD con 8 criterios evaluables (no reportan costo de ventas). |
 | 2.1 | Hecho (2026-11-27) | Vista `/lista` con notas y etiquetas, botón en la ficha, snapshot diario y jobs `filings` (diario, 07:00), `precios_macro` (días hábiles, 18:30) y `mantenimiento` (domingos, 03:00). «Actualizar ahora» probado con un worker real: 4 consultas a la SEC para 4 acciones y ninguna repetición de horarios. Falta el respaldo automático en `mantenimiento` (ver decisiones). |
 
@@ -1075,6 +1076,10 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 - **Retención:** de `raw_responses` se conserva el último lote (lo descargado en la misma hora) por proveedor + endpoint + instrumento + parámetros sin `start`. La SEC no lleva el CIK en los parámetros, así que agrupar solo por parámetros dejaría una sola respuesta de `companyfacts` para todas las empresas.
 - **Piotroski:** se calcula por año fiscal con tres años seguidos (el activo inicial de cada año es el cierre del anterior). Sin deuda de largo plazo reportada se toma 0, y sin deuda en ninguno de los dos años el criterio cuenta como cumplido. "No emitió acciones" se mide con las acciones diluidas promedio. Una diferencia menor a 1e-9 relativo es ruido de punto flotante y no cuenta como mejora. Si un criterio no se puede evaluar, el puntaje cuenta solo los evaluables ("6 de 8"); con menos de 7, N/A. Las financieras quedan N/A.
 - **Altman:** Z original para manufactura (SIC 2000–3999) y Z″ para el resto; N/A para financieras. La historia por año fiscal usa el precio al cierre del año; el valor actual, el último TTM y el precio del día, como los múltiplos. Sin EBIT reportado se usa utilidad antes de impuestos + intereses.
+- **Screener:** un filtro de rango incluye sus extremos y un valor N/A no lo cumple. Umbrales de los presets: Value (P/E ≤ 15, P/B ≤ 2, F-Score ≥ 7); Quality (ROIC > 15 %, desviación estándar del margen operativo de 5 años ≤ 3 puntos, deuda neta / EBITDA < 2); Growth (CAGR de ingresos a 3 años ≥ 15 %); Dividendos (yield ≥ 3 %, payout ≤ 70 %, CAGR del DPS a 5 años > 0); Momentum (precio > SMA 200 y rendimiento total positivo a 6 y 12 meses). El golden cross es reciente si ocurrió en las últimas 20 sesiones.
+- **Magic Formula:** el ranking es relativo a la lista, así que no se guarda en el snapshot: la API lo calcula al servir la lista. Retorno sobre capital = EBIT TTM / (activo circulante − pasivo circulante + PP&E neto). Excluye financieras y servicios públicos.
+- **Snapshots de una versión anterior** (les faltan campos nuevos) se recalculan al servir la lista, y los scores de una empresa normalizada antes de existir la tabla se calculan al pedirlos. Así una actualización de la app no requiere `make renormalize`.
+- **Mapa:** sectores → tickers, tamaño = market cap, color = rendimiento total del periodo en escala divergente rojo–gris–azul con límite fijo por periodo (±3 % en 1D hasta ±40 % en 1A). Los tickers sin market cap (ETFs) no aparecen y se indica cuántos son.
 - **Orden de los entregables:** la 2.3 se hizo antes que la 2.2 porque el screener filtra por F-Score y zona Z.
 - **Respaldo automático pendiente:** la imagen no trae `pg_dump` 18 (Debian trae el 17, que no respalda un servidor 18). Requiere el repositorio de PGDG en el Dockerfile y montar `BACKUP_COPY_DIR`; mientras tanto, `make backup`.
 

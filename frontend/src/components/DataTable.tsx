@@ -85,7 +85,7 @@ export function DataTable<T extends RowData>({
         <tbody>
           {table.getRowModel().rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-2 py-4 text-center text-xs text-ink-muted">
+              <td colSpan={columns.length} className="px-2 py-4 text-left text-xs text-ink-muted">
                 {empty}
               </td>
             </tr>

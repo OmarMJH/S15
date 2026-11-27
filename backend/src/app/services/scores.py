@@ -12,14 +12,16 @@ from datetime import date
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.analytics.ratios import Values
 from app.analytics.scores import AltmanScore, altman_z, is_manufacturer, piotroski
 from app.db.models import Score
+from app.db.upsert import upsert
 from app.normalization.xbrl import FinancialRow
 from app.services.ratios import price_on
+from app.services.readers import load_financials, load_prices
 
 PIOTROSKI = "piotroski"
 ALTMAN = "altman_z"
@@ -34,20 +36,32 @@ def _altman_details(result: AltmanScore) -> dict[str, Any]:
     }
 
 
+Years = dict[int, tuple[date, dict[str, float]]]
+
+
+def is_financial_company(sic: str | None) -> bool:
+    """Bancos, aseguradoras y bienes raíces/REITs (SIC 6000–6799): ratios que no aplican → N/A."""
+    return sic is not None and sic.isdigit() and 6000 <= int(sic) <= 6799
+
+
+def years_from_rows(rows: list[FinancialRow]) -> Years:
+    """{año fiscal: (cierre, valores)} de las filas FY recién normalizadas."""
+    years: Years = {}
+    for row in rows:
+        if row.period_type == "FY":
+            years.setdefault(row.fiscal_year, (row.period_end, {}))[1][row.concept] = row.value
+    return years
+
+
 def compute_score_rows(
     instrument_id: int,
-    rows: list[FinancialRow],
+    years: Years,
     prices: pd.DataFrame,
     *,
     sic: str | None,
     financial_company: bool,
 ) -> list[dict[str, Any]]:
-    """Filas de `scores` para cada año fiscal de los estados normalizados."""
-    years: dict[int, tuple[date, dict[str, float]]] = {}
-    for row in rows:
-        if row.period_type == "FY":
-            years.setdefault(row.fiscal_year, (row.period_end, {}))[1][row.concept] = row.value
-
+    """Filas de `scores` para cada año fiscal."""
     manufacturer = is_manufacturer(sic)
     out: list[dict[str, Any]] = []
     for fy, (end, cur) in sorted(years.items()):
@@ -102,6 +116,30 @@ def current_altman(
         manufacturer=is_manufacturer(sic),
         financial_company=financial_company,
     )
+
+
+def ensure_scores(session: Session, instrument_id: int, sic: str | None) -> int:
+    """Calcula los scores de una empresa con estados financieros guardados pero sin scores.
+
+    Pasa con las empresas que se normalizaron antes de existir la tabla `scores`: se calculan
+    al pedirlos, sin esperar a su siguiente filing. Devuelve cuántas filas guardó.
+    """
+    if session.scalar(select(exists().where(Score.instrument_id == instrument_id))):
+        return 0
+    table = load_financials(session, instrument_id, "FY")
+    years: Years = {p.fiscal_year: (p.period_end, table.at(p.period_end)) for p in table.periods}
+    if not years:
+        return 0
+    rows = compute_score_rows(
+        instrument_id,
+        years,
+        load_prices(session, instrument_id),
+        sic=sic,
+        financial_company=is_financial_company(sic),
+    )
+    upsert(session, Score, rows)
+    session.commit()
+    return len(rows)
 
 
 def load_scores(session: Session, instrument_id: int) -> dict[str, list[Score]]:

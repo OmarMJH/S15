@@ -1,7 +1,7 @@
 import type { SortingState } from '@tanstack/react-table'
 import { useCallback, useMemo, useState } from 'react'
 
-import type { FieldDef, WatchlistItem } from '../api/client'
+import type { FieldDef, ScreenFilter, WatchlistItem } from '../api/client'
 import {
   useAddToWatchlist,
   useRemoveFromWatchlist,
@@ -10,29 +10,72 @@ import {
 } from '../api/hooks'
 import { GlossaryLink } from '../components/glossary'
 import { TickerSearch } from '../components/search/TickerSearch'
-import { Card, ErrorState, Loading } from '../components/ui'
+import { Card, ErrorState, Loading, Segmented } from '../components/ui'
 import { DateText } from '../components/values'
 import { EditPanel, JobsSummary, RefreshPanel, TagBar } from '../components/watchlist/panels'
+import {
+  ScreenerPanel,
+  type ActiveScreen,
+  type ScreenState,
+} from '../components/watchlist/ScreenerPanel'
+import { WatchlistTreemap } from '../components/watchlist/Treemap'
 import { WatchlistTable } from '../components/watchlist/WatchlistTable'
+import { applyFilters, inValues, sortItems, toCsv, toggleInValue } from '../lib/screener'
 
-const DEFAULT_COLUMNS = ['price', 'change_1d', 'return_1y', 'market_cap', 'pe', 'dividend_yield']
+const DEFAULT_SCREEN: ScreenState = {
+  filters: [],
+  columns: ['price', 'change_1d', 'return_1y', 'market_cap', 'pe', 'dividend_yield', 'piotroski'],
+  sort: { field: 'ticker', desc: false },
+}
+
+type View = 'tabla' | 'mapa'
+// Marca de orden de bytes: Excel abre el CSV en UTF-8 (acentos) solo si la trae.
+const BOM = String.fromCharCode(0xfeff)
+
+function download(text: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([BOM + text], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 export function Watchlist() {
   const list = useWatchlist()
   const meta = useScreenerMeta()
   const add = useAddToWatchlist()
   const remove = useRemoveFromWatchlist()
-  const [tag, setTag] = useState<number | null>(null)
+  const [screen, setScreen] = useState<ScreenState>(DEFAULT_SCREEN)
+  const [active, setActive] = useState<ActiveScreen>(null)
+  const [view, setView] = useState<View>('tabla')
   const [editing, setEditing] = useState<string | null>(null)
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'ticker', desc: false }])
 
-  const fields = useMemo(() => {
-    const all = new Map<string, FieldDef>(
-      meta.data?.groups.flatMap((g) => g.fields.map((f) => [f.key, f] as const)) ?? [],
-    )
-    return DEFAULT_COLUMNS.map((k) => all.get(k)).filter((f): f is FieldDef => Boolean(f))
-  }, [meta.data])
+  const fieldMap = useMemo(
+    () =>
+      new Map<string, FieldDef>(
+        meta.data?.groups.flatMap((g) => g.fields.map((f) => [f.key, f] as const)) ?? [],
+      ),
+    [meta.data],
+  )
+  const columns = useMemo(
+    () => screen.columns.map((k) => fieldMap.get(k)).filter((f): f is FieldDef => Boolean(f)),
+    [screen.columns, fieldMap],
+  )
+  const sorting = useMemo<SortingState>(
+    () => (screen.sort ? [{ id: screen.sort.field, desc: screen.sort.desc }] : []),
+    [screen.sort],
+  )
+  const items = list.data?.items
+  const filtered = useMemo(() => applyFilters(items ?? [], screen.filters), [items, screen.filters])
+  const sectors = useMemo(
+    () => [...new Set((items ?? []).map((i) => i.sector).filter((s): s is string => !!s))].sort(),
+    [items],
+  )
 
+  const setFilters = useCallback((filters: ScreenFilter[]) => {
+    setScreen((s) => ({ ...s, filters }))
+  }, [])
   const onRemove = useCallback(
     (item: WatchlistItem) => {
       if (window.confirm(`¿Quitar ${item.ticker} de la lista? Se pierden sus notas y etiquetas.`)) {
@@ -47,14 +90,15 @@ export function Watchlist() {
   if (list.error) return <ErrorState error={list.error} />
   if (meta.error) return <ErrorState error={meta.error} />
 
-  const { items, tags } = list.data
-  const visible = tag === null ? items : items.filter((i) => i.tags.includes(tag))
-  const editItem = items.find((i) => i.ticker === editing)
-  const asOf = items
+  const { tags } = list.data
+  const all = list.data.items
+  const editItem = all.find((i) => i.ticker === editing)
+  const asOf = all
     .map((i) => i.as_of)
     .filter((d): d is string => Boolean(d))
     .sort()
     .at(-1)
+  const activeTags = inValues(screen.filters, 'tags').map(Number)
 
   return (
     <div className="space-y-4">
@@ -65,7 +109,7 @@ export function Watchlist() {
             <GlossaryLink entry="lista-interes" />
           </h1>
           <p className="text-sm text-ink-2">
-            {items.length === 1 ? '1 ticker' : `${String(items.length)} tickers`}
+            {all.length === 1 ? '1 ticker' : `${String(all.length)} tickers`}
             {asOf && (
               <>
                 {' '}
@@ -100,7 +144,59 @@ export function Watchlist() {
         </p>
       </div>
 
-      <TagBar tags={tags} total={items.length} active={tag} onChange={setTag} />
+      <TagBar
+        tags={tags}
+        total={all.length}
+        active={activeTags}
+        onToggle={(id) => {
+          setFilters(toggleInValue(screen.filters, 'tags', String(id)))
+        }}
+        onClear={() => {
+          setFilters(screen.filters.filter((f) => !(f.kind === 'in' && f.field === 'tags')))
+        }}
+      />
+
+      {all.length > 0 && (
+        <Card
+          title={
+            <>
+              Screener
+              <GlossaryLink entry="screener" />
+            </>
+          }
+          actions={
+            <Segmented<View>
+              label="Vista"
+              value={view}
+              options={[
+                { value: 'tabla', label: 'Tabla' },
+                { value: 'mapa', label: 'Mapa' },
+              ]}
+              onChange={setView}
+            />
+          }
+        >
+          <ScreenerPanel
+            state={screen}
+            onChange={(next) => {
+              setScreen(next)
+            }}
+            active={active}
+            onActive={setActive}
+            groups={meta.data.groups}
+            flags={meta.data.flags}
+            presets={meta.data.presets}
+            tags={tags}
+            sectors={sectors}
+            shown={filtered.length}
+            total={all.length}
+            onExport={() => {
+              const date = asOf ?? new Date().toISOString().slice(0, 10)
+              download(toCsv(sortItems(filtered, screen.sort), columns), `lista-${date}.csv`)
+            }}
+          />
+        </Card>
+      )}
 
       {editItem && (
         <EditPanel
@@ -114,20 +210,29 @@ export function Watchlist() {
       )}
 
       <Card>
-        <WatchlistTable
-          items={visible}
-          fields={fields}
-          tags={tags}
-          sorting={sorting}
-          onSortingChange={setSorting}
-          onEdit={setEditing}
-          onRemove={onRemove}
-          empty={
-            items.length === 0
-              ? 'Tu lista está vacía. Agrega tickers con el buscador de arriba o con «Agregar a la lista» en la ficha de una empresa.'
-              : 'Ningún ticker tiene esta etiqueta.'
-          }
-        />
+        {view === 'mapa' ? (
+          <WatchlistTreemap items={filtered} />
+        ) : (
+          <WatchlistTable
+            items={filtered}
+            fields={columns}
+            tags={tags}
+            sorting={sorting}
+            onSortingChange={(s) => {
+              setScreen((prev) => ({
+                ...prev,
+                sort: s[0] ? { field: s[0].id, desc: s[0].desc } : null,
+              }))
+            }}
+            onEdit={setEditing}
+            onRemove={onRemove}
+            empty={
+              all.length === 0
+                ? 'Tu lista está vacía. Agrega tickers con el buscador de arriba o con «Agregar a la lista» en la ficha de una empresa.'
+                : 'Ningún ticker cumple los filtros.'
+            }
+          />
+        )}
       </Card>
     </div>
   )

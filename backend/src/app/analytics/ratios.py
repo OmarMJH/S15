@@ -335,3 +335,31 @@ def valuation_metrics(
         else Metric.na(dividend_yield.na_reason or buyback_yield.na_reason or NA_MISSING)
     )
     return m
+
+
+# --- Screener ----------------------------------------------------------------------------
+
+
+def return_on_capital(values: Values, *, financial_company: bool = False) -> Metric:
+    """Retorno sobre capital de Greenblatt: EBIT / (capital de trabajo neto + activo fijo neto).
+
+    `values`: EBIT de 12 meses y saldos al cierre. Es la segunda pata del Magic Formula.
+    """
+    if financial_company:
+        return Metric.na(NA_FINANCIAL)
+    ca, cl, ppe = (values.get(k) for k in ("current_assets", "current_liabilities", "ppe_net"))
+    capital = None if ca is None or cl is None or ppe is None else ca - cl + ppe
+    return ratio(values.get("operating_income"), capital, positive_den="capital invertido ≤ 0")
+
+
+def stability(series: list[float | None], *, min_points: int) -> Metric:
+    """Desviación estándar muestral de una serie (ej. el margen operativo de 5 años).
+
+    Mide qué tan estable es: 0 = idéntico todos los años. N/A con menos de `min_points` datos.
+    """
+    values = [v for v in series if v is not None]
+    if len(values) < min_points:
+        return Metric.na("historia insuficiente")
+    mean = sum(values) / len(values)
+    variance = sum((v - mean) ** 2 for v in values) / (len(values) - 1)
+    return Metric(variance**0.5)

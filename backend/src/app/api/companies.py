@@ -58,7 +58,6 @@ from app.api.schemas import (
 from app.db.models import CompanyProfile, Instrument, Score
 from app.services import company_data as cd
 from app.services import freshness
-from app.services.fundamentals import is_financial_company
 from app.services.macro import RISK_FREE_SHORT
 from app.services.ratios import current_ratios, dps_ttm, price_on
 from app.services.readers import (
@@ -69,7 +68,14 @@ from app.services.readers import (
     load_metrics,
     load_prices,
 )
-from app.services.scores import ALTMAN, PIOTROSKI, current_altman, load_scores
+from app.services.scores import (
+    ALTMAN,
+    PIOTROSKI,
+    current_altman,
+    ensure_scores,
+    is_financial_company,
+    load_scores,
+)
 
 router = APIRouter(prefix="/companies/{ticker}", tags=["empresas"])
 
@@ -783,6 +789,7 @@ def scores(
             warnings=warnings,
         )
 
+    ensure_scores(session, inst.id, sic)
     stored = load_scores(session, inst.id)
     prices = load_prices(session, inst.id)
     ttm = load_financials(session, inst.id, "TTM")

@@ -403,6 +403,20 @@ class WatchlistItemTag(Base):
     tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True)
 
 
+class SavedScreen(Base):
+    """Filtro guardado del screener: filtros, columnas visibles y orden (PLAN.md 1.11)."""
+
+    __tablename__ = "saved_screens"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    filters: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    columns: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    sort: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _loaded_at()
+    updated_at: Mapped[datetime] = _loaded_at()
+
+
 class MetricsSnapshot(Base):
     """Foto diaria de cada ticker de la lista: último valor de cada métrica y señal.
 

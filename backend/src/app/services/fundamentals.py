@@ -44,7 +44,7 @@ from app.providers.sec_edgar import parse_company_facts
 from app.services import freshness
 from app.services.quality import Issue
 from app.services.readers import load_prices
-from app.services.scores import compute_score_rows
+from app.services.scores import compute_score_rows, is_financial_company, years_from_rows
 
 log = logging.getLogger(__name__)
 
@@ -76,11 +76,6 @@ def load_predecessors(path: Path = PREDECESSORS_FILE) -> dict[int, tuple[int, ..
     if not isinstance(data, dict):
         raise ValueError(f"{path}: se esperaba un mapa CIK → [CIKs anteriores]")
     return {int(k): tuple(int(c) for c in v or []) for k, v in data.items()}
-
-
-def is_financial_company(sic: str | None) -> bool:
-    """Bancos, aseguradoras y bienes raíces/REITs (SIC 6000–6799): ratios que no aplican → N/A."""
-    return sic is not None and sic.isdigit() and 6000 <= int(sic) <= 6799
 
 
 def _latest_stored_filing(session: Session, instrument_id: int) -> date | None:
@@ -341,7 +336,7 @@ def _store_normalized(
         Score,
         compute_score_rows(
             instrument.id,
-            result.rows,
+            years_from_rows(result.rows),
             load_prices(session, instrument.id),
             sic=sic,
             financial_company=is_financial_company(sic),

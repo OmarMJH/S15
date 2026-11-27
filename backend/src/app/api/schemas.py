@@ -1,7 +1,7 @@
 """Modelos de respuesta de la API (documentados en OpenAPI; el frontend genera sus tipos)."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -433,9 +433,64 @@ class FlagOut(BaseModel):
     label: str
 
 
+class RangeFilter(BaseModel):
+    """Valor entre `min` y `max` (inclusive). Un valor N/A no cumple."""
+
+    kind: Literal["range"] = "range"
+    field: str
+    min: float | None = None
+    max: float | None = None
+
+
+class FlagFilter(BaseModel):
+    """Señal sí/no que debe cumplirse (ej. precio > SMA 200)."""
+
+    kind: Literal["flag"] = "flag"
+    field: str
+
+
+class InFilter(BaseModel):
+    """Sector, zona de Altman o etiqueta (id) dentro de la lista de valores."""
+
+    kind: Literal["in"] = "in"
+    field: Literal["sector", "altman_zone", "tags"]
+    values: list[str] = Field(min_length=1)
+
+
+ScreenFilter = Annotated[RangeFilter | FlagFilter | InFilter, Field(discriminator="kind")]
+
+
+class ScreenSort(BaseModel):
+    field: str
+    desc: bool = False
+
+
+class ScreenDefinition(BaseModel):
+    filters: list[ScreenFilter] = []
+    columns: list[str] = Field(default=[], description="Campos visibles, en orden")
+    sort: ScreenSort | None = None
+
+
+class PresetOut(ScreenDefinition):
+    key: str
+    name: str
+    description: str
+
+
+class SavedScreenIn(ScreenDefinition):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class SavedScreenOut(SavedScreenIn):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
 class ScreenerMetaOut(BaseModel):
     groups: list[FieldGroupOut] = Field(description="Métricas del snapshot por grupo")
     flags: list[FlagOut] = Field(description="Señales sí/no del snapshot")
+    presets: list[PresetOut]
 
 
 # --- Jobs y "Actualizar ahora" -----------------------------------------------------------

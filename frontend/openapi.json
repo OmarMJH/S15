@@ -825,6 +825,155 @@
         }
       }
     },
+    "/api/screens": {
+      "get": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Filtros guardados",
+        "operationId": "list_screens_api_screens_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedScreenOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Screens Api Screens Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Guarda un filtro",
+        "operationId": "create_screen_api_screens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedScreenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedScreenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/screens/{screen_id}": {
+      "put": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Reemplaza un filtro",
+        "operationId": "replace_screen_api_screens__screen_id__put",
+        "parameters": [
+          {
+            "name": "screen_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Screen Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedScreenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedScreenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Borra un filtro",
+        "operationId": "delete_screen_api_screens__screen_id__delete",
+        "parameters": [
+          {
+            "name": "screen_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Screen Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -1711,6 +1860,26 @@
         ],
         "title": "FinancialsOut"
       },
+      "FlagFilter": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "flag",
+            "title": "Kind",
+            "default": "flag"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "FlagFilter",
+        "description": "Señal sí/no que debe cumplirse (ej. precio > SMA 200)."
+      },
       "FlagOut": {
         "properties": {
           "key": {
@@ -1984,6 +2153,40 @@
           "value"
         ],
         "title": "HistoryPoint"
+      },
+      "InFilter": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "in",
+            "title": "Kind",
+            "default": "in"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "sector",
+              "altman_zone",
+              "tags"
+            ],
+            "title": "Field"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "values"
+        ],
+        "title": "InFilter",
+        "description": "Sector, zona de Altman o etiqueta (id) dentro de la lista de valores."
       },
       "IssueOut": {
         "properties": {
@@ -2416,6 +2619,74 @@
         ],
         "title": "PiotroskiOut"
       },
+      "PresetOut": {
+        "properties": {
+          "filters": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RangeFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/FlagFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/InFilter"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "flag": "#/components/schemas/FlagFilter",
+                  "in": "#/components/schemas/InFilter",
+                  "range": "#/components/schemas/RangeFilter"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Filters",
+            "default": []
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns",
+            "description": "Campos visibles, en orden",
+            "default": []
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreenSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description"
+        ],
+        "title": "PresetOut"
+      },
       "PriceInfo": {
         "properties": {
           "last": {
@@ -2666,6 +2937,48 @@
           "pct_from_low"
         ],
         "title": "Range52wOut"
+      },
+      "RangeFilter": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "range",
+            "title": "Kind",
+            "default": "range"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "RangeFilter",
+        "description": "Valor entre `min` y `max` (inclusive). Un valor N/A no cumple."
       },
       "RatioGroupOut": {
         "properties": {
@@ -3117,6 +3430,143 @@
         ],
         "title": "RollingOut"
       },
+      "SavedScreenIn": {
+        "properties": {
+          "filters": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RangeFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/FlagFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/InFilter"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "flag": "#/components/schemas/FlagFilter",
+                  "in": "#/components/schemas/InFilter",
+                  "range": "#/components/schemas/RangeFilter"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Filters",
+            "default": []
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns",
+            "description": "Campos visibles, en orden",
+            "default": []
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreenSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SavedScreenIn"
+      },
+      "SavedScreenOut": {
+        "properties": {
+          "filters": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RangeFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/FlagFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/InFilter"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "flag": "#/components/schemas/FlagFilter",
+                  "in": "#/components/schemas/InFilter",
+                  "range": "#/components/schemas/RangeFilter"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Filters",
+            "default": []
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns",
+            "description": "Campos visibles, en orden",
+            "default": []
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreenSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SavedScreenOut"
+      },
       "ScorePoint": {
         "properties": {
           "fiscal_year": {
@@ -3237,6 +3687,24 @@
         ],
         "title": "ScoresOut"
       },
+      "ScreenSort": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "desc": {
+            "type": "boolean",
+            "title": "Desc",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "ScreenSort"
+      },
       "ScreenerMetaOut": {
         "properties": {
           "groups": {
@@ -3254,12 +3722,20 @@
             "type": "array",
             "title": "Flags",
             "description": "Señales sí/no del snapshot"
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/PresetOut"
+            },
+            "type": "array",
+            "title": "Presets"
           }
         },
         "type": "object",
         "required": [
           "groups",
-          "flags"
+          "flags",
+          "presets"
         ],
         "title": "ScreenerMetaOut"
       },

@@ -263,6 +263,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/screens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Filtros guardados */
+        get: operations["list_screens_api_screens_get"];
+        put?: never;
+        /** Guarda un filtro */
+        post: operations["create_screen_api_screens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/screens/{screen_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplaza un filtro */
+        put: operations["replace_screen_api_screens__screen_id__put"];
+        post?: never;
+        /** Borra un filtro */
+        delete: operations["delete_screen_api_screens__screen_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -536,6 +572,19 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /**
+         * FlagFilter
+         * @description Señal sí/no que debe cumplirse (ej. precio > SMA 200).
+         */
+        FlagFilter: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "flag";
+            /** Field */
+            field: string;
+        };
         /** FlagOut */
         FlagOut: {
             /** Key */
@@ -649,6 +698,24 @@ export interface components {
             period_end: string;
             /** Value */
             value: number | null;
+        };
+        /**
+         * InFilter
+         * @description Sector, zona de Altman o etiqueta (id) dentro de la lista de valores.
+         */
+        InFilter: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "in";
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "sector" | "altman_zone" | "tags";
+            /** Values */
+            values: string[];
         };
         /** IssueOut */
         IssueOut: {
@@ -792,6 +859,27 @@ export interface components {
             /** History */
             history: components["schemas"]["ScorePoint"][];
         };
+        /** PresetOut */
+        PresetOut: {
+            /**
+             * Filters
+             * @default []
+             */
+            filters: (components["schemas"]["RangeFilter"] | components["schemas"]["FlagFilter"] | components["schemas"]["InFilter"])[];
+            /**
+             * Columns
+             * @description Campos visibles, en orden
+             * @default []
+             */
+            columns: string[];
+            sort?: components["schemas"]["ScreenSort"] | null;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+        };
         /** PriceInfo */
         PriceInfo: {
             /** Last */
@@ -869,6 +957,23 @@ export interface components {
             pct_from_high: number | null;
             /** Pct From Low */
             pct_from_low: number | null;
+        };
+        /**
+         * RangeFilter
+         * @description Valor entre `min` y `max` (inclusive). Un valor N/A no cumple.
+         */
+        RangeFilter: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "range";
+            /** Field */
+            field: string;
+            /** Min */
+            min?: number | null;
+            /** Max */
+            max?: number | null;
         };
         /** RatioGroupOut */
         RatioGroupOut: {
@@ -995,6 +1100,52 @@ export interface components {
             /** Sharpe 252 */
             sharpe_252: (number | null)[];
         };
+        /** SavedScreenIn */
+        SavedScreenIn: {
+            /**
+             * Filters
+             * @default []
+             */
+            filters: (components["schemas"]["RangeFilter"] | components["schemas"]["FlagFilter"] | components["schemas"]["InFilter"])[];
+            /**
+             * Columns
+             * @description Campos visibles, en orden
+             * @default []
+             */
+            columns: string[];
+            sort?: components["schemas"]["ScreenSort"] | null;
+            /** Name */
+            name: string;
+        };
+        /** SavedScreenOut */
+        SavedScreenOut: {
+            /**
+             * Filters
+             * @default []
+             */
+            filters: (components["schemas"]["RangeFilter"] | components["schemas"]["FlagFilter"] | components["schemas"]["InFilter"])[];
+            /**
+             * Columns
+             * @description Campos visibles, en orden
+             * @default []
+             */
+            columns: string[];
+            sort?: components["schemas"]["ScreenSort"] | null;
+            /** Name */
+            name: string;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ScorePoint */
         ScorePoint: {
             /** Fiscal Year */
@@ -1026,6 +1177,16 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** ScreenSort */
+        ScreenSort: {
+            /** Field */
+            field: string;
+            /**
+             * Desc
+             * @default false
+             */
+            desc: boolean;
+        };
         /** ScreenerMetaOut */
         ScreenerMetaOut: {
             /**
@@ -1038,6 +1199,8 @@ export interface components {
              * @description Señales sí/no del snapshot
              */
             flags: components["schemas"]["FlagOut"][];
+            /** Presets */
+            presets: components["schemas"]["PresetOut"][];
         };
         /** SearchOut */
         SearchOut: {
@@ -1845,6 +2008,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScreenerMetaOut"];
+                };
+            };
+        };
+    };
+    list_screens_api_screens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedScreenOut"][];
+                };
+            };
+        };
+    };
+    create_screen_api_screens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedScreenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedScreenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_screen_api_screens__screen_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                screen_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedScreenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedScreenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_screen_api_screens__screen_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                screen_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -223,6 +223,15 @@ LIST_FIELD_GROUPS: list[tuple[str, str, list[tuple[str, str, Format]]]] = [
             ("altman_z", "Altman Z", "ratio"),
         ],
     ),
+    (
+        "calidad",
+        "Magic Formula y estabilidad",
+        [
+            ("magic_formula_rank", "Ranking Magic Formula", "count"),
+            ("return_on_capital", "Retorno sobre capital (Greenblatt)", "percent"),
+            ("operating_margin_stability", "Variación del margen operativo 5A", "percent"),
+        ],
+    ),
     *RATIO_GROUPS,
 ]
 

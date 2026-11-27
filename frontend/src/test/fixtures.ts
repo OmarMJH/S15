@@ -242,6 +242,27 @@ export const screenerMeta: ScreenerMeta = {
     },
   ],
   flags: [{ key: 'above_sma200', label: 'Precio > SMA 200' }],
+  presets: [
+    {
+      key: 'value',
+      name: 'Value',
+      description: 'P/E ≤ 15, P/B ≤ 2 y F-Score ≥ 7.',
+      filters: [{ kind: 'range', field: 'pe', max: 15 }],
+      columns: ['price', 'pe', 'dividend_yield'],
+      sort: { field: 'pe', desc: false },
+    },
+    {
+      key: 'momentum',
+      name: 'Momentum',
+      description: 'Precio sobre la SMA 200 y rendimiento positivo.',
+      filters: [
+        { kind: 'flag', field: 'above_sma200' },
+        { kind: 'range', field: 'return_1y', min: 0 },
+      ],
+      columns: ['return_1y', 'change_1d'],
+      sort: { field: 'return_1y', desc: true },
+    },
+  ],
 }
 
 const demoItem: WatchlistItem = {

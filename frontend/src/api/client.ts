@@ -28,6 +28,13 @@ export type TagIn = Schemas['TagIn']
 export type TagPatch = Schemas['TagPatch']
 export type ScreenerMeta = Schemas['ScreenerMetaOut']
 export type FieldDef = Schemas['FieldOut']
+export type Preset = Schemas['PresetOut']
+export type SavedScreen = Schemas['SavedScreenOut']
+export type SavedScreenIn = Schemas['SavedScreenIn']
+export type ScreenFilter = Preset['filters'][number]
+export type RangeFilter = Schemas['RangeFilter']
+export type InFilter = Schemas['InFilter']
+export type ScreenSort = Schemas['ScreenSort']
 export type Jobs = Schemas['JobsOut']
 export type JobRun = Schemas['JobRunOut']
 export type RefreshRequest = Schemas['RefreshRequestOut']
@@ -95,9 +102,9 @@ export async function getJson<T>(path: string, params?: Params, signal?: AbortSi
   return (await res.json()) as T
 }
 
-/** POST, PATCH o DELETE con cuerpo JSON. Una respuesta 204 devuelve `undefined`. */
+/** POST, PUT, PATCH o DELETE con cuerpo JSON. Una respuesta 204 devuelve `undefined`. */
 export async function sendJson<T>(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {

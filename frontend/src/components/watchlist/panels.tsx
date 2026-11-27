@@ -229,17 +229,19 @@ export function EditPanel({
   )
 }
 
-/** Filtro por etiqueta (una a la vez) y borrado de etiquetas. */
+/** Filtro por etiquetas (cualquiera de las elegidas) y borrado de etiquetas. */
 export function TagBar({
   tags,
   total,
   active,
-  onChange,
+  onToggle,
+  onClear,
 }: {
   tags: Tag[]
   total: number
-  active: number | null
-  onChange: (id: number | null) => void
+  active: number[]
+  onToggle: (id: number) => void
+  onClear: () => void
 }) {
   const remove = useDeleteTag()
   if (tags.length === 0) return null
@@ -250,20 +252,15 @@ export function TagBar({
       aria-label="Filtrar por etiqueta"
     >
       <span className="text-ink-2">Etiquetas:</span>
-      <FilterChip
-        pressed={active === null}
-        onClick={() => {
-          onChange(null)
-        }}
-      >
+      <FilterChip pressed={active.length === 0} onClick={onClear}>
         Todas ({total})
       </FilterChip>
       {tags.map((tag) => (
         <span key={tag.id} className="inline-flex items-center">
           <FilterChip
-            pressed={active === tag.id}
+            pressed={active.includes(tag.id)}
             onClick={() => {
-              onChange(active === tag.id ? null : tag.id)
+              onToggle(tag.id)
             }}
           >
             <span
@@ -282,7 +279,7 @@ export function TagBar({
               if (
                 window.confirm(`¿Borrar la etiqueta «${tag.name}»? Se quita de todos los tickers.`)
               ) {
-                if (active === tag.id) onChange(null)
+                if (active.includes(tag.id)) onToggle(tag.id)
                 remove.mutate(tag.id)
               }
             }}

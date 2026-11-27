@@ -28,6 +28,8 @@ En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas; e
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y de SPY, tasa libre de riesgo y snapshot de la lista |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) |
 
+El **screener** de la misma vista filtra la lista por cualquier métrica, señal, sector, zona de Altman o etiqueta, con presets (Value, Quality, Growth, Dividendos, Magic Formula, Momentum), filtros guardados, columnas a elegir, exportación a CSV y un mapa por sector.
+
 «Actualizar ahora» deja una solicitud que el worker toma en menos de un minuto. El respaldo automático todavía no está en el job de mantenimiento: usa `make backup`.
 
 ## Desarrollo

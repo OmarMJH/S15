@@ -204,3 +204,126 @@ describe('botón de la ficha', () => {
     expect(screen.getByRole('link', { name: 'Ver lista' })).toHaveAttribute('href', '/lista')
   })
 })
+
+describe('screener', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+  })
+
+  const screens = { '/api/screens': { body: [] } }
+
+  it('un preset aplica sus filtros, columnas y orden', async () => {
+    const user = userEvent.setup()
+    mockFetchJson({ ...base, ...screens })
+    renderRoute('/lista')
+    const table = await screen.findByRole('table', { name: 'Lista de interés' })
+
+    await user.click(screen.getByRole('button', { name: 'Momentum' }))
+
+    expect(screen.getByRole('button', { name: 'Momentum' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Precio sobre la SMA 200 y rendimiento positivo.')).toBeInTheDocument()
+    const active = screen.getByRole('group', { name: 'Filtros activos' })
+    expect(within(active).getByText('2 de 2 cumplen:')).toBeInTheDocument()
+    expect(within(active).getByText(/Rendimiento 1A ≥ 0\.0/)).toBeInTheDocument()
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent)
+    expect(headers.slice(1, 3)).toEqual(['Rendimiento 1A↓', 'Cambio 1D↕'])
+  })
+
+  it('filtro de rango desde el formulario, en porcentaje', async () => {
+    const user = userEvent.setup()
+    mockFetchJson({ ...base, ...screens })
+    renderRoute('/lista')
+    const table = await screen.findByRole('table', { name: 'Lista de interés' })
+
+    await user.click(screen.getByText('Agregar filtros'))
+    await user.selectOptions(screen.getByLabelText('Métrica'), 'dividend_yield')
+    await user.type(screen.getByLabelText('Mínimo (%)'), '0.5')
+    await user.click(screen.getByRole('button', { name: 'Agregar filtro' }))
+
+    // DEMO tiene 0.3 %: queda fuera.
+    expect(within(table).getAllByRole('row')).toHaveLength(1 + 1)
+    expect(screen.getByText('Ningún ticker cumple los filtros.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Quitar filtro Dividend yield/ }))
+    expect(within(table).getAllByRole('row')).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: 'Precio > SMA 200' }))
+    expect(within(table).getAllByRole('row')).toHaveLength(3) // ambos están arriba de la SMA
+  })
+
+  it('guarda el filtro actual con nombre', async () => {
+    const user = userEvent.setup()
+    const fetchMock = mockFetchJson({
+      ...base,
+      ...screens,
+      'POST /api/screens': {
+        status: 201,
+        respond: (b) => ({ ...(b as object), id: 3, created_at: '', updated_at: '' }),
+      },
+    })
+    renderRoute('/lista')
+    await screen.findByRole('table', { name: 'Lista de interés' })
+
+    await user.click(screen.getByRole('button', { name: 'Value' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar como…' }))
+    await user.type(screen.getByLabelText('Nombre del filtro'), 'Baratas')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => {
+      expect(calls(fetchMock, 'POST')).toEqual([
+        {
+          url: '/api/screens',
+          body: {
+            name: 'Baratas',
+            filters: [{ kind: 'range', field: 'pe', max: 15 }],
+            columns: ['price', 'pe', 'dividend_yield'],
+            sort: { field: 'pe', desc: false },
+          },
+        },
+      ])
+    })
+  })
+
+  it('exporta lo visible a CSV', async () => {
+    const user = userEvent.setup()
+    const created: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      created.push(b as Blob)
+      return 'blob:csv'
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    mockFetchJson({ ...base, ...screens })
+    renderRoute('/lista')
+    await screen.findByRole('table', { name: 'Lista de interés' })
+
+    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+
+    expect(click).toHaveBeenCalled()
+    // Excel necesita el BOM para leer los acentos en UTF-8 (text() lo quita al decodificar).
+    const bytes = new Uint8Array(await created[0].arrayBuffer())
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    const text = await created[0].text()
+    expect(text.split('\n')[0]).toBe(
+      'Ticker,Nombre,Sector,Precio,Cambio 1D (%),Rendimiento 1A (%),Market cap,P/E (TTM),Dividend yield (%)',
+    )
+    expect(text).toContain('DEMO,Demo Corp,Tecnología,291.27,-2.59,18.4,2912700000000,27.4,0.3')
+  })
+
+  it('vista de mapa por sector', async () => {
+    const user = userEvent.setup()
+    mockFetchJson({ ...base, ...screens })
+    renderRoute('/lista')
+    await screen.findByRole('table', { name: 'Lista de interés' })
+
+    await user.click(screen.getByRole('radio', { name: 'Mapa' }))
+
+    expect(
+      screen.getByRole('img', {
+        name: /Mapa de la lista por sector, color según el rendimiento 1M/,
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/1 ticker sin market cap/)).toBeInTheDocument()
+  })
+})

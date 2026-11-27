@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
 
+from app.analytics.screener import magic_formula_ranks
 from app.api.deps import NowDep, ProvidersDep, SessionDep
 from app.api.schemas import (
     TagIn,
@@ -15,9 +16,10 @@ from app.api.schemas import (
     WatchlistOut,
     WatchlistPatch,
 )
+from app.normalization.sectors import FINANCIERO, SERVICIOS_PUBLICOS
 from app.services import company_data as cd
 from app.services import watchlist as wl
-from app.services.snapshot import latest_snapshots
+from app.services.snapshot import SNAPSHOT_VERSION, latest_snapshots, refresh_snapshots
 
 router = APIRouter(tags=["lista de interés"])
 
@@ -48,6 +50,58 @@ def _item(entry: wl.Entry, snap: dict[str, Any] | None) -> WatchlistItemOut:
     )
 
 
+MAGIC_EXCLUDED = frozenset({FINANCIERO, SERVICIOS_PUBLICOS})
+NA_MAGIC_SECTOR = "el Magic Formula excluye financieras y servicios públicos"
+
+
+def with_rankings(snaps: dict[int, dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """Agrega `magic_formula_rank`: posición dentro de la lista (es relativo, no se guarda)."""
+    out = {
+        iid: {**s, "values": {**s.get("values", {})}, "na": {**s.get("na", {})}}
+        for iid, s in snaps.items()
+    }
+    candidates: dict[str, tuple[float, float]] = {}
+    for iid, snap in out.items():
+        values, na = snap["values"], snap["na"]
+        ey, roc = values.get("earnings_yield"), values.get("return_on_capital")
+        if snap.get("sector") in MAGIC_EXCLUDED:
+            na["magic_formula_rank"] = NA_MAGIC_SECTOR
+        elif ey is None or roc is None:
+            na["magic_formula_rank"] = na.get("earnings_yield") or na.get(
+                "return_on_capital", "faltan datos"
+            )
+        else:
+            candidates[str(iid)] = (ey, roc)
+    ranks = magic_formula_ranks(candidates)
+    for iid, snap in out.items():
+        rank = ranks.get(str(iid))
+        snap["values"]["magic_formula_rank"] = float(rank) if rank is not None else None
+    return out
+
+
+def _ranked_snapshots(session: SessionDep, entries: list[wl.Entry]) -> dict[int, dict[str, Any]]:
+    snaps = latest_snapshots(session, [e.instrument.id for e in entries])
+    # Fotos de una versión anterior de la app (les faltan campos): se recalculan ya, sin
+    # esperar al job; solo leen datos guardados.
+    stale = [
+        e.instrument
+        for e in entries
+        if snaps.get(e.instrument.id, {}).get("version") != SNAPSHOT_VERSION
+        and e.instrument.id in snaps
+    ]
+    if stale:
+        refresh_snapshots(session, stale)
+        session.commit()
+        snaps = latest_snapshots(session, [e.instrument.id for e in entries])
+    return with_rankings(snaps)
+
+
+def _one(session: SessionDep, entry: wl.Entry) -> WatchlistItemOut:
+    """Un ticker con su snapshot; el ranking se calcula contra toda la lista."""
+    snaps = _ranked_snapshots(session, wl.entries(session))
+    return _item(entry, snaps.get(entry.instrument.id))
+
+
 def _symbol(ticker: str) -> str:
     try:
         return cd.normalize_symbol(ticker)
@@ -62,7 +116,7 @@ def _tags(session: SessionDep) -> list[TagOut]:
 @router.get("/watchlist", response_model=WatchlistOut, summary="Lista de interés con su snapshot")
 def get_watchlist(session: SessionDep) -> WatchlistOut:
     entries = wl.entries(session)
-    snaps = latest_snapshots(session, [e.instrument.id for e in entries])
+    snaps = _ranked_snapshots(session, entries)
     return WatchlistOut(
         items=[_item(e, snaps.get(e.instrument.id)) for e in entries], tags=_tags(session)
     )
@@ -93,7 +147,7 @@ def add_to_watchlist(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not created:
         response.status_code = status.HTTP_200_OK
-    return _item(entry, latest_snapshots(session, [entry.instrument.id]).get(entry.instrument.id))
+    return _one(session, entry)
 
 
 @router.patch("/watchlist/{ticker}", response_model=WatchlistItemOut, summary="Notas y etiquetas")
@@ -113,7 +167,7 @@ def update_watchlist_item(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except wl.TagNotFound as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return _item(entry, latest_snapshots(session, [entry.instrument.id]).get(entry.instrument.id))
+    return _one(session, entry)
 
 
 @router.delete(

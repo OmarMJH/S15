@@ -198,3 +198,33 @@ def test_sin_dividendos_el_yield_es_cero() -> None:
     # Caso Amazon (PLAN.md 5.3)
     v = valuation_metrics(price=30.0, shares=100.0, ttm=CUR, balance=CUR, dps_ttm=0.0)
     assert v["dividend_yield"] == Metric(0.0)
+
+
+# --- Screener ----------------------------------------------------------------------------
+
+
+def test_retorno_sobre_capital_de_greenblatt() -> None:
+    from app.analytics.ratios import return_on_capital
+
+    values = {
+        "operating_income": 120.0,
+        "current_assets": 300.0,
+        "current_liabilities": 200.0,
+        "ppe_net": 500.0,
+    }
+    assert return_on_capital(values).value == pytest.approx(120 / 600)
+    assert return_on_capital({**values, "ppe_net": None}).na_reason == "faltan datos"
+    assert return_on_capital({**values, "current_liabilities": 900.0}).na_reason == (
+        "capital invertido ≤ 0"
+    )
+    assert return_on_capital(values, financial_company=True).na_reason == "no aplica a financieras"
+
+
+def test_estabilidad_es_la_desviacion_estandar_muestral() -> None:
+    from app.analytics.ratios import stability
+
+    assert stability([0.2, 0.22, 0.18, 0.2, None], min_points=4).value == pytest.approx(
+        (0.0008 / 3) ** 0.5
+    )
+    assert stability([0.3] * 5, min_points=4).value == 0.0
+    assert stability([0.2, None, 0.3], min_points=4).na_reason == "historia insuficiente"
