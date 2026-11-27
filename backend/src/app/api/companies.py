@@ -59,7 +59,7 @@ from app.db.models import CompanyProfile, Instrument, Score
 from app.services import company_data as cd
 from app.services import freshness
 from app.services.macro import RISK_FREE_SHORT
-from app.services.ratios import current_ratios, dps_ttm, price_on
+from app.services.ratios import current_ratios, dps_ttm, valuation_history
 from app.services.readers import (
     FinancialTable,
     load_dividends,
@@ -454,25 +454,10 @@ def _valuation_history(
     ttm: FinancialTable, prices: pd.DataFrame, dividends: pd.Series, financial: bool, since: date
 ) -> dict[str, list[HistoryPoint]]:
     """Múltiplos al cierre de cada trimestre: precio de ese día ÷ métrica TTM vigente."""
-    out: dict[str, list[HistoryPoint]] = {k: [] for k in VALUATION_KEYS}
-    for p in ttm.periods:
-        if p.period_end < since:
-            continue
-        price = price_on(prices, p.period_end)
-        if price is None:
-            continue
-        values = ttm.at(p.period_end)
-        val = valuation_metrics(
-            price=price,
-            shares=values.get("diluted_shares"),
-            ttm=values,
-            balance=values,
-            dps_ttm=dps_ttm(dividends, pd.Timestamp(p.period_end)),
-            financial_company=financial,
-        )
-        for key in VALUATION_KEYS:
-            out[key].append(HistoryPoint(period_end=p.period_end, value=_clean(val[key].value)))
-    return out
+    return {
+        key: [HistoryPoint(period_end=d, value=_clean(v)) for d, v in points]
+        for key, points in valuation_history(ttm, prices, dividends, financial, since).items()
+    }
 
 
 @router.get("/ratios", response_model=RatiosOut, summary="Ratios fundamentales (módulo D)")

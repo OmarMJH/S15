@@ -1,23 +1,11 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useSearch } from '../../api/hooks'
 import { cx } from '../../lib/cx'
+import { useDebounced } from '../../lib/useDebounced'
 
 const TICKER = /^[A-Za-z0-9][A-Za-z0-9.-]{0,9}$/
-
-function useDebounced<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => {
-      setDebounced(value)
-    }, delay)
-    return () => {
-      clearTimeout(id)
-    }
-  }, [value, delay])
-  return debounced
-}
 
 /**
  * Búsqueda por ticker o nombre (patrón combobox de ARIA). Por defecto abre la ficha del ticker

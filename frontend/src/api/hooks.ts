@@ -16,6 +16,10 @@ import {
   type SavedScreen,
   type SavedScreenIn,
   type Risk,
+  type DcfInput,
+  type DcfOut,
+  type Scenario,
+  type Valuation,
   type Scores,
   type ScreenerMeta,
   type SearchOut,
@@ -104,6 +108,65 @@ export function useScores(ticker: string) {
     queryFn: ({ signal }) =>
       getJson<Scores>(`/companies/${encodeURIComponent(ticker)}/scores`, undefined, signal),
     staleTime: STALE,
+  })
+}
+
+export function useValuation(ticker: string) {
+  return useQuery({
+    queryKey: ['valuation', ticker],
+    queryFn: ({ signal }) =>
+      getJson<Valuation>(`/companies/${encodeURIComponent(ticker)}/valuation`, undefined, signal),
+    staleTime: STALE,
+  })
+}
+
+/** DCF con los supuestos del formulario; `input = null` no consulta (se usa el precargado). */
+export function useDcf(ticker: string, input: DcfInput | null) {
+  return useQuery({
+    queryKey: ['dcf', ticker, input],
+    queryFn: () =>
+      sendJson<DcfOut>('POST', `/companies/${encodeURIComponent(ticker)}/valuation/dcf`, input),
+    enabled: input !== null,
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useScenarios(ticker: string) {
+  return useQuery({
+    queryKey: ['scenarios', ticker],
+    queryFn: ({ signal }) =>
+      getJson<Scenario[]>(
+        `/companies/${encodeURIComponent(ticker)}/valuation/scenarios`,
+        undefined,
+        signal,
+      ),
+    staleTime: 60_000,
+  })
+}
+
+export function useSaveScenario(ticker: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { name: string; assumptions: DcfInput }) =>
+      sendJson<Scenario>(
+        'POST',
+        `/companies/${encodeURIComponent(ticker)}/valuation/scenarios`,
+        body,
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['scenarios', ticker] }),
+  })
+}
+
+export function useDeleteScenario(ticker: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) =>
+      sendJson<undefined>(
+        'DELETE',
+        `/companies/${encodeURIComponent(ticker)}/valuation/scenarios/${String(id)}`,
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['scenarios', ticker] }),
   })
 }
 

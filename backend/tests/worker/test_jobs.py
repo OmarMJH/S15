@@ -35,13 +35,13 @@ def test_wsl_cerrado_varios_dias_descarga_una_sola_vez(db_session: Session, cloc
     assert friday.status == "success"
     assert friday.stats == {
         "fresh": 0,
-        "updated": 2,
+        "updated": 3,  # SPY, DTB3 y DGS10
         "failed": 0,
         "not_configured": 0,
         "snapshots": 0,
     }
     assert fakes.prices.calls == [("SPY", None)]
-    assert [s for s, _ in fakes.macro.calls] == ["DTB3"]
+    assert [s for s, _ in fakes.macro.calls] == ["DTB3", "DGS10"]
 
     # WSL cerrado lunes, martes y miércoles; se abre el jueves a las 10:00 ET.
     fakes.prices.calls.clear()
@@ -51,16 +51,16 @@ def test_wsl_cerrado_varios_dias_descarga_una_sola_vez(db_session: Session, cloc
 
     (recovery,) = run_pending(db_session, providers, [PRICES_AND_MACRO], clock)
     assert recovery.scheduled_for == WEDNESDAY_SLOT
-    assert recovery.stats["updated"] == 2
+    assert recovery.stats["updated"] == 3
     assert fakes.prices.calls == [("SPY", date(2025, 2, 28) - timedelta(days=15))]
-    assert len(fakes.macro.calls) == 1
+    assert len(fakes.macro.calls) == 2
 
     # Los ciclos de cada minuto ya no piden nada.
     for _ in range(5):
         clock.advance(minutes=1)
         assert run_pending(db_session, providers, [PRICES_AND_MACRO], clock) == []
     assert len(fakes.prices.calls) == 1
-    assert len(fakes.macro.calls) == 1
+    assert len(fakes.macro.calls) == 2
 
 
 def test_lo_que_ya_esta_al_dia_no_se_pide(db_session: Session, clock: Clock) -> None:
@@ -69,7 +69,7 @@ def test_lo_que_ya_esta_al_dia_no_se_pide(db_session: Session, clock: Clock) -> 
     providers = fakes.providers()
     clock.now = THURSDAY_SLOT - timedelta(minutes=5)  # 18:25 ET, ya se publicó el cierre
     ctx = JobContext(now=clock.now, slot=WEDNESDAY_SLOT)
-    assert prices_and_macro(db_session, providers, ctx).stats["updated"] == 2
+    assert prices_and_macro(db_session, providers, ctx).stats["updated"] == 3
     fakes.prices.calls.clear()
     fakes.macro.calls.clear()
 
@@ -79,14 +79,14 @@ def test_lo_que_ya_esta_al_dia_no_se_pide(db_session: Session, clock: Clock) -> 
 
     assert run.stats == {
         "fresh": 1,
-        "updated": 1,
+        "updated": 2,
         "failed": 0,
         "not_configured": 0,
         "snapshots": 0,
     }
     assert fakes.prices.calls == []
-    # La tasa se revisó antes del horario de hoy, así que se vuelve a pedir.
-    assert len(fakes.macro.calls) == 1
+    # Las tasas se revisaron antes del horario de hoy, así que se vuelven a pedir.
+    assert len(fakes.macro.calls) == 2
 
 
 def test_sin_fred_no_cuenta_como_falla(db_session: Session, clock: Clock) -> None:
@@ -97,7 +97,7 @@ def test_sin_fred_no_cuenta_como_falla(db_session: Session, clock: Clock) -> Non
     (run,) = run_pending(db_session, fakes.providers(), [PRICES_AND_MACRO], clock)
 
     assert run.status == "success"
-    assert run.stats["not_configured"] == 1
+    assert run.stats["not_configured"] == 2
 
 
 def test_si_todo_falla_queda_en_error(db_session: Session, clock: Clock) -> None:
@@ -108,10 +108,11 @@ def test_si_todo_falla_queda_en_error(db_session: Session, clock: Clock) -> None
     (run,) = run_pending(db_session, fakes.providers(), [PRICES_AND_MACRO], clock)
 
     assert run.status == "error"
-    assert run.stats["failed"] == 2
+    assert run.stats["failed"] == 3
     assert run.error is not None
     assert run.error.startswith("SPY: No se pudieron obtener precios de SPY")
     assert "DTB3: sin datos de DTB3" in run.error
+    assert "DGS10: sin datos de DGS10" in run.error
 
 
 def test_si_falla_una_parte_queda_parcial(db_session: Session, clock: Clock) -> None:
@@ -125,7 +126,7 @@ def test_si_falla_una_parte_queda_parcial(db_session: Session, clock: Clock) -> 
     assert run.stats == {
         "fresh": 0,
         "updated": 1,
-        "failed": 1,
+        "failed": 2,
         "not_configured": 0,
         "snapshots": 0,
     }
@@ -169,7 +170,7 @@ def test_precios_de_la_lista_y_snapshot(db_session: Session, clock: Clock) -> No
     (run,) = run_pending(db_session, fakes.providers(), [PRICES_AND_MACRO], clock)
 
     assert run.status == "success"
-    assert run.stats["updated"] == 3  # SPY, DEMO y la tasa libre de riesgo
+    assert run.stats["updated"] == 4  # SPY, DEMO, DTB3 y DGS10
     assert run.stats["snapshots"] == 1
     assert sorted(s for s, _ in fakes.prices.calls) == ["DEMO", "SPY"]
     assert _snapshots(db_session) == [("DEMO", date(2025, 3, 3)), ("DEMO", date(2025, 3, 4))]

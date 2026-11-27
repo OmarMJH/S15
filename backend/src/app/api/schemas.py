@@ -255,6 +255,134 @@ class ScoresOut(BaseModel):
     warnings: list[str]
 
 
+# --- Valoración --------------------------------------------------------------------------
+
+
+class DcfInput(BaseModel):
+    """Supuestos editables de la valoración (tasas en fracción: 0.08 = 8 %)."""
+
+    fcf_base_kind: Literal["ttm", "avg3"] = Field(
+        default="ttm", description="FCF base: últimos 12 meses o promedio de 3 años fiscales"
+    )
+    growth_high: float = Field(ge=-0.5, le=1.0, description="Crecimiento anual de la etapa 1")
+    years_high: int = Field(ge=0, le=15)
+    years_fade: int = Field(ge=0, le=15, description="Años de convergencia al terminal")
+    terminal_growth: float = Field(ge=-0.02, le=0.06)
+    risk_free: float = Field(ge=0, le=0.2)
+    beta: float = Field(ge=-1, le=5)
+    equity_risk_premium: float = Field(ge=0, le=0.2)
+    cost_of_debt: float = Field(ge=0, le=0.3)
+    tax_rate: float = Field(ge=0, le=0.6)
+    ddm_growth: float = Field(ge=-0.05, le=0.15)
+    wacc_override: float | None = Field(
+        default=None, ge=0.01, le=0.3, description="WACC manual; null = calculado"
+    )
+
+
+class ProjectionOut(BaseModel):
+    year: int
+    growth: float
+    fcf: float
+    discount_factor: float
+    present_value: float
+
+
+class SensitivityOut(BaseModel):
+    waccs: list[float]
+    growths: list[float]
+    values: list[list[float | None]] = Field(description="Valor por acción: fila WACC, columna g")
+
+
+class RangeOut(BaseModel):
+    key: str
+    label: str
+    low: float
+    high: float
+
+
+class DcfOut(BaseModel):
+    price: float
+    fcf_base: float | None
+    cost_of_equity: float
+    wacc: float
+    equity_weight: float = Field(description="E / (D + E) a valor de mercado")
+    per_share: MetricOut
+    upside: float | None = Field(description="Valor / precio − 1")
+    margin_of_safety: float | None = Field(description="(Valor − precio) / valor")
+    enterprise_value: float | None
+    equity_value: float | None
+    terminal_value: float | None
+    pv_terminal: float | None
+    terminal_share: float | None = Field(description="Parte del EV que aporta el valor terminal")
+    projection: list[ProjectionOut]
+    sensitivity: SensitivityOut
+    implied_growth: MetricOut = Field(description="DCF inverso: crecimiento implícito en el precio")
+    ddm: MetricOut
+    ranges: list[RangeOut] = Field(description="Rangos del DCF y el DDM para el football field")
+
+
+class MultipleOut(BaseModel):
+    key: str
+    label: str
+    current: float | None
+    mean_5y: float | None
+    median_5y: float | None
+    mean_10y: float | None
+    median_10y: float | None
+    points_10y: int
+    implied_price: float | None = Field(description="Precio si volviera a la mediana")
+
+
+class GrahamOut(BaseModel):
+    value: MetricOut
+    eps: float | None
+    bvps: float | None
+
+
+class FcfPoint(BaseModel):
+    fiscal_year: int
+    period_end: date
+    value: float | None
+
+
+class ValuationOut(BaseModel):
+    ticker: str
+    available: bool
+    note: str | None
+    financial_company: bool
+    price: float | None
+    price_date: date | None
+    period_end: date | None = Field(description="Cierre del último TTM usado")
+    shares: float | None
+    net_debt: float | None
+    total_debt: float | None
+    market_cap: float | None
+    fcf_ttm: float | None
+    fcf_avg3: float | None
+    defaults: DcfInput | None
+    notes: dict[str, str] = Field(description="Origen de cada supuesto precargado")
+    dcf: DcfOut | None
+    multiples: list[MultipleOut]
+    graham: GrahamOut | None
+    ranges: list[RangeOut] = Field(description="Múltiplos (p25–p75), Graham y 52 semanas")
+    fcf_history: list[FcfPoint]
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+class ScenarioIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    assumptions: DcfInput
+
+
+class ScenarioOut(ScenarioIn):
+    id: int
+    created_at: datetime
+    price: float = Field(description="Precio al guardar el escenario")
+    per_share: float | None
+    upside: float | None
+
+
 # --- Riesgo ------------------------------------------------------------------------------
 
 

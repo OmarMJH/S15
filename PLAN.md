@@ -823,7 +823,7 @@ Todas llevan además `source` y `loaded_at`.
 | `watchlist_items` | `instrument_id` | `added_at`, `notes` | Fase 2 (hecho, 2.1) |
 | `tags`, `watchlist_item_tags` | `id` / `item` + `tag` | `name` (único), `color` (posición 1–6 de la paleta categórica) | Fase 2 (hecho, 2.1) |
 | `saved_screens` | `id` | `name` (único), `filters`, `columns`, `sort` (JSON), `created_at`, `updated_at` | Fase 2 (hecho, 2.2) |
-| `dcf_scenarios` | `id` | `instrument_id`, `name`, `assumptions` y `result` (JSON), `created_at` | Fase 2 |
+| `dcf_scenarios` | `id` (`instrument_id` + `name` único) | `instrument_id`, `name`, `assumptions` y `result` (JSON: precio, valor por acción y upside al guardarlo), `created_at` | Fase 2 (hecho, 2.4) |
 | `metrics_snapshot` | `instrument_id` + `as_of` | `metrics` (JSON con el último valor de cada métrica y señal) | Fase 2 (hecho, 2.1) |
 | Portafolio y alertas | — | Se diseñan al iniciar la fase 3 | Fase 3 |
 
@@ -1021,7 +1021,7 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 | 0.1–0.4 | Hecho | CI en verde en cada push (backend, frontend e imagen Docker). Dependabot mensual sin saltos de versión de Python, Node ni TypeScript. |
 | 0.5 | Pendiente | Requiere obtener las API keys (FRED, Finnhub, Alpaca o Tiingo). yfinance ya se probó con datos reales. |
 | 0.6 | Hecho (2026-11-26) | Corrió sobre la muestra real (5.3). Ingresos, utilidad neta, FCF y activos se reconstruyen en todas las empresas con 10-K; las excepciones están documentadas en 3.5. Las trampas nuevas que aparecieron están en 3.5. Las cifras quedaron como prueba de regresión con fixtures reales. Revisadas a mano contra los 10-K el 2026-11-27: cuadran exactas ([`docs/validacion-muestra.md`](docs/validacion-muestra.md)). |
-| 1.1–1.5 | Hecho | 297 pruebas del backend (2026-11-27), 95 % de cobertura. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
+| 1.1–1.5 | Hecho | 297 pruebas del backend al cerrar la fase 1 (410 con 2.1–2.4, 95 % de cobertura). Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
 | Glosario | Hecho (2026-11-27) | Vista `/glosario` con 134 entradas (convenciones, ratios, riesgo, técnico y partidas con sus tags XBRL) y enlaces desde cada métrica de la ficha. Una prueba exige entrada para cada dato nuevo. |
 | Worker (adelanto de 2.1) | Hecho (2026-11-25) | Recuperación sin repeticiones (2.3) con `job_runs`, y el job `precios_macro` (SPY y DTB3, días hábiles de NYSE a las 18:30). |
@@ -1063,6 +1063,7 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 2.4 | Hecho (2026-11-27) | Pestaña Valoración: DCF por etapas con formulario y recálculo en vivo, flujos proyectados, sensibilidad WACC × g, DCF inverso, múltiplos históricos, Graham, DDM, football field y escenarios guardados. El DCF coincide con el cálculo a mano (±1e-6). Revisado con 8 empresas reales en claro, oscuro y a 390 px. Comparables queda para 2.5 (requiere pares). |
 | 2.2 | Hecho (2026-11-27) | Screener en `/lista`: presets, filtros por rango, señal, sector, zona Z y etiquetas, columnas configurables, CSV, filtros guardados y mapa por sector. Revisado con 12 tickers reales en claro, oscuro y a 390 px. |
 | 2.3 | Hecho (2026-11-27) | Sección «Scores de calidad» arriba de los ratios: F-Score con checklist y barras por año, Z de Altman con barra de zonas, componentes y serie por año. Ambos entran al snapshot y al screener. Revisado con datos reales: AAPL F = 9 y Z = 13.2; JPM N/A por financiera; XOM y MCD con 8 criterios evaluables (no reportan costo de ventas). |
 | 2.1 | Hecho (2026-11-27) | Vista `/lista` con notas y etiquetas, botón en la ficha, snapshot diario y jobs `filings` (diario, 07:00), `precios_macro` (días hábiles, 18:30) y `mantenimiento` (domingos, 03:00). «Actualizar ahora» probado con un worker real: 4 consultas a la SEC para 4 acciones y ninguna repetición de horarios. Falta el respaldo automático en `mantenimiento` (ver decisiones). |
@@ -1080,6 +1081,9 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 - **Magic Formula:** el ranking es relativo a la lista, así que no se guarda en el snapshot: la API lo calcula al servir la lista. Retorno sobre capital = EBIT TTM / (activo circulante − pasivo circulante + PP&E neto). Excluye financieras y servicios públicos.
 - **Snapshots de una versión anterior** (les faltan campos nuevos) se recalculan al servir la lista, y los scores de una empresa normalizada antes de existir la tabla se calculan al pedirlos. Así una actualización de la app no requiere `make renormalize`.
 - **Mapa:** sectores → tickers, tamaño = market cap, color = rendimiento total del periodo en escala divergente rojo–gris–azul con límite fijo por periodo (±3 % en 1D hasta ±40 % en 1A). Los tickers sin market cap (ETFs) no aparecen y se indica cuántos son.
+- **Valoración, supuestos precargados:** crecimiento de la etapa 1 = promedio del CAGR de ingresos de 3 y 5 años, acotado a 0–15 % (con solo el de 5 años, XOM partía del mínimo de 2020 y daba +337 %). β ajustada de Blume (2/3 β + 1/3) para el CAPM. R_f = DGS10; sin FRED, 4 % de referencia con aviso. Kd = intereses TTM / deuda promedio del último año (sin intereses: R_f + 1 %). Tasa efectiva TTM acotada a 0–50 % (sin dato: 21 %). Prima de riesgo 5 %, g terminal 2.5 %, 5 + 5 años. Crecimiento del DDM = CAGR del DPS de 5 años acotado a 0–5 % y al menos un punto debajo de Ke. Cada supuesto muestra su origen y se puede editar.
+- **Valoración, cálculos:** el DCF descuenta al cierre de cada año y converge en línea recta al g terminal. El recálculo (`POST /valuation/dcf`) solo lee datos guardados. El DCF no aplica a financieras (sí el DDM, los múltiplos y Graham). Football field: DCF con WACC ±1 punto y g ±0.5; DDM con g ±0.5; múltiplos del cuartil 25 al 75 de 10 años; Graham y rango de 52 semanas como referencia.
+- **DGS10** se descarga en el job de precios (junto a DTB3) y al abrir Valoración.
 - **Orden de los entregables:** la 2.3 se hizo antes que la 2.2 porque el screener filtra por F-Score y zona Z.
 - **Respaldo automático pendiente:** la imagen no trae `pg_dump` 18 (Debian trae el 17, que no respalda un servidor 18). Requiere el repositorio de PGDG en el Dockerfile y montar `BACKUP_COPY_DIR`; mientras tanto, `make backup`.
 

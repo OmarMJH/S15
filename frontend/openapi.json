@@ -465,6 +465,240 @@
         }
       }
     },
+    "/api/companies/{ticker}/valuation": {
+      "get": {
+        "tags": [
+          "valoración"
+        ],
+        "summary": "Valoración intrínseca (módulo G)",
+        "operationId": "valuation_api_companies__ticker__valuation_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/valuation/dcf": {
+      "post": {
+        "tags": [
+          "valoración"
+        ],
+        "summary": "Recalcula el DCF con supuestos",
+        "operationId": "recalculate_api_companies__ticker__valuation_dcf_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DcfInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DcfOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/valuation/scenarios": {
+      "get": {
+        "tags": [
+          "valoración"
+        ],
+        "summary": "Escenarios guardados",
+        "operationId": "list_scenarios_api_companies__ticker__valuation_scenarios_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioOut"
+                  },
+                  "title": "Response List Scenarios Api Companies  Ticker  Valuation Scenarios Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "valoración"
+        ],
+        "summary": "Guarda los supuestos y el resultado actual",
+        "operationId": "create_scenario_api_companies__ticker__valuation_scenarios_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/valuation/scenarios/{scenario_id}": {
+      "delete": {
+        "tags": [
+          "valoración"
+        ],
+        "summary": "Borra un escenario",
+        "operationId": "delete_scenario_api_companies__ticker__valuation_scenarios__scenario_id__delete",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          },
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/data-status": {
       "get": {
         "tags": [
@@ -1674,6 +1908,273 @@
         ],
         "title": "DatasetStatus"
       },
+      "DcfInput": {
+        "properties": {
+          "fcf_base_kind": {
+            "type": "string",
+            "enum": [
+              "ttm",
+              "avg3"
+            ],
+            "title": "Fcf Base Kind",
+            "description": "FCF base: últimos 12 meses o promedio de 3 años fiscales",
+            "default": "ttm"
+          },
+          "growth_high": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -0.5,
+            "title": "Growth High",
+            "description": "Crecimiento anual de la etapa 1"
+          },
+          "years_high": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Years High"
+          },
+          "years_fade": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Years Fade",
+            "description": "Años de convergencia al terminal"
+          },
+          "terminal_growth": {
+            "type": "number",
+            "maximum": 0.06,
+            "minimum": -0.02,
+            "title": "Terminal Growth"
+          },
+          "risk_free": {
+            "type": "number",
+            "maximum": 0.2,
+            "minimum": 0.0,
+            "title": "Risk Free"
+          },
+          "beta": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": -1.0,
+            "title": "Beta"
+          },
+          "equity_risk_premium": {
+            "type": "number",
+            "maximum": 0.2,
+            "minimum": 0.0,
+            "title": "Equity Risk Premium"
+          },
+          "cost_of_debt": {
+            "type": "number",
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Cost Of Debt"
+          },
+          "tax_rate": {
+            "type": "number",
+            "maximum": 0.6,
+            "minimum": 0.0,
+            "title": "Tax Rate"
+          },
+          "ddm_growth": {
+            "type": "number",
+            "maximum": 0.15,
+            "minimum": -0.05,
+            "title": "Ddm Growth"
+          },
+          "wacc_override": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.3,
+                "minimum": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wacc Override",
+            "description": "WACC manual; null = calculado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "growth_high",
+          "years_high",
+          "years_fade",
+          "terminal_growth",
+          "risk_free",
+          "beta",
+          "equity_risk_premium",
+          "cost_of_debt",
+          "tax_rate",
+          "ddm_growth"
+        ],
+        "title": "DcfInput",
+        "description": "Supuestos editables de la valoración (tasas en fracción: 0.08 = 8 %)."
+      },
+      "DcfOut": {
+        "properties": {
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "fcf_base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fcf Base"
+          },
+          "cost_of_equity": {
+            "type": "number",
+            "title": "Cost Of Equity"
+          },
+          "wacc": {
+            "type": "number",
+            "title": "Wacc"
+          },
+          "equity_weight": {
+            "type": "number",
+            "title": "Equity Weight",
+            "description": "E / (D + E) a valor de mercado"
+          },
+          "per_share": {
+            "$ref": "#/components/schemas/MetricOut"
+          },
+          "upside": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upside",
+            "description": "Valor / precio − 1"
+          },
+          "margin_of_safety": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Of Safety",
+            "description": "(Valor − precio) / valor"
+          },
+          "enterprise_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise Value"
+          },
+          "equity_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equity Value"
+          },
+          "terminal_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminal Value"
+          },
+          "pv_terminal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Terminal"
+          },
+          "terminal_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminal Share",
+            "description": "Parte del EV que aporta el valor terminal"
+          },
+          "projection": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectionOut"
+            },
+            "type": "array",
+            "title": "Projection"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/SensitivityOut"
+          },
+          "implied_growth": {
+            "$ref": "#/components/schemas/MetricOut",
+            "description": "DCF inverso: crecimiento implícito en el precio"
+          },
+          "ddm": {
+            "$ref": "#/components/schemas/MetricOut"
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/RangeOut"
+            },
+            "type": "array",
+            "title": "Ranges",
+            "description": "Rangos del DCF y el DDM para el football field"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price",
+          "fcf_base",
+          "cost_of_equity",
+          "wacc",
+          "equity_weight",
+          "per_share",
+          "upside",
+          "margin_of_safety",
+          "enterprise_value",
+          "equity_value",
+          "terminal_value",
+          "pv_terminal",
+          "terminal_share",
+          "projection",
+          "sensitivity",
+          "implied_growth",
+          "ddm",
+          "ranges"
+        ],
+        "title": "DcfOut"
+      },
       "DrawdownOut": {
         "properties": {
           "value": {
@@ -1728,6 +2229,37 @@
           "recovery_days"
         ],
         "title": "DrawdownOut"
+      },
+      "FcfPoint": {
+        "properties": {
+          "fiscal_year": {
+            "type": "integer",
+            "title": "Fiscal Year"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fiscal_year",
+          "period_end",
+          "value"
+        ],
+        "title": "FcfPoint"
       },
       "FieldGroupOut": {
         "properties": {
@@ -2060,6 +2592,42 @@
           "entries"
         ],
         "title": "GlossarySectionOut"
+      },
+      "GrahamOut": {
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/MetricOut"
+          },
+          "eps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps"
+          },
+          "bvps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bvps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "eps",
+          "bvps"
+        ],
+        "title": "GrahamOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2438,6 +3006,102 @@
           "months"
         ],
         "title": "MonthlyRow"
+      },
+      "MultipleOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "mean_5y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean 5Y"
+          },
+          "median_5y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median 5Y"
+          },
+          "mean_10y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean 10Y"
+          },
+          "median_10y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median 10Y"
+          },
+          "points_10y": {
+            "type": "integer",
+            "title": "Points 10Y"
+          },
+          "implied_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implied Price",
+            "description": "Precio si volviera a la mediana"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "current",
+          "mean_5y",
+          "median_5y",
+          "mean_10y",
+          "median_10y",
+          "points_10y",
+          "implied_price"
+        ],
+        "title": "MultipleOut"
       },
       "PeriodOut": {
         "properties": {
@@ -2824,6 +3488,39 @@
         ],
         "title": "PriceSeriesOut"
       },
+      "ProjectionOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "growth": {
+            "type": "number",
+            "title": "Growth"
+          },
+          "fcf": {
+            "type": "number",
+            "title": "Fcf"
+          },
+          "discount_factor": {
+            "type": "number",
+            "title": "Discount Factor"
+          },
+          "present_value": {
+            "type": "number",
+            "title": "Present Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "growth",
+          "fcf",
+          "discount_factor",
+          "present_value"
+        ],
+        "title": "ProjectionOut"
+      },
       "ProviderStatus": {
         "properties": {
           "name": {
@@ -2979,6 +3676,34 @@
         ],
         "title": "RangeFilter",
         "description": "Valor entre `min` y `max` (inclusive). Un valor N/A no cumple."
+      },
+      "RangeOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "low",
+          "high"
+        ],
+        "title": "RangeOut"
       },
       "RatioGroupOut": {
         "properties": {
@@ -3567,6 +4292,85 @@
         ],
         "title": "SavedScreenOut"
       },
+      "ScenarioIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "assumptions": {
+            "$ref": "#/components/schemas/DcfInput"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "assumptions"
+        ],
+        "title": "ScenarioIn"
+      },
+      "ScenarioOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "assumptions": {
+            "$ref": "#/components/schemas/DcfInput"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price",
+            "description": "Precio al guardar el escenario"
+          },
+          "per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Share"
+          },
+          "upside": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upside"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "assumptions",
+          "id",
+          "created_at",
+          "price",
+          "per_share",
+          "upside"
+        ],
+        "title": "ScenarioOut"
+      },
       "ScorePoint": {
         "properties": {
           "fiscal_year": {
@@ -3814,6 +4618,49 @@
           "cik"
         ],
         "title": "SearchResult"
+      },
+      "SensitivityOut": {
+        "properties": {
+          "waccs": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Waccs"
+          },
+          "growths": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Growths"
+          },
+          "values": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Valor por acción: fila WACC, columna g"
+          }
+        },
+        "type": "object",
+        "required": [
+          "waccs",
+          "growths",
+          "values"
+        ],
+        "title": "SensitivityOut"
       },
       "SeriesOut": {
         "properties": {
@@ -4187,6 +5034,235 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValuationOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "financial_company": {
+            "type": "boolean",
+            "title": "Financial Company"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End",
+            "description": "Cierre del último TTM usado"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "net_debt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Debt"
+          },
+          "total_debt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Debt"
+          },
+          "market_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Cap"
+          },
+          "fcf_ttm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fcf Ttm"
+          },
+          "fcf_avg3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fcf Avg3"
+          },
+          "defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DcfInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "description": "Origen de cada supuesto precargado"
+          },
+          "dcf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DcfOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "multiples": {
+            "items": {
+              "$ref": "#/components/schemas/MultipleOut"
+            },
+            "type": "array",
+            "title": "Multiples"
+          },
+          "graham": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrahamOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/RangeOut"
+            },
+            "type": "array",
+            "title": "Ranges",
+            "description": "Múltiplos (p25–p75), Graham y 52 semanas"
+          },
+          "fcf_history": {
+            "items": {
+              "$ref": "#/components/schemas/FcfPoint"
+            },
+            "type": "array",
+            "title": "Fcf History"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "available",
+          "note",
+          "financial_company",
+          "price",
+          "price_date",
+          "period_end",
+          "shares",
+          "net_debt",
+          "total_debt",
+          "market_cap",
+          "fcf_ttm",
+          "fcf_avg3",
+          "defaults",
+          "notes",
+          "dcf",
+          "multiples",
+          "graham",
+          "ranges",
+          "fcf_history",
+          "sources",
+          "warnings"
+        ],
+        "title": "ValuationOut"
       },
       "WatchlistAdd": {
         "properties": {

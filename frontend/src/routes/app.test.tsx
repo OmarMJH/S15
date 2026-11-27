@@ -63,7 +63,11 @@ describe('ficha de empresa', () => {
       'href',
       '/empresa/DEMO/financieros',
     )
-    expect(within(nav).getByText(/Valoración/)).toHaveAttribute('aria-disabled', 'true')
+    expect(within(nav).getByRole('link', { name: 'Valoración' })).toHaveAttribute(
+      'href',
+      '/empresa/DEMO/valoracion',
+    )
+    expect(within(nav).getByText(/Pares/)).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('la ruta de empresa sin pestaña redirige al resumen', async () => {

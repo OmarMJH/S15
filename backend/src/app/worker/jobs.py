@@ -2,8 +2,8 @@
 
 - `filings` (diario, 07:00): revisa en la SEC si hay 10-Q/10-K nuevos de la lista de interés.
   `companyfacts` solo se descarga si hay filing nuevo.
-- `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista y del benchmark, tasa libre
-  de riesgo y snapshot de la lista.
+- `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista y del benchmark, tasas libres
+  de riesgo (DTB3 y DGS10) y snapshot de la lista.
 - `mantenimiento` (domingos, 03:00): limpieza de datos vencidos. El respaldo automático
   (`pg_dump`) sigue pendiente: la imagen no trae el cliente de Postgres 18; mientras tanto,
   `make backup`.
@@ -24,7 +24,7 @@ from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
 from app.services import company_data as cd
 from app.services.fundamentals import refresh_fundamentals
-from app.services.macro import RISK_FREE_SHORT, refresh_series
+from app.services.macro import RISK_FREE_LONG, RISK_FREE_SHORT, refresh_series
 from app.services.retention import cleanup
 from app.services.snapshot import refresh_snapshots
 from app.services.watchlist import watchlist_instruments
@@ -82,12 +82,14 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
             stats["updated"] += 1
             _refresh_split(session, providers, inst)
 
-    # La API también la refresca al abrir Riesgo; si ya se hizo después del horario, basta.
-    if cd.risk_free_checked_since(session, ctx.slot):
-        stats["fresh"] += 1
-    else:
+    # La API también las refresca al abrir Riesgo o Valoración; si ya se hizo después del
+    # horario, basta.
+    for series in (RISK_FREE_SHORT, RISK_FREE_LONG):
+        if cd.risk_free_checked_since(session, ctx.slot, series):
+            stats["fresh"] += 1
+            continue
         try:
-            refresh_series(session, providers.macro, RISK_FREE_SHORT)
+            refresh_series(session, providers.macro, series)
             session.commit()
             stats["updated"] += 1
         except AllProvidersFailed as exc:
@@ -96,7 +98,7 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
                 stats["not_configured"] += 1
             else:
                 stats["failed"] += 1
-                errors.append(f"{RISK_FREE_SHORT}: {cd.describe_failure(exc)}")
+                errors.append(f"{series}: {cd.describe_failure(exc)}")
 
     stats["snapshots"] = refresh_snapshots(session, watchlist_instruments(session))
     session.commit()

@@ -18,6 +18,10 @@ make up                   # construye y levanta db, api y worker
 La app queda en <http://localhost:8000> y la documentación de la API en <http://localhost:8000/api/docs>.
 Docker arranca junto con WSL; si WSL estuvo cerrado a la hora de un job, el worker lo corre al arrancar, una sola vez aunque se hayan perdido varios horarios. El historial queda en la tabla `job_runs`.
 
+### Valoración
+
+La pestaña **Valoración** de la ficha calcula un DCF con supuestos precargados (cada uno dice de dónde sale y se puede editar), su sensibilidad al WACC y al crecimiento terminal, el crecimiento implícito en el precio, múltiplos históricos, Graham y DDM, y los resume en un football field. Los supuestos se guardan como escenarios. Con `FRED_API_KEY` la tasa libre de riesgo sale del Treasury a 10 años; sin ella se usa 4 % de referencia.
+
 ### Lista de interés y jobs
 
 En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas; en la ficha, el botón «Agregar a la lista» hace lo mismo. Los tickers de la lista se actualizan solos (horarios de Nueva York):

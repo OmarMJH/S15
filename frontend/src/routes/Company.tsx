@@ -14,8 +14,8 @@ const TABS: { slug: string | null; label: string }[] = [
   { slug: 'grafica', label: 'Gráfica' },
   { slug: 'financieros', label: 'Financieros' },
   { slug: 'ratios', label: 'Ratios' },
+  { slug: 'valoracion', label: 'Valoración' },
   { slug: 'riesgo', label: 'Riesgo' },
-  { slug: null, label: 'Valoración' },
   { slug: null, label: 'Pares' },
   { slug: null, label: 'Analistas e insiders' },
 ]

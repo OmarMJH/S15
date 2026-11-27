@@ -140,6 +140,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Valoración intrínseca (módulo G) */
+        get: operations["valuation_api_companies__ticker__valuation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/valuation/dcf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recalcula el DCF con supuestos */
+        post: operations["recalculate_api_companies__ticker__valuation_dcf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/valuation/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Escenarios guardados */
+        get: operations["list_scenarios_api_companies__ticker__valuation_scenarios_get"];
+        put?: never;
+        /** Guarda los supuestos y el resultado actual */
+        post: operations["create_scenario_api_companies__ticker__valuation_scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/valuation/scenarios/{scenario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borra un escenario */
+        delete: operations["delete_scenario_api_companies__ticker__valuation_scenarios__scenario_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-status": {
         parameters: {
             query?: never;
@@ -508,6 +577,101 @@ export interface components {
             /** Source */
             source: string | null;
         };
+        /**
+         * DcfInput
+         * @description Supuestos editables de la valoración (tasas en fracción: 0.08 = 8 %).
+         */
+        DcfInput: {
+            /**
+             * Fcf Base Kind
+             * @description FCF base: últimos 12 meses o promedio de 3 años fiscales
+             * @default ttm
+             * @enum {string}
+             */
+            fcf_base_kind: "ttm" | "avg3";
+            /**
+             * Growth High
+             * @description Crecimiento anual de la etapa 1
+             */
+            growth_high: number;
+            /** Years High */
+            years_high: number;
+            /**
+             * Years Fade
+             * @description Años de convergencia al terminal
+             */
+            years_fade: number;
+            /** Terminal Growth */
+            terminal_growth: number;
+            /** Risk Free */
+            risk_free: number;
+            /** Beta */
+            beta: number;
+            /** Equity Risk Premium */
+            equity_risk_premium: number;
+            /** Cost Of Debt */
+            cost_of_debt: number;
+            /** Tax Rate */
+            tax_rate: number;
+            /** Ddm Growth */
+            ddm_growth: number;
+            /**
+             * Wacc Override
+             * @description WACC manual; null = calculado
+             */
+            wacc_override?: number | null;
+        };
+        /** DcfOut */
+        DcfOut: {
+            /** Price */
+            price: number;
+            /** Fcf Base */
+            fcf_base: number | null;
+            /** Cost Of Equity */
+            cost_of_equity: number;
+            /** Wacc */
+            wacc: number;
+            /**
+             * Equity Weight
+             * @description E / (D + E) a valor de mercado
+             */
+            equity_weight: number;
+            per_share: components["schemas"]["MetricOut"];
+            /**
+             * Upside
+             * @description Valor / precio − 1
+             */
+            upside: number | null;
+            /**
+             * Margin Of Safety
+             * @description (Valor − precio) / valor
+             */
+            margin_of_safety: number | null;
+            /** Enterprise Value */
+            enterprise_value: number | null;
+            /** Equity Value */
+            equity_value: number | null;
+            /** Terminal Value */
+            terminal_value: number | null;
+            /** Pv Terminal */
+            pv_terminal: number | null;
+            /**
+             * Terminal Share
+             * @description Parte del EV que aporta el valor terminal
+             */
+            terminal_share: number | null;
+            /** Projection */
+            projection: components["schemas"]["ProjectionOut"][];
+            sensitivity: components["schemas"]["SensitivityOut"];
+            /** @description DCF inverso: crecimiento implícito en el precio */
+            implied_growth: components["schemas"]["MetricOut"];
+            ddm: components["schemas"]["MetricOut"];
+            /**
+             * Ranges
+             * @description Rangos del DCF y el DDM para el football field
+             */
+            ranges: components["schemas"]["RangeOut"][];
+        };
         /** DrawdownOut */
         DrawdownOut: {
             /** Value */
@@ -528,6 +692,18 @@ export interface components {
             duration_days: number;
             /** Recovery Days */
             recovery_days: number | null;
+        };
+        /** FcfPoint */
+        FcfPoint: {
+            /** Fiscal Year */
+            fiscal_year: number;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Value */
+            value: number | null;
         };
         /** FieldGroupOut */
         FieldGroupOut: {
@@ -659,6 +835,14 @@ export interface components {
             where: string[];
             /** Entries */
             entries: components["schemas"]["GlossaryEntryOut"][];
+        };
+        /** GrahamOut */
+        GrahamOut: {
+            value: components["schemas"]["MetricOut"];
+            /** Eps */
+            eps: number | null;
+            /** Bvps */
+            bvps: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -803,6 +987,30 @@ export interface components {
             /** Months */
             months: (number | null)[];
         };
+        /** MultipleOut */
+        MultipleOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Current */
+            current: number | null;
+            /** Mean 5Y */
+            mean_5y: number | null;
+            /** Median 5Y */
+            median_5y: number | null;
+            /** Mean 10Y */
+            mean_10y: number | null;
+            /** Median 10Y */
+            median_10y: number | null;
+            /** Points 10Y */
+            points_10y: number;
+            /**
+             * Implied Price
+             * @description Precio si volviera a la mediana
+             */
+            implied_price: number | null;
+        };
         /** PeriodOut */
         PeriodOut: {
             /** Label */
@@ -930,6 +1138,19 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** ProjectionOut */
+        ProjectionOut: {
+            /** Year */
+            year: number;
+            /** Growth */
+            growth: number;
+            /** Fcf */
+            fcf: number;
+            /** Discount Factor */
+            discount_factor: number;
+            /** Present Value */
+            present_value: number;
+        };
         /** ProviderStatus */
         ProviderStatus: {
             /** Name */
@@ -974,6 +1195,17 @@ export interface components {
             min?: number | null;
             /** Max */
             max?: number | null;
+        };
+        /** RangeOut */
+        RangeOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
         };
         /** RatioGroupOut */
         RatioGroupOut: {
@@ -1146,6 +1378,34 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ScenarioIn */
+        ScenarioIn: {
+            /** Name */
+            name: string;
+            assumptions: components["schemas"]["DcfInput"];
+        };
+        /** ScenarioOut */
+        ScenarioOut: {
+            /** Name */
+            name: string;
+            assumptions: components["schemas"]["DcfInput"];
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Price
+             * @description Precio al guardar el escenario
+             */
+            price: number;
+            /** Per Share */
+            per_share: number | null;
+            /** Upside */
+            upside: number | null;
+        };
         /** ScorePoint */
         ScorePoint: {
             /** Fiscal Year */
@@ -1219,6 +1479,18 @@ export interface components {
             exchange: string | null;
             /** Cik */
             cik: number | null;
+        };
+        /** SensitivityOut */
+        SensitivityOut: {
+            /** Waccs */
+            waccs: number[];
+            /** Growths */
+            growths: number[];
+            /**
+             * Values
+             * @description Valor por acción: fila WACC, columna g
+             */
+            values: (number | null)[][];
         };
         /** SeriesOut */
         SeriesOut: {
@@ -1339,6 +1611,61 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValuationOut */
+        ValuationOut: {
+            /** Ticker */
+            ticker: string;
+            /** Available */
+            available: boolean;
+            /** Note */
+            note: string | null;
+            /** Financial Company */
+            financial_company: boolean;
+            /** Price */
+            price: number | null;
+            /** Price Date */
+            price_date: string | null;
+            /**
+             * Period End
+             * @description Cierre del último TTM usado
+             */
+            period_end: string | null;
+            /** Shares */
+            shares: number | null;
+            /** Net Debt */
+            net_debt: number | null;
+            /** Total Debt */
+            total_debt: number | null;
+            /** Market Cap */
+            market_cap: number | null;
+            /** Fcf Ttm */
+            fcf_ttm: number | null;
+            /** Fcf Avg3 */
+            fcf_avg3: number | null;
+            defaults: components["schemas"]["DcfInput"] | null;
+            /**
+             * Notes
+             * @description Origen de cada supuesto precargado
+             */
+            notes: {
+                [key: string]: string;
+            };
+            dcf: components["schemas"]["DcfOut"] | null;
+            /** Multiples */
+            multiples: components["schemas"]["MultipleOut"][];
+            graham: components["schemas"]["GrahamOut"] | null;
+            /**
+             * Ranges
+             * @description Múltiplos (p25–p75), Graham y 52 semanas
+             */
+            ranges: components["schemas"]["RangeOut"][];
+            /** Fcf History */
+            fcf_history: components["schemas"]["FcfPoint"][];
+            /** Sources */
+            sources: components["schemas"]["SourceInfo"][];
+            /** Warnings */
+            warnings: string[];
         };
         /** WatchlistAdd */
         WatchlistAdd: {
@@ -1699,6 +2026,168 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScoresOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    valuation_api_companies__ticker__valuation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValuationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recalculate_api_companies__ticker__valuation_dcf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DcfInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DcfOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scenarios_api_companies__ticker__valuation_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_scenario_api_companies__ticker__valuation_scenarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_scenario_api_companies__ticker__valuation_scenarios__scenario_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

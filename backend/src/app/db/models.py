@@ -417,6 +417,24 @@ class SavedScreen(Base):
     updated_at: Mapped[datetime] = _loaded_at()
 
 
+class DcfScenario(Base):
+    """Escenario guardado de la valoración: supuestos y resultado al guardarlo (PLAN.md 1.9)."""
+
+    __tablename__ = "dcf_scenarios"
+    __table_args__ = (
+        UniqueConstraint("instrument_id", "name", name="uq_dcf_scenarios_instrument_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    assumptions: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _loaded_at()
+
+
 class MetricsSnapshot(Base):
     """Foto diaria de cada ticker de la lista: último valor de cada métrica y señal.
 

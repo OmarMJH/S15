@@ -7,6 +7,7 @@ import { FinancialsTab } from './routes/company/FinancialsTab'
 import { RatiosTab } from './routes/company/RatiosTab'
 import { RiskTab } from './routes/company/RiskTab'
 import { SummaryTab } from './routes/company/SummaryTab'
+import { ValuationTab } from './routes/company/ValuationTab'
 import { DataStatus } from './routes/DataStatus'
 import { Glossary } from './routes/Glossary'
 import { Home, NotFound } from './routes/Home'
@@ -28,6 +29,7 @@ export const routes: RouteObject[] = [
           { path: 'grafica', element: <ChartTab /> },
           { path: 'financieros', element: <FinancialsTab /> },
           { path: 'ratios', element: <RatiosTab /> },
+          { path: 'valoracion', element: <ValuationTab /> },
           { path: 'riesgo', element: <RiskTab /> },
           { path: '*', element: <Navigate to="resumen" replace /> },
         ],

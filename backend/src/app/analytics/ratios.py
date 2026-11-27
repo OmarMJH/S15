@@ -118,6 +118,11 @@ def _derived(values: Values, key: str) -> float | None:
     return None
 
 
+def derived(values: Values, key: str) -> float | None:
+    """Concepto reportado o derivado de sus componentes (EBITDA, FCF, deuda total…)."""
+    return _derived(values, key)
+
+
 def effective_tax_rate(income_tax: float | None, pretax_income: float | None) -> Metric:
     """Tasa efectiva acotada a [0, 1]. N/A con utilidad antes de impuestos ≤ 0."""
     m = ratio(income_tax, pretax_income, positive_den="utilidad antes de impuestos ≤ 0")

@@ -257,23 +257,27 @@ def ensure_fundamentals(
     return FundamentalsStatus(True, None, warnings)
 
 
-def risk_free_checked_since(session: Session, since: datetime) -> bool:
-    """La tasa libre de riesgo se descargó con éxito a partir de `since`."""
-    fresh = freshness.get_freshness(session, None, f"macro:{RISK_FREE_SHORT}")
+def risk_free_checked_since(
+    session: Session, since: datetime, series: str = RISK_FREE_SHORT
+) -> bool:
+    """La serie de FRED se descargó con éxito a partir de `since`."""
+    fresh = freshness.get_freshness(session, None, f"macro:{series}")
     return bool(fresh and fresh.last_success_at and fresh.last_success_at > since)
 
 
-def ensure_risk_free(session: Session, providers: Providers, now: datetime) -> list[str]:
-    """Tasa libre de riesgo (DTB3) al día. Sin ella, Sharpe y Sortino usan R_f = 0."""
-    if risk_free_checked_since(session, now - MACRO_MAX_AGE):
+def ensure_risk_free(
+    session: Session, providers: Providers, now: datetime, series: str = RISK_FREE_SHORT
+) -> list[str]:
+    """Tasa libre de riesgo al día: DTB3 (Sharpe y Sortino) o DGS10 (CAPM y DCF)."""
+    if risk_free_checked_since(session, now - MACRO_MAX_AGE, series):
         return []
     try:
-        refresh_series(session, providers.macro, RISK_FREE_SHORT)
+        refresh_series(session, providers.macro, series)
         session.commit()
         return []
     except AllProvidersFailed as exc:
         session.commit()
-        return [f"Sin tasa libre de riesgo actualizada ({describe_failure(exc)})"]
+        return [f"Sin tasa libre de riesgo ({series}) actualizada: {describe_failure(exc)}"]
 
 
 def prices_as_of(session: Session, inst: Instrument) -> datetime | None:

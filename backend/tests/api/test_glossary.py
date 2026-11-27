@@ -40,6 +40,35 @@ def test_cubre_los_campos_de_la_lista() -> None:
     assert "sector" in keys
 
 
+# Datos de la pestaña Valoración que enlazan al glosario.
+VALUATION_KEYS = {
+    "dcf_per_share",
+    "upside",
+    "margin_of_safety",
+    "implied_growth",
+    "wacc",
+    "cost_of_equity",
+    "cost_of_debt",
+    "terminal_growth",
+    "growth_high",
+    "fcf_base",
+    "risk_free",
+    "equity_risk_premium",
+    "tax_rate",
+    "ddm_growth",
+    "graham_number",
+    "ddm",
+    "multiples",
+    "football_field",
+    "sensitivity",
+    "scenarios",
+}
+
+
+def test_cubre_la_valoracion() -> None:
+    assert VALUATION_KEYS - covered(load_glossary()) == set()
+
+
 def test_partidas_reportadas_traen_sus_tags_xbrl() -> None:
     glossary = load_glossary()
     entries = {key: e for s in glossary.sections for e in s.entries for key in e.keys}

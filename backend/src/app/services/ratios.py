@@ -62,3 +62,32 @@ def current_ratios(
         stored = current_fund.get(key) or latest_fy.get(key)
         out[key] = Metric(stored.value, stored.na_reason) if stored else Metric.na("faltan datos")
     return out
+
+
+def valuation_history(
+    ttm: FinancialTable,
+    prices: pd.DataFrame,
+    dividends: pd.Series,
+    financial: bool,
+    since: date,
+) -> dict[str, list[tuple[date, float | None]]]:
+    """Múltiplos al cierre de cada trimestre: precio de ese día ÷ métrica TTM vigente."""
+    out: dict[str, list[tuple[date, float | None]]] = {k: [] for k in VALUATION_KEYS}
+    for p in ttm.periods:
+        if p.period_end < since:
+            continue
+        price = price_on(prices, p.period_end)
+        if price is None:
+            continue
+        values = ttm.at(p.period_end)
+        val = valuation_metrics(
+            price=price,
+            shares=values.get("diluted_shares"),
+            ttm=values,
+            balance=values,
+            dps_ttm=dps_ttm(dividends, pd.Timestamp(p.period_end)),
+            financial_company=financial,
+        )
+        for key in VALUATION_KEYS:
+            out[key].append((p.period_end, val[key].value))
+    return out

@@ -1,6 +1,7 @@
 import type {
   CompanySummary,
   DataStatus,
+  DcfOut,
   Financials,
   Glossary,
   Jobs,
@@ -8,6 +9,7 @@ import type {
   Ratios,
   Scores,
   ScreenerMeta,
+  Valuation,
   Watchlist,
   WatchlistItem,
 } from '../api/client'
@@ -438,4 +440,107 @@ export const scores: Scores = {
   },
   sources: [],
   warnings: [],
+}
+
+const dcfOut: DcfOut = {
+  price: 100,
+  fcf_base: 120_000_000,
+  cost_of_equity: 0.09,
+  wacc: 0.085,
+  equity_weight: 0.9,
+  per_share: { value: 125, na_reason: null },
+  upside: 0.25,
+  margin_of_safety: 0.2,
+  enterprise_value: 1_400_000_000,
+  equity_value: 1_250_000_000,
+  terminal_value: 2_000_000_000,
+  pv_terminal: 900_000_000,
+  terminal_share: 0.64,
+  projection: [
+    { year: 1, growth: 0.1, fcf: 132_000_000, discount_factor: 0.9217, present_value: 121_660_000 },
+    {
+      year: 2,
+      growth: 0.06,
+      fcf: 139_920_000,
+      discount_factor: 0.8495,
+      present_value: 118_860_000,
+    },
+  ],
+  sensitivity: {
+    waccs: [0.075, 0.085, 0.095],
+    growths: [0.02, 0.025, 0.03],
+    values: [
+      [130, 140, 150],
+      [115, 125, 135],
+      [100, 108, null],
+    ],
+  },
+  implied_growth: { value: 0.052, na_reason: null },
+  ddm: { value: 60, na_reason: null },
+  ranges: [{ key: 'dcf', label: 'DCF', low: 108, high: 140 }],
+}
+
+export const valuation: Valuation = {
+  ticker: 'DEMO',
+  available: true,
+  note: null,
+  financial_company: false,
+  price: 100,
+  price_date: '2025-03-03',
+  period_end: '2024-12-31',
+  shares: 10_000_000,
+  net_debt: 150_000_000,
+  total_debt: 300_000_000,
+  market_cap: 1_000_000_000,
+  fcf_ttm: 120_000_000,
+  fcf_avg3: null,
+  defaults: {
+    fcf_base_kind: 'ttm',
+    growth_high: 0.1,
+    years_high: 5,
+    years_fade: 5,
+    terminal_growth: 0.025,
+    risk_free: 0.04,
+    beta: 1.0,
+    equity_risk_premium: 0.05,
+    cost_of_debt: 0.05,
+    tax_rate: 0.21,
+    ddm_growth: 0.03,
+    wacc_override: null,
+  },
+  notes: {
+    risk_free: 'Sin la serie DGS10 de FRED (falta FRED_API_KEY): se usa 4.0 % como referencia.',
+    growth_high: 'CAGR de ingresos de 5 años (10.0%), acotado a 0–15 %.',
+  },
+  dcf: dcfOut,
+  multiples: [
+    {
+      key: 'pe',
+      label: 'P/E',
+      current: 20,
+      mean_5y: 18,
+      median_5y: 17.5,
+      mean_10y: 16,
+      median_10y: 15,
+      points_10y: 40,
+      implied_price: 75,
+    },
+  ],
+  graham: { value: { value: 80, na_reason: null }, eps: 5, bvps: 56.9 },
+  ranges: [
+    { key: 'graham', label: 'Graham', low: 80, high: 80 },
+    { key: 'range_52w', label: 'Rango 52 semanas', low: 85, high: 120 },
+  ],
+  fcf_history: [
+    { fiscal_year: 2023, period_end: '2023-12-31', value: 100_000_000 },
+    { fiscal_year: 2024, period_end: '2024-12-31', value: 120_000_000 },
+  ],
+  sources: [],
+  warnings: [],
+}
+
+export const recalculated: DcfOut = {
+  ...dcfOut,
+  per_share: { value: 150, na_reason: null },
+  upside: 0.5,
 }

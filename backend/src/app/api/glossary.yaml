@@ -773,6 +773,149 @@ sections:
           - "empresa financiera: no aplica a bancos ni aseguradoras"
         keys: [altman_z, altman_zone]
 
+  # --- Valoración intrínseca ---------------------------------------------------------------
+  - key: valoracion-intrinseca
+    label: Valoración intrínseca
+    where: [Valoración]
+    intro: >-
+      Cuánto valdría la acción según sus flujos, dividendos o múltiplos históricos. Todos los
+      supuestos se pueden editar; los precargados indican de dónde salen. Son estimaciones, no
+      recomendaciones: un cambio pequeño en el WACC o en g mueve mucho el resultado.
+    entries:
+      - id: dcf
+        term: DCF (flujo libre descontado)
+        aliases: [valor intrínseco, discounted cash flow, flujo descontado]
+        summary: >-
+          Valor de la empresa como la suma de sus flujos libres futuros traídos a hoy con el
+          WACC, más un valor terminal.
+        formula: "EV = Σ FCF_t / (1 + WACC)^t + VT / (1 + WACC)^n · Valor por acción = (EV − deuda neta) / acciones diluidas"
+        details: >-
+          FCF base: el de los últimos 12 meses o el promedio de los últimos 3 años fiscales.
+          Etapa 1: crece al ritmo elegido (precargado: promedio del CAGR de ingresos de 3 y 5
+          años, acotado a 0–15 %; promediar amortigua años base atípicos como 2020). Después converge en línea recta al crecimiento terminal durante los años de
+          convergencia. Deuda neta = deuda total − efectivo e inversiones de corto plazo.
+        reading: >-
+          Upside = valor / precio − 1. Si el valor terminal aporta la mayor parte del EV, el
+          resultado depende sobre todo de g y del WACC.
+        na:
+          - "FCF base ≤ 0"
+          - "WACC ≤ crecimiento terminal"
+          - "empresa financiera: su flujo libre no mide la caja del negocio"
+        keys: [dcf_per_share, upside, fcf_base, growth_high]
+
+      - id: valor-terminal
+        term: Valor terminal (Gordon)
+        aliases: [VT, terminal value, crecimiento terminal, g]
+        summary: >-
+          Valor de todos los flujos después del último año proyectado, suponiendo que crecen
+          para siempre a una tasa g constante.
+        formula: "VT = FCF_n × (1 + g) / (WACC − g)"
+        reading: "g debe ser menor o igual al crecimiento nominal de largo plazo de la economía (~2–3 %)."
+        keys: [terminal_growth, terminal_share]
+
+      - id: wacc
+        term: WACC (costo promedio del capital)
+        aliases: [costo de capital, tasa de descuento, CAPM, Ke, Kd]
+        summary: >-
+          Rendimiento mínimo que exigen accionistas y acreedores, ponderado por su peso a valor
+          de mercado. Es la tasa con la que se descuentan los flujos.
+        formula: "WACC = E/(D+E) · Ke + D/(D+E) · Kd · (1 − t) · Ke = R_f + β × prima de riesgo"
+        details: >-
+          R_f: Treasury a 10 años (FRED DGS10); sin FRED_API_KEY se usa 4 % de referencia. β:
+          5 años semanal contra SPY, ajustada hacia 1 con Blume (2/3 β + 1/3), porque las
+          betas extremas tienden a regresar al promedio. Prima de riesgo de mercado: 5 % (Damodaran, 4.5–5.5 %). Kd:
+          gasto por intereses TTM / deuda promedio del último año (sin intereses: R_f + 1 %).
+          t: tasa efectiva TTM (sin ella, 21 %). E: market cap; D: deuda total.
+        keys: [wacc, cost_of_equity, cost_of_debt, risk_free, equity_risk_premium, tax_rate]
+
+      - id: dcf-inverso
+        term: DCF inverso (crecimiento implícito)
+        aliases: [reverse DCF, crecimiento implícito, expectativas]
+        summary: >-
+          El crecimiento de la etapa 1 con el que el DCF da exactamente el precio actual: lo que
+          el mercado ya descuenta.
+        details: >-
+          Se busca entre −50 % y +100 % anual con los demás supuestos fijos (bisección). Si es
+          mucho mayor que el crecimiento histórico, el precio exige un desempeño excepcional.
+        na: ["el precio implica un crecimiento fuera de −50 % a +100 % anual", "el DCF no aplica"]
+        keys: [implied_growth]
+
+      - id: sensibilidad-dcf
+        term: Sensibilidad WACC × g
+        aliases: [tabla de sensibilidad, heatmap]
+        summary: >-
+          Valor por acción del DCF para varias combinaciones de WACC (±2 puntos) y crecimiento
+          terminal (±1 punto) alrededor de los supuestos elegidos.
+        reading: >-
+          El color compara cada valor con el precio actual: azul arriba, rojo abajo. El rango
+          del DCF en el football field usa WACC ±1 punto y g ±0.5 puntos.
+        keys: [sensitivity]
+
+      - id: margen-seguridad
+        term: Margen de seguridad
+        aliases: [margin of safety, descuento]
+        summary: >-
+          Qué tan por debajo del valor intrínseco está el precio.
+        formula: "(Valor intrínseco − precio) / valor intrínseco"
+        reading: "Graham pedía al menos 30 % para absorber errores de estimación."
+        na: ["valor intrínseco ≤ 0"]
+        keys: [margin_of_safety]
+
+      - id: multiplos-historicos
+        term: Múltiplos históricos
+        aliases: [reversión a la media, P/E histórico, valoración relativa]
+        summary: >-
+          P/E, EV/EBITDA y P/FCF actuales contra su propia media y mediana de 5 y 10 años, y el
+          precio si volvieran a la mediana.
+        formula: "Precio implícito: mediana P/E × EPS TTM · mediana P/FCF × FCF por acción · (mediana EV/EBITDA × EBITDA − deuda neta) / acciones"
+        details: >-
+          La historia usa los múltiplos al cierre de cada trimestre (como la pestaña Ratios). En
+          el football field, cada múltiplo va del cuartil 25 al 75 de 10 años.
+        na: ["menos de 4 trimestres con múltiplo válido", "métrica TTM ≤ 0"]
+        keys: [multiples]
+
+      - id: graham
+        term: Número de Graham
+        aliases: [Graham number, Benjamin Graham]
+        summary: >-
+          Precio máximo que Graham consideraba razonable para una empresa defensiva: combina
+          P/E ≤ 15 y P/B ≤ 1.5.
+        formula: "√(22.5 × EPS TTM × valor en libros por acción)"
+        na: ["EPS ≤ 0 o valor en libros ≤ 0"]
+        keys: [graham_number]
+
+      - id: ddm
+        term: DDM (modelo de dividendos de Gordon)
+        aliases: [dividend discount model, Gordon]
+        summary: >-
+          Valor de la acción como el dividendo del próximo año entre la diferencia del costo del
+          capital y el crecimiento del dividendo.
+        formula: "P = D₁ / (Ke − g) · D₁ = DPS TTM × (1 + g)"
+        details: >-
+          g precargado: CAGR del dividendo por acción de 5 años acotado a 0–5 %, y al menos un
+          punto debajo de Ke. Sirve para pagadoras de dividendos estables.
+        na: ["no paga dividendos", "Ke ≤ g"]
+        keys: [ddm, ddm_growth]
+
+      - id: football-field
+        term: Football field
+        aliases: [rango de valoración, resumen de métodos]
+        summary: >-
+          Barras con el rango de valor de cada método y una línea con el precio actual, para
+          ver en qué coinciden y en qué no.
+        details: >-
+          DCF: WACC ±1 punto y g ±0.5 puntos. DDM: g ±0.5 puntos. Múltiplos: del cuartil 25 al
+          75 de 10 años. Graham: un solo valor. Rango 52 semanas: mínimo y máximo del precio.
+        keys: [football_field]
+
+      - id: escenarios
+        term: Escenarios guardados
+        aliases: [escenario, supuestos guardados]
+        summary: >-
+          Supuestos con nombre (por ejemplo, "optimista" o "conservador") y el valor que daban
+          al guardarlos, para compararlos después.
+        keys: [scenarios]
+
   # --- Riesgo y rendimiento ---------------------------------------------------------------
   - key: riesgo
     label: Riesgo y rendimiento

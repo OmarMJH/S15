@@ -17,6 +17,7 @@ from app.api import (
     jobs,
     screener,
     search,
+    valuation,
     watchlist,
 )
 from app.core.config import get_settings
@@ -52,6 +53,7 @@ def create_app() -> FastAPI:
         health.router,
         search.router,
         companies.router,
+        valuation.router,
         data_status.router,
         glossary.router,
         watchlist.router,
