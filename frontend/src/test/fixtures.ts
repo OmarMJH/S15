@@ -1,4 +1,4 @@
-import type { CompanySummary, DataStatus, Financials, PriceSeries } from '../api/client'
+import type { CompanySummary, DataStatus, Financials, Glossary, PriceSeries } from '../api/client'
 
 export const summary: CompanySummary = {
   ticker: 'DEMO',
@@ -145,6 +145,65 @@ export const dataStatus: DataStatus = {
       check: 'salto_sin_split',
       details: { count: 1 },
       detected_at: '2026-11-23T07:20:00Z',
+    },
+  ],
+}
+
+const entry = {
+  aliases: [],
+  formula: null,
+  details: null,
+  reading: null,
+  na: [],
+  keys: [],
+  xbrl_tags: [],
+  xbrl_sum_of: [],
+}
+
+export const glossary: Glossary = {
+  sections: [
+    {
+      key: 'valoracion',
+      label: 'Valoración',
+      intro: 'Múltiplos al último cierre.',
+      where: ['Resumen', 'Ratios'],
+      entries: [
+        {
+          ...entry,
+          id: 'pe',
+          term: 'P/E (TTM)',
+          aliases: ['PER', 'precio utilidad'],
+          summary: 'Cuántos dólares se pagan por cada dólar de utilidad.',
+          formula: 'Precio / EPS diluido TTM',
+          na: ['EPS ≤ 0'],
+          keys: ['pe'],
+        },
+        {
+          ...entry,
+          id: 'market-cap',
+          term: 'Market cap',
+          summary: 'Valor de mercado de todas las acciones.',
+          formula: 'Precio × Acciones diluidas',
+          keys: ['market_cap'],
+        },
+      ],
+    },
+    {
+      key: 'income',
+      label: 'Estado de resultados',
+      intro: null,
+      where: ['Financieros'],
+      entries: [
+        {
+          ...entry,
+          id: 'ingresos',
+          term: 'Ingresos',
+          summary: 'Ventas totales del periodo.',
+          details: '`Revenues` va primero porque es el total.',
+          keys: ['revenue'],
+          xbrl_tags: ['Revenues', 'SalesRevenueNet'],
+        },
+      ],
     },
   ],
 }

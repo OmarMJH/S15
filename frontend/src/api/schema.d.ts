@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/glossary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Glosario de métricas */
+        get: operations["glossary_api_glossary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -278,6 +295,74 @@ export interface components {
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** GlossaryEntryOut */
+        GlossaryEntryOut: {
+            /**
+             * Id
+             * @description Ancla de la entrada en /glosario
+             */
+            id: string;
+            /** Term */
+            term: string;
+            /**
+             * Aliases
+             * @default []
+             */
+            aliases: string[];
+            /** Summary */
+            summary: string;
+            /** Formula */
+            formula?: string | null;
+            /** Details */
+            details?: string | null;
+            /** Reading */
+            reading?: string | null;
+            /**
+             * Na
+             * @description Cuándo sale N/A
+             * @default []
+             */
+            na: string[];
+            /**
+             * Keys
+             * @description Claves de la API que describe
+             * @default []
+             */
+            keys: string[];
+            /**
+             * Xbrl Tags
+             * @description Tags XBRL en orden de prioridad
+             * @default []
+             */
+            xbrl_tags: string[];
+            /**
+             * Xbrl Sum Of
+             * @description Respaldo: suma de estos tags si no hay ninguno de `xbrl_tags`
+             * @default []
+             */
+            xbrl_sum_of: string[];
+        };
+        /** GlossaryOut */
+        GlossaryOut: {
+            /** Sections */
+            sections: components["schemas"]["GlossarySectionOut"][];
+        };
+        /** GlossarySectionOut */
+        GlossarySectionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Intro */
+            intro?: string | null;
+            /**
+             * Where
+             * @description Pestañas donde aparecen estas métricas
+             */
+            where: string[];
+            /** Entries */
+            entries: components["schemas"]["GlossaryEntryOut"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -920,6 +1005,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataStatusOut"];
+                };
+            };
+        };
+    };
+    glossary_api_glossary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryOut"];
                 };
             };
         };

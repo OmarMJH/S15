@@ -1,0 +1,1372 @@
+# Glosario de la app (vista /glosario): qué mide cada dato y cómo lo calcula S15.
+#
+# Cada sección agrupa entradas con:
+#   id       ancla de la entrada (/glosario#id); minúsculas, dígitos y guiones
+#   term     nombre como aparece en la app
+#   aliases  otros nombres, para la búsqueda
+#   summary  qué mide, en una o dos frases
+#   formula  fórmula, tal como se calcula aquí
+#   details  cómo lo calcula S15: datos, ventanas, respaldos
+#   reading  cómo se lee
+#   na       cuándo sale N/A
+#   keys     claves de la API que describe (la ficha enlaza cada dato con su entrada)
+#   concept  concepto de normalization/concepts.yaml; la API agrega sus tags XBRL
+#
+# El texto admite `código` entre comillas invertidas. La prueba tests/api/test_glossary.py
+# exige una entrada para cada ratio, partida, KPI e indicador que muestra la ficha.
+
+sections:
+  # --- Convenciones -----------------------------------------------------------------------
+  - key: convenciones
+    label: Convenciones de cálculo
+    where: [Todas las pestañas]
+    intro: >-
+      Reglas que aplican a todas las métricas. Si una cifra no coincide con otra fuente, la
+      diferencia casi siempre está aquí: el periodo (TTM o año fiscal), las acciones usadas o el
+      ajuste del precio.
+    entries:
+      - id: ttm
+        term: TTM (últimos 12 meses)
+        aliases: [LTM, trailing twelve months, últimos doce meses]
+        summary: >-
+          El año más reciente que ya terminó, sin esperar al cierre fiscal: los cuatro
+          trimestres más recientes.
+        formula: "Flujos y EPS: suma de los últimos 4 trimestres · Saldos y acciones: último trimestre"
+        details: >-
+          Ingresos, utilidades, flujos de efectivo y EPS se suman. Las partidas de balance y las
+          acciones promedio toman el último trimestre reportado. La columna "Actual" de Ratios y
+          los KPIs del Resumen usan el TTM.
+
+      - id: ano-fiscal
+        term: Año fiscal (FY)
+        aliases: [FY, fiscal year, ejercicio]
+        summary: >-
+          El año contable de la empresa. Puede no coincidir con el calendario: AAPL cierra en
+          septiembre y WMT en enero.
+        details: >-
+          Se usa la numeración de la empresa: el FY2026 de WMT terminó el 31-ene-2026. Los
+          trimestres (Q1–Q4) también son fiscales.
+
+      - id: q4-derivado
+        term: Q4 derivado
+        summary: >-
+          La SEC no publica el cuarto trimestre por separado: viene dentro del 10-K anual.
+        formula: "Q4 = Año fiscal − (Q1 + Q2 + Q3)"
+        details: >-
+          Solo para partidas de flujo. Los saldos del Q4 son los del cierre del año. En
+          Financieros, las cifras derivadas van en cursiva.
+
+      - id: derivado
+        term: Valor derivado
+        aliases: [calculado, cursiva]
+        summary: >-
+          Cifra que S15 calcula con otras partidas porque la empresa no la reporta directamente.
+        details: >-
+          Ejemplos: utilidad bruta = ingresos − costo de ventas, EBITDA, FCF, deuda total y el Q4.
+          En Financieros aparece en cursiva; al pasar el cursor dice "Derivado". Cada entrada de
+          este glosario indica su respaldo.
+
+      - id: promedios
+        term: Saldos promedio
+        summary: >-
+          Los ratios que dividen un flujo del año entre un saldo usan el promedio del periodo.
+        formula: "(saldo al cierre del periodo + saldo un año antes) / 2"
+        details: >-
+          Lo usan ROE, ROA, rotación de activos, rotación de inventario y ratio de accruals. Sin
+          el saldo del año anterior, el ratio sale N/A.
+
+      - id: precio-ajustado
+        term: Precio ajustado
+        aliases: [adj close, adjusted close, cierre ajustado]
+        summary: >-
+          Precio corregido para que splits y dividendos no aparezcan como caídas.
+        details: >-
+          Rendimiento total, riesgo e indicadores técnicos usan el cierre ajustado por splits y
+          dividendos: equivale a reinvertir cada dividendo. Los múltiplos de valoración, el
+          precio del encabezado, el rendimiento de precio y el rango de 52 semanas usan el cierre
+          ajustado solo por splits, en la misma base que el EPS.
+
+      - id: splits
+        term: Ajuste por splits
+        aliases: [split, división de acciones]
+        summary: >-
+          Los filings viejos no se reexpresan después de un split; S15 los ajusta para que la
+          serie sea comparable.
+        formula: "EPS ajustado = EPS reportado / factor · acciones ajustadas = acciones × factor"
+        details: >-
+          Aplica a EPS, dividendo por acción y acciones de los filings publicados antes de cada
+          split. Ejemplo: el EPS de NVDA de FY2024 (11.93) se muestra como 1.19 por el split 10:1
+          de junio de 2024.
+
+      - id: acciones-diluidas
+        term: Acciones diluidas
+        summary: >-
+          Todo valor por acción y el market cap usan las acciones diluidas promedio, que suman
+          opciones, RSUs y convertibles a las acciones en circulación.
+        details: >-
+          Es el promedio ponderado del periodo que reporta la empresa, no las acciones en
+          circulación a la fecha. Por eso el market cap puede diferir un poco del de otros sitios.
+
+      - id: anualizacion
+        term: Anualización
+        summary: >-
+          Las métricas de riesgo se calculan con rendimientos diarios y se llevan a un año de
+          252 días hábiles.
+        formula: "σ anual = σ diaria × √252 · media anual = media diaria × 252"
+
+      - id: tasa-libre-riesgo
+        term: Tasa libre de riesgo (R_f)
+        aliases: [risk free, T-bill, DTB3, FRED]
+        summary: >-
+          Rendimiento de un activo sin riesgo; Sharpe, Sortino y alfa miden el exceso sobre ella.
+        formula: "R_f diaria = tasa anual en % / 100 / 252"
+        details: >-
+          Se usa el T-bill a 3 meses (FRED `DTB3`), con el último valor conocido para cada día.
+          Sin `FRED_API_KEY`, R_f = 0 y la pestaña Riesgo lo avisa.
+
+      - id: benchmark
+        term: Benchmark
+        aliases: [SPY, S&P 500, índice de referencia, mercado]
+        summary: >-
+          Referencia contra la que se compara la acción: el S&P 500 a través del ETF `SPY`.
+        details: >-
+          Se usa su rendimiento total (con dividendos) para beta, alfa, correlación y el
+          rendimiento acumulado.
+
+      - id: historia-percentil
+        term: Historia y percentil
+        aliases: [sparkline, 10 años, percentil histórico]
+        summary: >-
+          Ratios compara cada métrica contra su propia historia de 10 años.
+        formula: "Percentil = 100 × (# de valores históricos ≤ actual) / (# de valores históricos)"
+        details: >-
+          Los múltiplos de valoración tienen historia trimestral: el precio al cierre de cada
+          trimestre entre la métrica TTM de ese trimestre. Los demás ratios usan los años
+          fiscales. El percentil necesita al menos 3 valores. Al hacer clic en un ratio se abre su
+          historia con la media y una banda de ±1 desviación estándar.
+        reading: >-
+          Percentil 90: el valor actual es mayor o igual que el 90 % de su historia. En un múltiplo
+          como el P/E, un percentil alto indica que la acción está cara contra sí misma.
+
+      - id: no-aplica
+        term: N/A (no aplica)
+        aliases: [NA, sin dato]
+        summary: >-
+          Una métrica sin sentido no se muestra como cero ni infinito: sale N/A con su motivo, que
+          aparece al pasar el cursor.
+        na:
+          - "faltan datos: la empresa no reporta alguna partida"
+          - "denominador ≤ 0: por ejemplo, P/E con EPS ≤ 0 o ROE con capital contable negativo"
+          - "base ≤ 0: crecimiento contra un valor negativo"
+          - "historia insuficiente: el periodo empieza antes del primer dato"
+          - "no aplica a financieras"
+          - "requiere estimados de analistas (fase 2)"
+
+      - id: financieras
+        term: Empresas financieras
+        aliases: [bancos, aseguradoras, REIT, SIC 6000]
+        summary: >-
+          Bancos, aseguradoras y bienes raíces (SIC 6000–6799) no tienen costo de ventas,
+          inventarios ni deuda operativa comparable; esos ratios salen N/A.
+        details: >-
+          N/A para financieras: margen bruto, margen EBITDA, ROIC, liquidez, deuda neta / EBITDA,
+          eficiencia (salvo rotación de activos), Enterprise Value y sus múltiplos, y earnings
+          yield.
+
+      - id: reexpresiones
+        term: Reexpresiones
+        aliases: [restatement, corrección]
+        summary: >-
+          Si un filing posterior corrige un periodo, se muestra la cifra más reciente.
+        details: >-
+          Cada balance sale de un solo filing (el último que trae el estado completo), para que
+          activo, pasivo y capital cuadren entre sí.
+
+      - id: fuentes
+        term: Fuentes y fecha de corte
+        aliases: [trazabilidad, SEC, EDGAR, XBRL, yfinance, 10-K, 10-Q]
+        summary: >-
+          Al pie de cada pestaña aparece la fuente de los datos y su última actualización.
+        details: >-
+          Fundamentales: SEC EDGAR (XBRL `companyfacts` de los 10-K y 10-Q). Precios y
+          dividendos: yfinance, cierre diario. Tasa libre de riesgo: FRED. La vista Estado de
+          datos muestra la frescura y los problemas de calidad por ticker.
+
+  # --- Precio y mercado -------------------------------------------------------------------
+  - key: mercado
+    label: Precio y mercado
+    where: [Resumen]
+    entries:
+      - id: precio
+        term: Precio y cambio del día
+        aliases: [cierre, last, cotización]
+        summary: >-
+          Último cierre diario y su cambio contra el cierre anterior, en dólares y en %. No hay
+          datos intradía.
+        formula: "Cambio = cierre − cierre anterior · Cambio % = cierre / cierre anterior − 1"
+
+      - id: volumen-promedio
+        term: Volumen promedio 3M
+        aliases: [volumen promedio, average volume]
+        summary: >-
+          Acciones negociadas por sesión, en promedio, en los últimos tres meses.
+        formula: "Promedio del volumen de las últimas 63 sesiones"
+        keys: [avg_volume_3m]
+
+      - id: rango-52-semanas
+        term: Rango 52 semanas
+        aliases: [máximo 52 semanas, mínimo 52 semanas, 52 week range]
+        summary: >-
+          Precio máximo y mínimo del último año y la posición del último cierre entre ambos.
+        formula: "Máx = mayor alto de las últimas 252 sesiones · Mín = menor bajo"
+        details: >-
+          Usa precios ajustados solo por splits, como el encabezado.
+
+  # --- Valoración -------------------------------------------------------------------------
+  - key: valoracion
+    label: Valoración
+    where: [Resumen, Ratios]
+    intro: >-
+      Múltiplos que relacionan el precio con los fundamentales. Se calculan al último cierre con
+      el TTM y el último balance; su historia es trimestral.
+    entries:
+      - id: market-cap
+        term: Market cap
+        aliases: [capitalización de mercado, valor de mercado]
+        summary: >-
+          Valor de mercado de todas las acciones de la empresa.
+        formula: "Precio × Acciones diluidas promedio del último trimestre"
+        details: >-
+          Usa acciones diluidas promedio, no las acciones en circulación a la fecha, así que
+          puede diferir un poco del de otros sitios.
+        keys: [market_cap]
+
+      - id: enterprise-value
+        term: Enterprise Value (EV)
+        aliases: [EV, valor empresa, valor de la firma]
+        summary: >-
+          Lo que costaría comprar la empresa completa: sus acciones más su deuda, menos el
+          efectivo que recibiría el comprador.
+        formula: "Market cap + Deuda total − (Efectivo + Inversiones CP) + Interés minoritario"
+        details: >-
+          Saldos del último trimestre reportado. Las acciones preferentes todavía no se mapean
+          desde XBRL.
+        na: ["no aplica a financieras: para un banco, la deuda es materia prima"]
+        keys: [enterprise_value]
+
+      - id: pe
+        term: P/E (TTM)
+        aliases: [PER, P/U, precio utilidad, price to earnings]
+        summary: >-
+          Cuántos dólares se pagan por cada dólar de utilidad de los últimos 12 meses.
+        formula: "Precio / EPS diluido TTM"
+        reading: >-
+          Más alto: el mercado espera más crecimiento, o la acción está cara. Compáralo con su
+          propia historia (percentil) y con empresas parecidas.
+        na: ["EPS ≤ 0: con pérdidas el múltiplo no tiene sentido"]
+        keys: [pe]
+
+      - id: peg
+        term: PEG
+        summary: >-
+          P/E ajustado por el crecimiento esperado de las utilidades.
+        formula: "P/E / crecimiento anual esperado del EPS (%)"
+        reading: "Cerca de 1: P/E en línea con su crecimiento esperado."
+        na: ["requiere estimados de analistas, que llegan en la fase 2"]
+        keys: [peg]
+
+      - id: pb
+        term: P/B
+        aliases: [precio valor en libros, price to book]
+        summary: >-
+          Precio contra el valor contable del capital.
+        formula: "Market cap / Capital contable"
+        na: ["capital contable ≤ 0, como MCD por sus recompras"]
+        keys: [pb]
+
+      - id: ps
+        term: P/S
+        aliases: [precio ventas, price to sales]
+        summary: >-
+          Precio contra los ingresos. Sirve para empresas sin utilidades.
+        formula: "Market cap / Ingresos TTM"
+        na: ["ingresos ≤ 0"]
+        keys: [ps]
+
+      - id: p-fcf
+        term: P/FCF
+        aliases: [precio flujo libre, price to free cash flow]
+        summary: >-
+          Precio contra el flujo libre de efectivo que genera la empresa.
+        formula: "Market cap / FCF TTM"
+        na: ["FCF ≤ 0"]
+        keys: [p_fcf]
+
+      - id: ev-ebitda
+        term: EV/EBITDA
+        summary: >-
+          Valor de la empresa contra su utilidad operativa antes de depreciación. Compara empresas
+          con distinta deuda e impuestos.
+        formula: "Enterprise Value / EBITDA TTM"
+        na: ["EBITDA ≤ 0", "no aplica a financieras"]
+        keys: [ev_ebitda]
+
+      - id: ev-ebit
+        term: EV/EBIT
+        summary: >-
+          Como EV/EBITDA, pero descuenta la depreciación, que en empresas intensivas en activos
+          es un costo real.
+        formula: "Enterprise Value / EBIT TTM"
+        na: ["EBIT ≤ 0", "no aplica a financieras"]
+        keys: [ev_ebit]
+
+      - id: ev-ventas
+        term: EV/Ventas
+        aliases: [EV/Sales, EV/Revenue]
+        summary: >-
+          Valor de la empresa contra sus ingresos.
+        formula: "Enterprise Value / Ingresos TTM"
+        na: ["ingresos ≤ 0", "no aplica a financieras"]
+        keys: [ev_sales]
+
+      - id: earnings-yield
+        term: Earnings yield
+        aliases: [rendimiento de utilidades]
+        summary: >-
+          El inverso de EV/EBIT: cuánta utilidad operativa genera cada dólar del valor de la
+          empresa. Se puede comparar con la tasa de un bono.
+        formula: "EBIT TTM / Enterprise Value"
+        na: ["EV ≤ 0", "no aplica a financieras"]
+        keys: [earnings_yield]
+
+      - id: fcf-yield
+        term: FCF yield
+        aliases: [rendimiento de flujo libre]
+        summary: >-
+          Flujo libre de efectivo por cada dólar de market cap. El inverso de P/FCF.
+        formula: "FCF TTM / Market cap"
+        keys: [fcf_yield]
+
+      - id: dividend-yield
+        term: Dividend yield
+        aliases: [rendimiento por dividendo]
+        summary: >-
+          Dividendos de los últimos 12 meses como porcentaje del precio.
+        formula: "Dividendos por acción pagados en los últimos 12 meses / Precio"
+        details: >-
+          Suma los dividendos con fecha ex en los 365 días previos al último cierre, según el
+          proveedor de precios. Sin dividendos, 0 %.
+        keys: [dividend_yield]
+
+  # --- Rentabilidad -----------------------------------------------------------------------
+  - key: rentabilidad
+    label: Rentabilidad
+    where: [Ratios, Financieros]
+    intro: >-
+      Cuánto de cada dólar de ingresos, activos o capital se convierte en utilidad o caja. Los
+      márgenes también se grafican en Financieros.
+    entries:
+      - id: margen-bruto
+        term: Margen bruto
+        aliases: [gross margin]
+        summary: >-
+          Lo que queda de cada dólar de ventas después del costo directo de lo vendido.
+        formula: "Utilidad bruta / Ingresos"
+        na: ["ingresos ≤ 0", "no aplica a financieras"]
+        keys: [gross_margin]
+
+      - id: margen-operativo
+        term: Margen operativo
+        aliases: [operating margin, margen EBIT]
+        summary: >-
+          Lo que queda después de todos los costos de operación, antes de intereses e impuestos.
+        formula: "EBIT / Ingresos"
+        na: ["ingresos ≤ 0"]
+        keys: [operating_margin]
+
+      - id: margen-ebitda
+        term: Margen EBITDA
+        aliases: [EBITDA margin]
+        summary: >-
+          Margen operativo antes de depreciación y amortización.
+        formula: "EBITDA / Ingresos"
+        na: ["ingresos ≤ 0", "no aplica a financieras"]
+        keys: [ebitda_margin]
+
+      - id: margen-neto
+        term: Margen neto
+        aliases: [net margin, margen de utilidad]
+        summary: >-
+          Lo que queda de cada dólar de ventas después de todos los gastos e impuestos.
+        formula: "Utilidad neta / Ingresos"
+        na: ["ingresos ≤ 0"]
+        keys: [net_margin]
+
+      - id: margen-fcf
+        term: Margen FCF
+        aliases: [FCF margin]
+        summary: >-
+          Flujo libre de efectivo por cada dólar de ventas.
+        formula: "FCF / Ingresos"
+        na: ["ingresos ≤ 0"]
+        keys: [fcf_margin]
+
+      - id: roe
+        term: ROE
+        aliases: [rentabilidad sobre capital, return on equity]
+        summary: >-
+          Utilidad que genera cada dólar del capital de los accionistas.
+        formula: "Utilidad neta / Capital contable promedio"
+        details: "Promedio entre el cierre del periodo y el de un año antes."
+        reading: >-
+          Arriba de 15 % suele ser bueno. Un ROE muy alto puede venir de mucha deuda o de un
+          capital reducido por recompras (AAPL).
+        na: ["capital contable promedio ≤ 0"]
+        keys: [roe]
+
+      - id: roa
+        term: ROA
+        aliases: [rentabilidad sobre activos, return on assets]
+        summary: >-
+          Utilidad que genera cada dólar de activos, sin importar cómo se financian.
+        formula: "Utilidad neta / Activo total promedio"
+        keys: [roa]
+
+      - id: roic
+        term: ROIC
+        aliases: [rentabilidad sobre capital invertido, return on invested capital]
+        summary: >-
+          Rendimiento después de impuestos sobre todo el capital que financia la operación, de
+          accionistas y acreedores.
+        formula: "EBIT × (1 − tasa efectiva) / (Deuda total + Capital contable − Efectivo e inversiones CP)"
+        details: >-
+          Tasa efectiva = impuestos / utilidad antes de impuestos, acotada entre 0 % y 100 %. El
+          capital invertido es el del cierre del periodo.
+        reading: >-
+          Si supera el costo de capital (por lo general 8–10 %), la empresa crea valor al
+          invertir.
+        na:
+          - "utilidad antes de impuestos ≤ 0: no hay tasa efectiva"
+          - "capital invertido ≤ 0"
+          - "no aplica a financieras"
+        keys: [roic]
+
+  # --- Crecimiento ------------------------------------------------------------------------
+  - key: crecimiento
+    label: Crecimiento
+    where: [Ratios, Financieros]
+    entries:
+      - id: crecimiento-yoy
+        term: Crecimiento anual (YoY)
+        aliases: [year over year, crecimiento interanual, "% YoY"]
+        summary: >-
+          Cambio porcentual contra el mismo periodo del año anterior.
+        formula: "(Valor del periodo / Valor un año antes) − 1"
+        details: >-
+          En Ratios se aplica a ingresos, EPS diluido, FCF, dividendo por acción y valor en
+          libros por acción (capital contable / acciones diluidas). El TTM se compara con el TTM
+          de un año antes. En la vista "% YoY" de Financieros, cada trimestre se compara con el
+          mismo trimestre del año anterior.
+        na: ["base ≤ 0: no hay crecimiento contra un valor negativo"]
+        keys: [revenue_growth, eps_growth, fcf_growth, dps_growth, bvps_growth]
+
+      - id: cambio-acciones
+        term: Cambio en acciones diluidas
+        aliases: [dilución, recompras netas, share count]
+        summary: >-
+          Cambio anual en el número de acciones diluidas.
+        formula: "(Acciones del periodo / Acciones un año antes) − 1"
+        reading: >-
+          Negativo: la empresa recompra más de lo que emite y cada acción representa una parte
+          mayor del negocio. Positivo: dilución.
+        keys: [share_change]
+
+      - id: cagr
+        term: CAGR (3, 5 y 10 años)
+        aliases: [tasa de crecimiento anual compuesta, crecimiento compuesto]
+        summary: >-
+          Crecimiento anual promedio, compuesto, entre dos años fiscales.
+        formula: "(Valor final / Valor inicial)^(1/n) − 1"
+        details: >-
+          Del año fiscal más reciente contra el de 3, 5 o 10 años antes. En Ratios se aplica a
+          ingresos, EPS, FCF y dividendo por acción; en Financieros, a cada partida de la vista
+          anual.
+        na: ["historia insuficiente", "valor inicial o final ≤ 0"]
+        keys:
+          - revenue_cagr_3y
+          - revenue_cagr_5y
+          - revenue_cagr_10y
+          - eps_diluted_cagr_3y
+          - eps_diluted_cagr_5y
+          - eps_diluted_cagr_10y
+          - fcf_cagr_3y
+          - fcf_cagr_5y
+          - fcf_cagr_10y
+          - dividends_per_share_cagr_3y
+          - dividends_per_share_cagr_5y
+          - dividends_per_share_cagr_10y
+
+  # --- Liquidez ---------------------------------------------------------------------------
+  - key: liquidez
+    label: Liquidez
+    where: [Ratios]
+    intro: "Capacidad de pagar las obligaciones de corto plazo. No aplica a financieras."
+    entries:
+      - id: razon-circulante
+        term: Razón circulante
+        aliases: [current ratio, liquidez corriente]
+        summary: >-
+          Activos que se convierten en efectivo en un año contra los pasivos que vencen en ese
+          plazo.
+        formula: "Activo circulante / Pasivo circulante"
+        reading: >-
+          Arriba de 1, los activos de corto plazo cubren los pasivos de corto plazo. Empresas con
+          mucho poder sobre sus proveedores (AAPL, WMT) operan cerca de 1 o abajo sin problema.
+        keys: [current_ratio]
+
+      - id: prueba-acida
+        term: Prueba ácida
+        aliases: [quick ratio, acid test]
+        summary: >-
+          Como la razón circulante, pero sin inventarios, que tardan más en convertirse en
+          efectivo.
+        formula: "(Efectivo + Inversiones CP + Cuentas por cobrar) / Pasivo circulante"
+        keys: [quick_ratio]
+
+      - id: razon-efectivo
+        term: Razón de efectivo
+        aliases: [cash ratio]
+        summary: >-
+          La medida más estricta: solo efectivo e inversiones de corto plazo.
+        formula: "(Efectivo + Inversiones CP) / Pasivo circulante"
+        keys: [cash_ratio]
+
+  # --- Solvencia --------------------------------------------------------------------------
+  - key: solvencia
+    label: Solvencia y apalancamiento
+    where: [Ratios]
+    intro: "Cuánta deuda tiene la empresa y qué tan fácil le resulta pagarla."
+    entries:
+      - id: deuda-capital
+        term: Deuda / Capital
+        aliases: [debt to equity, D/E, apalancamiento]
+        summary: >-
+          Deuda financiera por cada dólar de capital de los accionistas.
+        formula: "Deuda total / Capital contable"
+        na: ["capital contable ≤ 0"]
+        keys: [debt_to_equity]
+
+      - id: deuda-activos
+        term: Deuda / Activos
+        aliases: [debt to assets]
+        summary: >-
+          Parte de los activos financiada con deuda.
+        formula: "Deuda total / Activo total"
+        keys: [debt_to_assets]
+
+      - id: deuda-neta-ebitda
+        term: Deuda neta / EBITDA
+        aliases: [net debt to EBITDA, apalancamiento neto]
+        summary: >-
+          Años de EBITDA que tomaría pagar la deuda neta del efectivo.
+        formula: "(Deuda total − Efectivo e inversiones CP) / EBITDA TTM"
+        reading: >-
+          Abajo de 2–3 suele ser cómodo. Negativo: la empresa tiene más efectivo que deuda.
+        na: ["EBITDA ≤ 0", "no aplica a financieras"]
+        keys: [net_debt_to_ebitda]
+
+      - id: cobertura-intereses
+        term: Cobertura de intereses
+        aliases: [interest coverage, TIE]
+        summary: >-
+          Veces que la utilidad operativa cubre el gasto por intereses.
+        formula: "EBIT / Gasto por intereses"
+        reading: "Abajo de 3 empieza a ser una señal de riesgo."
+        na:
+          - "sin gasto por intereses, o la empresa no lo reporta por separado (AAPL desde FY2024)"
+        keys: [interest_coverage]
+
+  # --- Eficiencia -------------------------------------------------------------------------
+  - key: eficiencia
+    label: Eficiencia
+    where: [Ratios]
+    intro: >-
+      Qué tan rápido convierte la empresa sus activos en ventas y en efectivo. Los días se
+      calculan sobre 365. No aplican a financieras, salvo la rotación de activos.
+    entries:
+      - id: rotacion-activos
+        term: Rotación de activos
+        aliases: [asset turnover]
+        summary: >-
+          Ventas generadas por cada dólar de activos.
+        formula: "Ingresos / Activo total promedio"
+        keys: [asset_turnover]
+
+      - id: rotacion-inventario
+        term: Rotación de inventario
+        aliases: [inventory turnover]
+        summary: >-
+          Veces al año que la empresa vende y repone su inventario.
+        formula: "Costo de ventas / Inventario promedio"
+        na: ["sin inventario (empresas de software o servicios)"]
+        keys: [inventory_turnover]
+
+      - id: dio
+        term: DIO (días de inventario)
+        aliases: [days inventory outstanding, días de inventario]
+        summary: >-
+          Días que el inventario permanece en bodega antes de venderse.
+        formula: "365 / Rotación de inventario"
+        keys: [dio]
+
+      - id: dso
+        term: DSO (días de cobro)
+        aliases: [days sales outstanding, días de cuentas por cobrar]
+        summary: >-
+          Días que tarda la empresa en cobrar sus ventas.
+        formula: "Cuentas por cobrar / Ingresos × 365"
+        details: "Usa las cuentas por cobrar al cierre del periodo."
+        keys: [dso]
+
+      - id: dpo
+        term: DPO (días de pago)
+        aliases: [days payables outstanding, días de cuentas por pagar]
+        summary: >-
+          Días que tarda la empresa en pagar a sus proveedores.
+        formula: "Cuentas por pagar / Costo de ventas × 365"
+        keys: [dpo]
+
+      - id: ciclo-conversion
+        term: Ciclo de conversión de efectivo
+        aliases: [cash conversion cycle, CCC]
+        summary: >-
+          Días entre que la empresa paga a sus proveedores y cobra a sus clientes.
+        formula: "DIO + DSO − DPO"
+        reading: >-
+          Negativo: cobra antes de pagar y sus proveedores le financian la operación (AAPL).
+        keys: [cash_conversion_cycle]
+
+  # --- Accionista -------------------------------------------------------------------------
+  - key: accionista
+    label: Retorno al accionista y calidad
+    where: [Ratios]
+    entries:
+      - id: payout
+        term: Payout
+        aliases: [razón de pago, payout ratio]
+        summary: >-
+          Parte de la utilidad que se reparte como dividendos.
+        formula: "Dividendos pagados / Utilidad neta"
+        na: ["utilidad neta ≤ 0"]
+        keys: [payout]
+
+      - id: fcf-payout
+        term: FCF payout
+        summary: >-
+          Parte del flujo libre que se reparte como dividendos. Arriba de 100 %, el dividendo no
+          se sostiene con la caja del periodo.
+        formula: "Dividendos pagados / FCF"
+        na: ["FCF ≤ 0"]
+        keys: [fcf_payout]
+
+      - id: buyback-yield
+        term: Buyback yield
+        aliases: [rendimiento por recompras]
+        summary: >-
+          Recompras netas de los últimos 12 meses como porcentaje del market cap.
+        formula: "(Recompras − Emisión de acciones) TTM / Market cap"
+        details: >-
+          Se calcula al precio del día, como los múltiplos; su historia es trimestral.
+        keys: [buyback_yield]
+
+      - id: shareholder-yield
+        term: Shareholder yield
+        aliases: [rendimiento al accionista]
+        summary: >-
+          Todo lo que la empresa devuelve al accionista: dividendos más recompras netas.
+        formula: "Dividend yield + Buyback yield"
+        keys: [shareholder_yield]
+
+      - id: conversion-caja
+        term: Conversión de caja (CFO / UN)
+        aliases: [cash conversion]
+        summary: >-
+          Efectivo de la operación por cada dólar de utilidad neta.
+        formula: "Flujo operativo / Utilidad neta"
+        reading: "Arriba de 1 es sano: las utilidades se respaldan con efectivo."
+        na: ["utilidad neta ≤ 0"]
+        keys: [cash_conversion]
+
+      - id: accruals
+        term: Ratio de accruals
+        aliases: [devengos, accruals ratio]
+        summary: >-
+          Parte de la utilidad que no se ha cobrado, como porcentaje de los activos.
+        formula: "(Utilidad neta − Flujo operativo) / Activo total promedio"
+        reading: >-
+          Negativo o cercano a cero es mejor. Positivo y alto: utilidades con poca caja detrás,
+          que suelen ser menos persistentes.
+        keys: [accruals_ratio]
+
+      - id: sbc-ingresos
+        term: SBC / Ingresos
+        aliases: [compensación en acciones, stock based compensation]
+        summary: >-
+          Peso de la compensación en acciones sobre las ventas. Es un costo real que no sale
+          del flujo operativo, porque se paga con dilución.
+        formula: "Compensación en acciones / Ingresos"
+        keys: [sbc_to_revenue]
+
+  # --- Riesgo y rendimiento ---------------------------------------------------------------
+  - key: riesgo
+    label: Riesgo y rendimiento
+    where: [Riesgo, Resumen]
+    intro: >-
+      Se calculan con el precio ajustado por dividendos. Los KPIs usan el último año de
+      rendimientos diarios (252 sesiones), salvo beta y CAGR; las gráficas, la ventana elegida.
+    entries:
+      - id: rendimientos-periodo
+        term: Rendimientos por periodo
+        aliases: [rendimiento, return, YTD]
+        summary: >-
+          Cuánto subió o bajó la acción en cada periodo, de 1 día a 10 años.
+        formula: "Último cierre / cierre al inicio del periodo − 1"
+        details: >-
+          "Precio" usa el cierre sin dividendos; "total" usa el ajustado, como si se
+          reinvirtieran. El inicio es el último cierre en o antes de la fecha; YTD parte del
+          último cierre del año anterior.
+        na: ["historia insuficiente: el periodo empieza antes del primer dato"]
+
+      - id: cagr-precio
+        term: CAGR del precio
+        aliases: [rendimiento anualizado, CAGR 5A]
+        summary: >-
+          Rendimiento total anual compuesto de la acción en los últimos años.
+        formula: "(Precio ajustado final / Precio ajustado hace n años)^(1/n) − 1"
+        keys: [cagr_1y, cagr_3y, cagr_5y, cagr_10y]
+
+      - id: volatilidad
+        term: Volatilidad anualizada
+        aliases: [desviación estándar, sigma, σ]
+        summary: >-
+          Cuánto se mueve el precio: la dispersión de los rendimientos diarios, llevada a un año.
+        formula: "σ(rendimientos diarios del último año) × √252"
+        reading: >-
+          El S&P 500 ronda 15–20 %. Una acción de 40 % se mueve el doble que el mercado.
+        keys: [volatility]
+
+      - id: beta
+        term: Beta
+        aliases: [β, riesgo de mercado, sensibilidad]
+        summary: >-
+          Cuánto se mueve la acción cuando se mueve el mercado.
+        formula: "Cov(r_acción, r_SPY) / Var(r_SPY)"
+        details: >-
+          Con rendimientos semanales de los últimos 5 años; necesita al menos 104 semanas. En la
+          pestaña Riesgo, si no alcanza, usa un año de rendimientos diarios (mínimo 120 días).
+        reading: >-
+          1 = se mueve como el mercado; 1.5 = sube o baja 1.5 % por cada 1 % del mercado;
+          menor que 1 = defensiva.
+        na: ["historia insuficiente (menos de 2 años en el Resumen)"]
+        keys: [beta]
+
+      - id: sharpe
+        term: Sharpe
+        aliases: [ratio de Sharpe, Sharpe ratio]
+        summary: >-
+          Rendimiento extra sobre la tasa libre de riesgo por cada unidad de volatilidad.
+        formula: "promedio(r − R_f) / σ(r − R_f) × √252"
+        details: "Con los rendimientos diarios del último año."
+        reading: "Arriba de 1 es bueno; negativo, no superó a la tasa libre de riesgo."
+        keys: [sharpe]
+
+      - id: sortino
+        term: Sortino
+        aliases: [ratio de Sortino]
+        summary: >-
+          Como el Sharpe, pero solo castiga la volatilidad a la baja.
+        formula: "promedio(r − R_f) / σ_bajista × √252, con σ_bajista = √promedio(mín(r − R_f, 0)²)"
+        keys: [sortino]
+
+      - id: alfa
+        term: Alfa de Jensen
+        aliases: [alpha, α]
+        summary: >-
+          Rendimiento por encima (o por debajo) del que corresponde a su beta según el CAPM.
+        formula: "R − [R_f + β × (R_SPY − R_f)]"
+        details: >-
+          R y R_SPY son los rendimientos anualizados del último año; R_f, la última tasa del
+          T-bill; β, la beta de 5 años.
+        reading: "Positivo: la acción rindió más de lo que explica su exposición al mercado."
+        keys: [alpha]
+
+      - id: max-drawdown
+        term: Máximo drawdown
+        aliases: [caída máxima, drawdown, underwater]
+        summary: >-
+          La peor caída desde un máximo hasta el mínimo posterior, en la ventana elegida.
+        formula: "mín_t (P_t / máx_{s≤t} P_s − 1)"
+        details: >-
+          La tarjeta indica las fechas del máximo y del mínimo, y los días que tardó en recuperar
+          el máximo. La gráfica de drawdown muestra la caída desde el máximo previo en cada día.
+        keys: [max_drawdown]
+
+      - id: var
+        term: VaR 95 % (1 día)
+        aliases: [value at risk, valor en riesgo]
+        summary: >-
+          Pérdida diaria que solo se superó en el 5 % de los días del último año.
+        formula: "Percentil 5 de los rendimientos diarios del último año (histórico)"
+        reading: "VaR de −3 %: en 1 de cada 20 días la caída fue mayor a 3 %."
+        keys: [var_95]
+
+      - id: cvar
+        term: CVaR 95 %
+        aliases: [expected shortfall, VaR condicional]
+        summary: >-
+          Pérdida promedio en ese 5 % de peores días: mide qué tan malos son los días malos.
+        formula: "Promedio de los rendimientos diarios ≤ VaR 95 %"
+        keys: [cvar_95]
+
+      - id: correlacion
+        term: Correlación
+        aliases: [correlation, ρ]
+        summary: >-
+          Qué tanto se mueve la acción en la misma dirección que el SPY, de −1 a 1.
+        formula: "Correlación de Pearson de los rendimientos diarios del último año"
+        reading: >-
+          Cerca de 1: se mueve con el mercado; cerca de 0, diversifica.
+        keys: [correlation]
+
+      - id: rendimiento-acumulado
+        term: Rendimiento acumulado (base 100)
+        summary: >-
+          Cuánto valdrían 100 dólares invertidos al inicio de la ventana en la acción y en el
+          SPY, con dividendos reinvertidos.
+        formula: "100 × Precio ajustado_t / Precio ajustado al inicio de la ventana"
+
+      - id: distribucion-rendimientos
+        term: Distribución de rendimientos diarios
+        aliases: [histograma]
+        summary: >-
+          Cuántos días del último año tuvieron cada rendimiento, en intervalos de 0.5 %. Los
+          días en o bajo el VaR van en otro color.
+
+      - id: metricas-moviles
+        term: Volatilidad, beta y Sharpe móviles
+        aliases: [rolling, ventana móvil]
+        summary: >-
+          La misma métrica calculada día a día sobre una ventana que avanza, para ver cómo
+          cambia el riesgo en el tiempo.
+        details: >-
+          Volatilidad con ventanas de 63 sesiones (3 meses) y 252 (1 año); beta y Sharpe con 252
+          sesiones de rendimientos diarios.
+
+      - id: rendimientos-mensuales
+        term: Rendimientos mensuales
+        aliases: [heatmap, mapa de calor]
+        summary: >-
+          Rendimiento total de cada mes, del cierre de un mes al del siguiente, en la ventana
+          elegida.
+        details: "Azul: subida; rojo: caída. La intensidad crece con el tamaño del movimiento."
+
+  # --- Análisis técnico -------------------------------------------------------------------
+  - key: tecnico
+    label: Análisis técnico
+    where: [Gráfica, Resumen]
+    intro: >-
+      Los indicadores se calculan con el OHLC ajustado por dividendos, en el intervalo de la
+      gráfica: una SMA 20 semanal promedia 20 semanas. El resumen de señales siempre usa datos
+      diarios.
+    entries:
+      - id: sma
+        term: SMA (media móvil simple)
+        aliases: [SMA 20, SMA 50, SMA 200, media móvil, moving average]
+        summary: >-
+          Promedio de los últimos n cierres; suaviza el ruido para ver la tendencia.
+        formula: "SMA_n = (C_1 + … + C_n) / n"
+        reading: >-
+          Precio sobre la SMA 200: tendencia alcista de largo plazo. SMA 50 cruza arriba de la
+          SMA 200: golden cross; abajo: death cross.
+        keys: [sma_20, sma_50, sma_200]
+
+      - id: ema
+        term: EMA (media móvil exponencial)
+        aliases: [EMA 12, EMA 26, exponential moving average]
+        summary: >-
+          Media que pesa más los cierres recientes; reacciona antes que la SMA.
+        formula: "EMA_t = α × C_t + (1 − α) × EMA_{t−1}, α = 2 / (n + 1)"
+        details: "Arranca con la media simple de los primeros n cierres, como TA-Lib."
+        keys: [ema_12, ema_26]
+
+      - id: macd
+        term: MACD (12, 26, 9)
+        aliases: [moving average convergence divergence]
+        summary: >-
+          Diferencia entre una media rápida y una lenta: mide el momentum de la tendencia.
+        formula: "MACD = EMA12 − EMA26 · Señal = EMA9(MACD) · Histograma = MACD − Señal"
+        reading: >-
+          MACD sobre su señal (histograma positivo): momentum alcista. Una divergencia con el
+          precio puede anticipar un giro.
+        keys: [macd]
+
+      - id: rsi
+        term: RSI (14)
+        aliases: [índice de fuerza relativa, relative strength index]
+        summary: >-
+          Oscilador de 0 a 100 que compara las subidas recientes con las bajadas.
+        formula: "RSI = 100 − 100 / (1 + RS), RS = ganancia promedio / pérdida promedio de 14 sesiones"
+        details: "Promedios con el suavizado de Wilder (α = 1/14)."
+        reading: "Arriba de 70: sobrecompra; abajo de 30: sobreventa."
+        keys: [rsi_14]
+
+      - id: estocastico
+        term: Estocástico (14, 3)
+        aliases: ["%K", "%D", stochastic]
+        summary: >-
+          Posición del cierre dentro del rango de las últimas 14 sesiones, de 0 a 100.
+        formula: "%K = (C − mín14) / (máx14 − mín14) × 100 · %D = SMA3(%K)"
+        reading: "Arriba de 80: sobrecompra; abajo de 20: sobreventa."
+        keys: [stochastic]
+
+      - id: adx
+        term: ADX (14), +DI y −DI
+        aliases: [average directional index, DMI, fuerza de tendencia]
+        summary: >-
+          El ADX mide la fuerza de la tendencia, no su dirección; +DI y −DI indican la dirección.
+        formula: "+DI = 100 × Wilder(+DM) / ATR · −DI = 100 × Wilder(−DM) / ATR · ADX = Wilder(100 × |+DI − −DI| / (+DI + −DI))"
+        details: >-
+          +DM es la subida del máximo cuando supera a la bajada del mínimo; −DM, al revés.
+          Wilder: suavizado de 14 sesiones con α = 1/14.
+        reading: >-
+          ADX arriba de 25: tendencia fuerte, al alza si +DI > −DI. Abajo de 20: sin tendencia.
+        keys: [adx]
+
+      - id: bollinger
+        term: Bandas de Bollinger (20, 2)
+        aliases: [Bollinger bands, squeeze]
+        summary: >-
+          Bandas a dos desviaciones estándar de la media de 20 sesiones: se ensanchan con la
+          volatilidad.
+        formula: "Media = SMA20 · Bandas = SMA20 ± 2 × σ20 (desviación poblacional)"
+        reading: >-
+          Un cierre fuera de las bandas indica un movimiento estirado. Bandas muy estrechas
+          (squeeze) suelen preceder movimientos fuertes.
+        keys: [bollinger]
+
+      - id: atr
+        term: ATR (14)
+        aliases: [average true range, rango verdadero]
+        summary: >-
+          Rango promedio de una sesión en dólares, incluidos los huecos entre sesiones.
+        formula: "TR = máx(H − L, |H − C_{t−1}|, |L − C_{t−1}|) · ATR = Wilder14(TR)"
+        reading: "Sirve para dimensionar stops y posiciones según la volatilidad."
+        keys: [atr_14]
+
+      - id: volumen
+        term: Volumen
+        summary: >-
+          Acciones negociadas en cada sesión; en semanal o mensual, la suma del periodo.
+
+      - id: obv
+        term: OBV (On-Balance Volume)
+        aliases: [on balance volume]
+        summary: >-
+          Volumen acumulado con signo: suma el volumen de los días de subida y resta el de los
+          días de bajada.
+        formula: "OBV_t = OBV_{t−1} ± Volumen_t (+ si el cierre sube, − si baja, 0 si no cambia)"
+        details: "Arranca en el volumen del primer día, como TA-Lib. Importa la pendiente, no el nivel."
+        reading: "Si el precio sube y el OBV no, la subida tiene poco respaldo."
+        keys: [obv]
+
+      - id: senales
+        term: Resumen de señales
+        aliases: [señales, alcista, bajista, neutral]
+        summary: >-
+          Lectura actual de cada indicador como alcista, bajista o neutral, con datos diarios.
+          Es un resumen mecánico, no una recomendación.
+        details: >-
+          Precio vs SMA 200: alcista si el precio está arriba. SMA 50 vs SMA 200: alcista si la
+          SMA 50 está arriba. MACD: alcista si está sobre su señal. RSI: arriba de 70 bajista,
+          abajo de 30 alcista. Estocástico (%K): arriba de 80 bajista, abajo de 20 alcista.
+          ADX: abajo de 25 neutral; si no, alcista con +DI > −DI. Bollinger: sobre la banda
+          superior bajista, bajo la inferior alcista. Sin historia suficiente, neutral.
+
+  # --- Estados financieros ----------------------------------------------------------------
+  - key: income
+    label: Estado de resultados
+    where: [Financieros]
+    intro: >-
+      Partidas de los 10-K y 10-Q. Para cada periodo se usa el primer tag XBRL con valor, en el
+      orden de prioridad que se muestra.
+    entries:
+      - id: ingresos
+        term: Ingresos
+        aliases: [revenue, ventas, net sales, total revenues]
+        summary: "Ventas totales del periodo: el total del estado de resultados."
+        details: >-
+          `Revenues` va primero porque, cuando existe, es el total: WMT incluye membresías y no
+          solo ventas netas. En bancos es el ingreso neto después de intereses.
+        concept: revenue
+        keys: [revenue]
+
+      - id: costo-ventas
+        term: Costo de ventas
+        aliases: [cost of revenue, COGS, costo de lo vendido]
+        summary: "Costo directo de producir o comprar lo que se vendió."
+        concept: cost_of_revenue
+        keys: [cost_of_revenue]
+
+      - id: utilidad-bruta
+        term: Utilidad bruta
+        aliases: [gross profit]
+        summary: "Ingresos menos el costo de ventas."
+        formula: "Ingresos − Costo de ventas (si la empresa no la reporta)"
+        concept: gross_profit
+        keys: [gross_profit]
+
+      - id: investigacion-desarrollo
+        term: Investigación y desarrollo
+        aliases: [I+D, R&D]
+        summary: "Gasto en investigación y desarrollo de productos."
+        concept: research_development
+        keys: [research_development]
+
+      - id: sga
+        term: Gastos de venta, generales y de administración
+        aliases: [SG&A, gastos de operación]
+        summary: "Gastos de venta, marketing, administración y corporativos."
+        concept: sga
+        keys: [sga]
+
+      - id: ebit
+        term: Utilidad operativa (EBIT)
+        aliases: [EBIT, operating income, utilidad de operación]
+        summary: "Utilidad de la operación, antes de intereses e impuestos."
+        details: >-
+          Es la utilidad de operación que reporta la empresa. Las petroleras como XOM no la
+          reportan; para ellas solo se calcula el EBITDA.
+        concept: operating_income
+        keys: [operating_income]
+
+      - id: depreciacion-amortizacion
+        term: Depreciación y amortización (D&A)
+        aliases: [D&A, depreciación]
+        summary: >-
+          Gasto contable por el desgaste de activos fijos e intangibles. No es salida de
+          efectivo.
+        concept: depreciation_amortization
+        keys: [depreciation_amortization]
+
+      - id: ebitda
+        term: EBITDA
+        aliases: ["utilidad antes de intereses, impuestos, depreciación y amortización"]
+        summary: >-
+          Utilidad operativa antes de depreciación y amortización; aproxima la caja que genera la
+          operación.
+        formula: "EBIT + D&A"
+        details: >-
+          Siempre es derivado. Sin utilidad de operación (XOM): utilidad antes de impuestos +
+          gasto por intereses + D&A.
+        keys: [ebitda]
+
+      - id: gasto-intereses
+        term: Gasto por intereses
+        aliases: [interest expense]
+        summary: "Intereses de la deuda en el periodo."
+        concept: interest_expense
+        keys: [interest_expense]
+
+      - id: utilidad-antes-impuestos
+        term: Utilidad antes de impuestos
+        aliases: [pretax income, EBT]
+        summary: "Utilidad de operaciones continuas antes del impuesto a la utilidad."
+        concept: pretax_income
+        keys: [pretax_income]
+
+      - id: impuestos
+        term: Impuestos
+        aliases: [income tax, ISR]
+        summary: "Impuesto a la utilidad del periodo, corriente y diferido."
+        concept: income_tax
+        keys: [income_tax]
+
+      - id: utilidad-neta
+        term: Utilidad neta
+        aliases: [net income, ganancia neta]
+        summary: "Utilidad atribuible a los accionistas de la empresa, después de todo."
+        concept: net_income
+        keys: [net_income]
+
+      - id: eps-basico
+        term: EPS básico
+        aliases: [utilidad por acción básica, UPA]
+        summary: "Utilidad neta entre las acciones promedio en circulación, según la empresa."
+        details: "Ajustado por splits posteriores. El TTM suma los 4 trimestres."
+        concept: eps_basic
+        keys: [eps_basic]
+
+      - id: eps-diluido
+        term: EPS diluido
+        aliases: [utilidad por acción diluida, diluted EPS]
+        summary: >-
+          Utilidad por acción contando opciones, RSUs y convertibles. Es la base del P/E.
+        details: "Ajustado por splits posteriores. El TTM suma los 4 trimestres."
+        concept: eps_diluted
+        keys: [eps_diluted]
+
+      - id: acciones-diluidas-promedio
+        term: Acciones diluidas promedio
+        aliases: [diluted shares, acciones en circulación]
+        summary: "Promedio ponderado de acciones diluidas del periodo."
+        details: >-
+          TTM = último trimestre. Si la empresa no las reporta y su EPS diluido es igual al
+          básico (±0.01), se usan las básicas (XOM). Si las reportó en miles o millones por
+          error (MCD, KO), se corrigen con utilidad neta ÷ EPS y queda el aviso "Escala de
+          acciones corregida".
+        concept: diluted_shares
+        keys: [diluted_shares]
+
+      - id: dividendo-por-accion
+        term: Dividendo por acción (DPS)
+        aliases: [DPS, dividends per share]
+        summary: "Dividendo declarado por acción en el periodo, según el 10-K o 10-Q."
+        details: >-
+          Ajustado por splits posteriores. El dividend yield no usa esta cifra sino los pagos del
+          proveedor de precios.
+        concept: dividends_per_share
+        keys: [dividends_per_share]
+
+  - key: balance
+    label: Balance general
+    where: [Financieros]
+    intro: "Saldos al cierre de cada periodo. El TTM es el último trimestre."
+    entries:
+      - id: efectivo
+        term: Efectivo y equivalentes
+        aliases: [cash]
+        summary: "Efectivo en caja y bancos, e inversiones que vencen en 3 meses o menos."
+        concept: cash
+        keys: [cash]
+
+      - id: inversiones-cp
+        term: Inversiones de corto plazo
+        aliases: [short term investments, valores negociables]
+        summary: "Inversiones líquidas que vencen en menos de un año."
+        concept: short_term_investments
+        keys: [short_term_investments]
+
+      - id: efectivo-inversiones-cp
+        term: Efectivo e inversiones CP
+        aliases: [cash and short term investments, liquidez]
+        summary: "El efectivo disponible que restan EV, deuda neta y ROIC."
+        formula: "Efectivo y equivalentes + Inversiones de corto plazo (0 si no las reporta)"
+        keys: [cash_and_sti]
+
+      - id: cuentas-cobrar
+        term: Cuentas por cobrar
+        aliases: [receivables, clientes]
+        summary: "Ventas a crédito pendientes de cobro."
+        concept: receivables
+        keys: [receivables]
+
+      - id: inventarios
+        term: Inventarios
+        aliases: [inventory]
+        summary: "Materia prima, producto en proceso y terminado."
+        concept: inventory
+        keys: [inventory]
+
+      - id: activo-circulante
+        term: Activo circulante
+        aliases: [current assets]
+        summary: "Activos que se convierten en efectivo en menos de un año."
+        concept: current_assets
+        keys: [current_assets]
+
+      - id: ppe
+        term: Propiedad, planta y equipo
+        aliases: [PP&E, activo fijo]
+        summary: "Activos fijos netos de depreciación acumulada."
+        concept: ppe_net
+        keys: [ppe_net]
+
+      - id: goodwill
+        term: Goodwill
+        aliases: [crédito mercantil, plusvalía]
+        summary: "Lo pagado en adquisiciones por encima del valor de los activos netos comprados."
+        concept: goodwill
+        keys: [goodwill]
+
+      - id: intangibles
+        term: Intangibles
+        aliases: [intangible assets]
+        summary: "Patentes, marcas, licencias y relaciones con clientes, sin el goodwill."
+        concept: intangibles
+        keys: [intangibles]
+
+      - id: activo-total
+        term: Activo total
+        aliases: [total assets]
+        summary: "Todo lo que la empresa posee o controla."
+        concept: total_assets
+        keys: [total_assets]
+
+      - id: cuentas-pagar
+        term: Cuentas por pagar
+        aliases: [payables, proveedores]
+        summary: "Compras a crédito pendientes de pago a proveedores."
+        concept: payables
+        keys: [payables]
+
+      - id: pasivo-circulante
+        term: Pasivo circulante
+        aliases: [current liabilities]
+        summary: "Obligaciones que vencen en menos de un año."
+        concept: current_liabilities
+        keys: [current_liabilities]
+
+      - id: deuda-cp
+        term: Deuda de corto plazo
+        aliases: [short term debt, deuda corriente]
+        summary: "Deuda financiera que vence en menos de un año, incluida la porción corriente de la deuda de largo plazo."
+        details: "Si no hay total reportado, suma los componentes disponibles."
+        concept: short_term_debt
+        keys: [short_term_debt]
+
+      - id: deuda-lp
+        term: Deuda de largo plazo
+        aliases: [long term debt]
+        summary: "Deuda financiera que vence en más de un año."
+        concept: long_term_debt
+        keys: [long_term_debt]
+
+      - id: deuda-total
+        term: Deuda total
+        aliases: [total debt, deuda financiera]
+        summary: "Toda la deuda financiera de la empresa. No incluye arrendamientos operativos."
+        formula: "Deuda de corto plazo + Deuda de largo plazo"
+        details: >-
+          Si la empresa no la desglosa, se usa el total reportado: `LongTermDebt` (incluye la
+          porción corriente), `DebtLongtermAndShorttermCombinedAmount` o
+          `DebtInstrumentCarryingAmount`.
+        keys: [total_debt]
+
+      - id: pasivo-total
+        term: Pasivo total
+        aliases: [total liabilities]
+        summary: "Todas las obligaciones de la empresa."
+        formula: "Si no se reporta: Pasivo + capital − Capital contable − Interés minoritario − Capital temporal"
+        details: >-
+          Muchas empresas (JPM, XOM) no reportan el total de pasivos; se obtiene restando el
+          capital del total de pasivo + capital.
+        concept: total_liabilities
+        keys: [total_liabilities]
+
+      - id: capital-contable
+        term: Capital contable
+        aliases: [equity, patrimonio, stockholders equity, valor en libros]
+        summary: >-
+          Lo que es de los accionistas: activos menos pasivos, sin la participación no
+          controladora.
+        details: "Puede ser negativo si las recompras superan las utilidades acumuladas (MCD)."
+        concept: equity
+        keys: [equity]
+
+      - id: utilidades-retenidas
+        term: Utilidades retenidas
+        aliases: [retained earnings, déficit acumulado]
+        summary: "Utilidades acumuladas que no se han repartido como dividendos."
+        concept: retained_earnings
+        keys: [retained_earnings]
+
+      - id: interes-minoritario
+        term: Interés minoritario
+        aliases: [participación no controladora, minority interest, NCI]
+        summary: "Parte del capital de las subsidiarias que pertenece a otros accionistas."
+        concept: minority_interest
+        keys: [minority_interest]
+
+  - key: cashflow
+    label: Flujo de efectivo
+    where: [Financieros]
+    intro: >-
+      Lo pagado (CapEx, dividendos, recompras, pagos de deuda) aparece en positivo, como lo
+      reporta XBRL.
+    entries:
+      - id: flujo-operativo
+        term: Flujo operativo (CFO)
+        aliases: [CFO, operating cash flow, flujo de operación]
+        summary: "Efectivo que generó la operación en el periodo."
+        concept: operating_cash_flow
+        keys: [operating_cash_flow]
+
+      - id: capex
+        term: CapEx
+        aliases: [inversión en activo fijo, capital expenditures]
+        summary: "Lo invertido en propiedad, planta y equipo."
+        details: >-
+          JPM no lo reporta como tal; NVDA usó un tag propio en FY2021, así que su FCF de ese año
+          sale N/A.
+        concept: capex
+        keys: [capex]
+
+      - id: fcf
+        term: Flujo libre (FCF)
+        aliases: [free cash flow, flujo de caja libre]
+        summary: >-
+          Efectivo que queda después de invertir en la operación: lo que puede repartirse,
+          ahorrarse o usarse para pagar deuda.
+        formula: "Flujo operativo − CapEx"
+        keys: [fcf]
+
+      - id: adquisiciones
+        term: Adquisiciones
+        aliases: [acquisitions, compras de empresas]
+        summary: "Pagado por empresas adquiridas, neto del efectivo que traían."
+        concept: acquisitions
+        keys: [acquisitions]
+
+      - id: dividendos-pagados
+        term: Dividendos pagados
+        aliases: [dividends paid]
+        summary: "Efectivo pagado como dividendos en el periodo."
+        concept: dividends_paid
+        keys: [dividends_paid]
+
+      - id: recompras
+        term: Recompras
+        aliases: [buybacks, recompra de acciones]
+        summary: "Efectivo usado para recomprar acciones propias."
+        concept: buybacks
+        keys: [buybacks]
+
+      - id: emision-acciones
+        term: Emisión de acciones
+        aliases: [stock issued]
+        summary: "Efectivo recibido por emitir acciones, incluido el ejercicio de opciones."
+        concept: stock_issued
+        keys: [stock_issued]
+
+      - id: emision-deuda
+        term: Emisión de deuda
+        aliases: [debt issued]
+        summary: "Efectivo recibido por nueva deuda de largo plazo."
+        concept: debt_issued
+        keys: [debt_issued]
+
+      - id: pago-deuda
+        term: Pago de deuda
+        aliases: [debt repaid]
+        summary: "Efectivo usado para pagar deuda de largo plazo."
+        concept: debt_repaid
+        keys: [debt_repaid]
+
+      - id: sbc
+        term: Compensación en acciones (SBC)
+        aliases: [SBC, stock based compensation]
+        summary: >-
+          Gasto por sueldos pagados en acciones. Se suma de vuelta en el flujo operativo porque no
+          es salida de efectivo, pero diluye al accionista.
+        concept: sbc
+        keys: [sbc]

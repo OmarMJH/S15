@@ -4,15 +4,26 @@ import type { PriceRange } from '../../api/client'
 import { usePrices, useSummary } from '../../api/hooks'
 import { PriceChart } from '../../components/charts/PriceChart'
 import { RANGES, type PaneKey } from '../../components/charts/priceChartConfig'
+import { GlossaryLink } from '../../components/glossary'
 import { KpiCard, RangeBar, SignalBadges } from '../../components/indicators'
 import { Card, ErrorState, Loading, Notices, Segmented } from '../../components/ui'
 import { Sources } from '../../components/values'
+import type { Format } from '../../lib/format'
 import { useChartColors } from '../../lib/theme-context'
 import { useTicker } from '../useTicker'
 
 const NO_INDICATORS: string[] = []
 const NO_OVERLAYS: string[] = []
 const NO_PANES: PaneKey[] = []
+const SUMMARY_KPIS: [string, string, Format][] = [
+  ['market_cap', 'Market cap', 'currency'],
+  ['enterprise_value', 'Enterprise Value', 'currency'],
+  ['pe', 'P/E (TTM)', 'multiple'],
+  ['ev_ebitda', 'EV/EBITDA', 'multiple'],
+  ['dividend_yield', 'Dividend yield', 'percent'],
+  ['beta', 'Beta (5A, semanal)', 'ratio'],
+  ['avg_volume_3m', 'Volumen prom. 3M', 'shares'],
+]
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 function fiscalYearEnd(mmdd: string | null | undefined): string | null {
@@ -59,18 +70,15 @@ export function SummaryTab() {
         </Card>
         <Card title="Indicadores clave">
           <dl className="grid grid-cols-2 gap-2">
-            <KpiCard label="Market cap" metric={k.market_cap} format="currency" />
-            <KpiCard label="Enterprise Value" metric={k.enterprise_value} format="currency" />
-            <KpiCard label="P/E (TTM)" metric={k.pe} format="multiple" />
-            <KpiCard label="EV/EBITDA" metric={k.ev_ebitda} format="multiple" />
-            <KpiCard label="Dividend yield" metric={k.dividend_yield} format="percent" />
-            <KpiCard label="Beta (5A, semanal)" metric={k.beta} format="ratio" />
-            <KpiCard label="Volumen prom. 3M" metric={k.avg_volume_3m} format="shares" />
+            {SUMMARY_KPIS.map(([key, label, format]) => (
+              <KpiCard key={key} label={label} metric={k[key]} format={format} glossary={key} />
+            ))}
           </dl>
           {s.range_52w && s.price && (
             <div className="mt-4">
               <RangeBar
                 label="Rango 52 semanas"
+                glossary="rango-52-semanas"
                 low={s.range_52w.low}
                 high={s.range_52w.high}
                 value={s.price.last}
@@ -79,7 +87,14 @@ export function SummaryTab() {
           )}
         </Card>
       </div>
-      <Card title="Señales">
+      <Card
+        title={
+          <>
+            Señales
+            <GlossaryLink entry="senales" />
+          </>
+        }
+      >
         {s.signals.rows.length > 0 ? (
           <>
             <SignalBadges summary={s.signals} />

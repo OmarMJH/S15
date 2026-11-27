@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import type { Financials, PeriodKind } from '../../api/client'
 import { useFinancials } from '../../api/hooks'
 import { EChart } from '../../components/charts/EChart'
+import { GlossaryLink } from '../../components/glossary'
 import { axisStyle, baseOption, type ChartOption } from '../../components/charts/options'
 import {
   Button,
@@ -326,6 +327,7 @@ function StatementTable({
                   className="sticky left-0 bg-surface py-1.5 pr-3 text-left font-normal whitespace-nowrap text-ink"
                 >
                   {row.label}
+                  <GlossaryLink metric={row.concept} />
                 </th>
                 {shown.map((v, i) => (
                   <td

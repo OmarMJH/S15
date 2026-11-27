@@ -3,23 +3,29 @@ import type { ReactNode } from 'react'
 import type { Metric, SignalSummary } from '../api/client'
 import { formatValue, type Format } from '../lib/format'
 import { cx } from '../lib/cx'
+import { GlossaryLink } from './glossary'
 import { MetricOut } from './values'
 
-/** Tarjeta KPI: etiqueta, valor y contexto (PLAN.md 1.17). */
+/** Tarjeta KPI: etiqueta, valor y contexto (PLAN.md 1.17). `glossary`: clave de su entrada. */
 export function KpiCard({
   label,
   metric,
   format,
   hint,
+  glossary,
 }: {
   label: string
   metric: Metric | undefined
   format: Format
   hint?: ReactNode
+  glossary?: string
 }) {
   return (
     <div className="rounded-md border border-line bg-surface px-3 py-2">
-      <dt className="text-xs text-ink-2">{label}</dt>
+      <dt className="text-xs text-ink-2">
+        {label}
+        {glossary && <GlossaryLink metric={glossary} />}
+      </dt>
       <dd className="mt-0.5 text-lg font-semibold">
         <MetricOut metric={metric} format={format} />
       </dd>
@@ -34,18 +40,23 @@ export function RangeBar({
   high,
   value,
   label,
+  glossary,
 }: {
   low: number | null | undefined
   high: number | null | undefined
   value: number | null | undefined
   label: string
+  glossary?: string
 }) {
   if (low == null || high == null || value == null || high <= low) return null
   const pct = Math.min(100, Math.max(0, ((value - low) / (high - low)) * 100))
   return (
     <div>
       <div className="flex justify-between text-xs text-ink-2">
-        <span>{label}</span>
+        <span>
+          {label}
+          {glossary && <GlossaryLink entry={glossary} />}
+        </span>
         <span>{formatValue(value, 'per_share')}</span>
       </div>
       <div

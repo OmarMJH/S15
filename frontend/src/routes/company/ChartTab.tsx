@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 
 import type { Interval, PriceRange } from '../../api/client'
 import { usePrices } from '../../api/hooks'
@@ -10,10 +11,12 @@ import {
   type ChartType,
   type PaneKey,
 } from '../../components/charts/priceChartConfig'
+import { GlossaryLink } from '../../components/glossary'
 import { SignalBadge } from '../../components/indicators'
 import { Card, ErrorState, Loading, Notices, Segmented, Toggle } from '../../components/ui'
 import { Sources } from '../../components/values'
 import { formatValue } from '../../lib/format'
+import { glossaryHref, sectionAnchor } from '../../lib/glossary'
 import { useChartColors } from '../../lib/theme-context'
 import { useTicker } from '../useTicker'
 
@@ -144,12 +147,23 @@ export function ChartTab() {
         )}
         <p className="mt-2 text-xs text-ink-muted">
           Precios ajustados por splits y dividendos. Los paneles comparten el eje de tiempo; usa la
-          rueda del ratón o arrastra para hacer zoom.
+          rueda del ratón o arrastra para hacer zoom. Qué mide y cómo se calcula cada indicador:{' '}
+          <Link to={glossaryHref(sectionAnchor('tecnico'))} className="text-accent underline">
+            glosario de análisis técnico
+          </Link>
+          .
         </p>
       </Card>
 
       {data && (
-        <Card title="Resumen de señales">
+        <Card
+          title={
+            <>
+              Resumen de señales
+              <GlossaryLink entry="senales" />
+            </>
+          }
+        >
           <table className="w-full text-sm">
             <caption className="sr-only">Señal actual de cada indicador</caption>
             <thead>

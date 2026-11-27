@@ -4,6 +4,7 @@ import type { Risk } from '../../api/client'
 import { useRisk } from '../../api/hooks'
 import { EChart } from '../../components/charts/EChart'
 import { axisStyle, baseOption, type ChartOption } from '../../components/charts/options'
+import { GlossaryLink } from '../../components/glossary'
 import { KpiCard } from '../../components/indicators'
 import { Card, ErrorState, Loading, Notices, Segmented } from '../../components/ui'
 import { Change, DateText, Sources } from '../../components/values'
@@ -228,15 +229,21 @@ export function RiskTab() {
         />
       </div>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        <KpiCard label="Volatilidad anualizada" metric={k.volatility} format="percent" />
-        <KpiCard label="Beta" metric={k.beta} format="ratio" />
-        <KpiCard label="Sharpe" metric={k.sharpe} format="ratio" />
-        <KpiCard label="Sortino" metric={k.sortino} format="ratio" />
-        <KpiCard label="Alfa de Jensen" metric={k.alpha} format="percent" />
+        <KpiCard
+          label="Volatilidad anualizada"
+          metric={k.volatility}
+          format="percent"
+          glossary="volatility"
+        />
+        <KpiCard label="Beta" metric={k.beta} format="ratio" glossary="beta" />
+        <KpiCard label="Sharpe" metric={k.sharpe} format="ratio" glossary="sharpe" />
+        <KpiCard label="Sortino" metric={k.sortino} format="ratio" glossary="sortino" />
+        <KpiCard label="Alfa de Jensen" metric={k.alpha} format="percent" glossary="alpha" />
         <KpiCard
           label={`Máx. drawdown (${String(data.window_years)}A)`}
           metric={dd ? { value: dd.value } : { value: null, na_reason: 'historia insuficiente' }}
           format="percent"
+          glossary="max_drawdown"
           hint={
             dd && (
               <>
@@ -246,17 +253,18 @@ export function RiskTab() {
             )
           }
         />
-        <KpiCard label="VaR 95 % (1 día)" metric={k.var_95} format="percent" />
-        <KpiCard label="CVaR 95 %" metric={k.cvar_95} format="percent" />
+        <KpiCard label="VaR 95 % (1 día)" metric={k.var_95} format="percent" glossary="var_95" />
+        <KpiCard label="CVaR 95 %" metric={k.cvar_95} format="percent" glossary="cvar_95" />
         <KpiCard
           label={`Correlación con ${data.benchmark}`}
           metric={k.correlation}
           format="ratio"
+          glossary="correlation"
         />
-        <KpiCard label="CAGR 5A" metric={k.cagr_5y} format="percent" />
+        <KpiCard label="CAGR 5A" metric={k.cagr_5y} format="percent" glossary="cagr_5y" />
       </dl>
 
-      <Card title="Rendimientos por periodo">
+      <Card title={<Titled entry="rendimientos-periodo">Rendimientos por periodo</Titled>}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -302,38 +310,54 @@ export function RiskTab() {
       {options && (
         <>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={`Rendimiento acumulado (base 100) vs ${data.benchmark}`}>
+            <Card
+              title={
+                <Titled entry="rendimiento-acumulado">
+                  Rendimiento acumulado (base 100) vs {data.benchmark}
+                </Titled>
+              }
+            >
               <EChart
                 option={options.cumulative}
                 height={260}
                 label="Rendimiento acumulado en base 100"
               />
             </Card>
-            <Card title="Drawdown (caída desde el máximo)">
+            <Card title={<Titled entry="max-drawdown">Drawdown (caída desde el máximo)</Titled>}>
               <EChart option={options.drawdown} height={260} label="Gráfica de drawdown" />
             </Card>
-            <Card title="Distribución de rendimientos diarios (1 año)">
+            <Card
+              title={
+                <Titled entry="distribucion-rendimientos">
+                  Distribución de rendimientos diarios (1 año)
+                </Titled>
+              }
+            >
               <EChart
                 option={options.histogram}
                 height={240}
                 label="Histograma de rendimientos diarios con VaR"
               />
             </Card>
-            <Card title="Volatilidad móvil">
+            <Card title={<Titled entry="metricas-moviles">Volatilidad móvil</Titled>}>
               <EChart
                 option={options.vol}
                 height={240}
                 label="Volatilidad móvil de 63 y 252 días"
               />
             </Card>
-            <Card title={`Beta móvil (252 días) vs ${data.benchmark}`}>
+            <Card
+              title={
+                <Titled entry="metricas-moviles">Beta móvil (252 días) vs {data.benchmark}</Titled>
+              }
+            >
               <EChart option={options.beta} height={200} label="Beta móvil" />
             </Card>
-            <Card title="Sharpe móvil (252 días)">
+            <Card title={<Titled entry="metricas-moviles">Sharpe móvil (252 días)</Titled>}>
               <EChart option={options.sharpe} height={200} label="Sharpe móvil" />
             </Card>
           </div>
-          <Card title="Rendimientos mensuales (%)">
+          <Card title={<Titled entry="rendimientos-mensuales">Rendimientos mensuales (%)</Titled>}>
             <EChart
               option={options.heatmap}
               height={Math.max(180, 28 * data.monthly.length + 80)}
@@ -344,5 +368,14 @@ export function RiskTab() {
       )}
       <Sources sources={data.sources} />
     </div>
+  )
+}
+
+function Titled({ entry, children }: { entry: string; children: React.ReactNode }) {
+  return (
+    <>
+      {children}
+      <GlossaryLink entry={entry} />
+    </>
   )
 }

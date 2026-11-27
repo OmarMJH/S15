@@ -8,6 +8,7 @@ import { RatiosTab } from './routes/company/RatiosTab'
 import { RiskTab } from './routes/company/RiskTab'
 import { SummaryTab } from './routes/company/SummaryTab'
 import { DataStatus } from './routes/DataStatus'
+import { Glossary } from './routes/Glossary'
 import { Home, NotFound } from './routes/Home'
 
 /** Rutas de PLAN.md 2.6 (las de fase 2 y 3 se agregan después). */
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
           { path: '*', element: <Navigate to="resumen" replace /> },
         ],
       },
+      { path: 'glosario', element: <Glossary /> },
       { path: 'datos', element: <DataStatus /> },
       { path: '*', element: <NotFound /> },
     ],

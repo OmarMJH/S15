@@ -5,6 +5,7 @@ import {
   type CompanySummary,
   type DataStatus,
   type Financials,
+  type Glossary,
   type Interval,
   type PeriodKind,
   type PriceRange,
@@ -98,5 +99,14 @@ export function useDataStatus() {
     queryKey: ['data-status'],
     queryFn: ({ signal }) => getJson<DataStatus>('/data-status', undefined, signal),
     refetchInterval: 60_000,
+  })
+}
+
+/** Glosario: texto fijo del backend, no cambia mientras corre la app. */
+export function useGlossary() {
+  return useQuery({
+    queryKey: ['glossary'],
+    queryFn: ({ signal }) => getJson<Glossary>('/glossary', undefined, signal),
+    staleTime: Infinity,
   })
 }

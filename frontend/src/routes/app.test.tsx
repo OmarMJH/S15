@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { dataStatus, financials, prices, summary } from '../test/fixtures'
+import { dataStatus, financials, glossary, prices, summary } from '../test/fixtures'
 import { mockFetchJson, renderRoute } from '../test/utils'
 
 // Las gráficas usan canvas, que jsdom no implementa.
@@ -36,6 +36,7 @@ beforeEach(() => {
       },
     },
     '/api/data-status': { body: dataStatus },
+    '/api/glossary': { body: glossary },
   })
 })
 
@@ -155,5 +156,61 @@ describe('estado de datos', () => {
     expect(await screen.findByRole('status', { name: 'Estado del sistema' })).toHaveTextContent(
       '✓ en línea',
     )
+  })
+})
+
+describe('glosario', () => {
+  it('muestra secciones, fórmulas y tags XBRL', async () => {
+    renderRoute('/glosario')
+
+    expect(await screen.findByRole('heading', { name: 'Glosario' })).toBeInTheDocument()
+    const pe = await screen.findByRole('article', { name: 'P/E (TTM)' })
+    expect(within(pe).getByText('Precio / EPS diluido TTM')).toBeInTheDocument()
+    expect(within(pe).getByText('EPS ≤ 0')).toBeInTheDocument()
+    const revenue = screen.getByRole('article', { name: 'Ingresos' })
+    expect(within(revenue).getAllByText('Revenues')[0].tagName).toBe('CODE')
+    expect(within(revenue).getByText('SalesRevenueNet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Glosario' })).toHaveAttribute('href', '/glosario')
+  })
+
+  it('la búsqueda filtra por nombre o alias, sin acentos', async () => {
+    const user = userEvent.setup()
+    renderRoute('/glosario')
+    const box = await screen.findByRole('searchbox', { name: 'Buscar' })
+
+    await user.type(box, 'precio utilidad')
+    expect(screen.getByRole('article', { name: 'P/E (TTM)' })).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Market cap' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Estado de resultados' })).not.toBeInTheDocument()
+    expect(screen.getByText('1 de 3 entradas')).toBeInTheDocument()
+
+    await user.clear(box)
+    await user.type(box, 'zzz')
+    expect(screen.getByText(/Sin resultados para «zzz»/)).toBeInTheDocument()
+  })
+
+  it('el enlace de un KPI lleva a su entrada y la resalta', async () => {
+    const user = userEvent.setup()
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const { router } = renderRoute('/empresa/DEMO/resumen')
+
+    const link = await screen.findByRole('link', { name: 'Qué es P/E (TTM) y cómo se calcula' })
+    expect(link).toHaveAttribute('href', '/glosario#pe')
+    expect(link).toHaveAttribute('title', 'Cuántos dólares se pagan por cada dólar de utilidad.')
+
+    await user.click(link)
+    await waitFor(() => {
+      expect(router.state.location.hash).toBe('#pe')
+    })
+    expect(await screen.findByRole('article', { name: 'P/E (TTM)' })).toHaveClass('ring-1')
+    expect(scroll).toHaveBeenCalled()
+  })
+
+  it('las partidas de financieros enlazan a su entrada', async () => {
+    renderRoute('/empresa/DEMO/financieros')
+
+    expect(
+      await screen.findByRole('link', { name: 'Qué es Ingresos y cómo se calcula' }),
+    ).toHaveAttribute('href', '/glosario#ingresos')
   })
 })

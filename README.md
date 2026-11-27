@@ -50,6 +50,10 @@ En `.env`: `SEC_USER_AGENT` ("Nombre correo@dominio") habilita los fundamentales
 - **Reprocesar:** después de cambiar cualquiera de los dos, `make renormalize` (o `make renormalize TICKERS="XOM MCD"`) vuelve a normalizar con las respuestas guardadas, sin llamar a la SEC.
 - **Validación:** la tabla contra los 10-K está en [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Los fixtures de regresión se regeneran con `backend/scripts/build_sec_fixtures.py`.
 
+### Glosario
+
+La vista **Glosario** (`/glosario`) explica qué mide cada dato y cómo se calcula; en la ficha, el ícono de ayuda (?) junto a cada métrica lleva a su entrada. El texto está en `backend/src/app/api/glossary.yaml` y las partidas toman sus tags XBRL de `concepts.yaml`. Al agregar un ratio, partida, KPI o indicador, la prueba `tests/api/test_glossary.py` falla hasta que tenga su entrada.
+
 ## Estructura
 
 ```

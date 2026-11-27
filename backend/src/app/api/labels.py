@@ -170,4 +170,8 @@ RATIO_GROUPS: list[tuple[str, str, list[tuple[str, str, Format]]]] = [
     ),
 ]
 
-VALUATION_KEYS = frozenset(key for key, _, _ in RATIO_GROUPS[0][2])
+# Métricas que dependen del precio: se calculan al vuelo con `valuation_metrics` y su historia es
+# trimestral. Buyback y shareholder yield van en otro grupo, pero también usan el market cap.
+VALUATION_KEYS = frozenset(
+    [*(key for key, _, _ in RATIO_GROUPS[0][2]), "buyback_yield", "shareholder_yield"]
+)

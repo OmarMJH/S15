@@ -505,6 +505,7 @@ Mercado (calculado con precios):
 | **Comparador** | 2–5 tickers lado a lado (H) | Fase 2 |
 | **Portafolio** | Módulo M | Fase 3 |
 | **Estado de datos** | Última actualización por fuente y ticker, errores de los jobs, uso de cuota de cada API (ver 2.11) | MVP |
+| **Glosario** | Qué mide cada dato y cómo se calcula, con búsqueda; cada métrica de la ficha enlaza a su entrada | MVP |
 | **Backtesting** | Módulo O | Fase 3 |
 
 ---
@@ -653,7 +654,7 @@ Todas las fórmulas viven en Python (`analytics/`), en un solo lugar y con prueb
 
 ### 2.6 Frontend
 
-- **Rutas:** `/` dashboard de mercado · `/lista` lista de interés y screener · `/empresa/:ticker/:pestaña` ficha · `/comparar?t=A,B,C` · `/datos` estado de datos · `/portafolio` (fase 3).
+- **Rutas:** `/` dashboard de mercado · `/lista` lista de interés y screener · `/empresa/:ticker/:pestaña` ficha · `/comparar?t=A,B,C` · `/datos` estado de datos · `/glosario` · `/portafolio` (fase 3).
 - **Carga por pestaña:** cada pestaña de la ficha pide sus datos por separado. El resumen aparece rápido y lo pesado (los financieros de la SEC en la primera consulta de un ticker) muestra su propio indicador de carga.
 - **Formato centralizado** (`lib/format.ts`): `Intl.NumberFormat` con locale `es-MX` (punto decimal, como en los datos de EUA) y las abreviaturas de 1.17.
 - **Tema:** colores semánticos y modo claro/oscuro con variables CSS, compartidas por ECharts y Lightweight Charts.
@@ -1020,8 +1021,9 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 | 0.1–0.4 | Hecho | CI en verde en cada push (backend, frontend e imagen Docker). Dependabot mensual sin saltos de versión de Python, Node ni TypeScript. |
 | 0.5 | Pendiente | Requiere obtener las API keys (FRED, Finnhub, Alpaca o Tiingo). yfinance ya se probó con datos reales. |
 | 0.6 | Hecho (2026-11-26) | Corrió sobre la muestra real (5.3). Ingresos, utilidad neta, FCF y activos se reconstruyen en todas las empresas con 10-K; las excepciones están documentadas en 3.5. Las trampas nuevas que aparecieron están en 3.5. Las cifras quedaron como prueba de regresión con fixtures reales. Falta la revisión manual contra los 10-K: [`docs/validacion-muestra.md`](docs/validacion-muestra.md). |
-| 1.1–1.5 | Hecho | 289 pruebas del backend (2026-11-26), 95 % de cobertura. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
+| 1.1–1.5 | Hecho | 297 pruebas del backend (2026-11-27), 95 % de cobertura. Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
+| Glosario | Hecho (2026-11-27) | Vista `/glosario` con 134 entradas (convenciones, ratios, riesgo, técnico y partidas con sus tags XBRL) y enlaces desde cada métrica de la ficha. Una prueba exige entrada para cada dato nuevo. |
 | Worker (adelanto de 2.1) | Hecho (2026-11-25) | Recuperación sin repeticiones (2.3) con `job_runs`, y el job `precios_macro` (SPY y DTB3, días hábiles de NYSE a las 18:30). La lista de interés y los demás jobs llegan con 2.1. |
 
 Del criterio de la fase solo falta la revisión manual de las cifras de la muestra contra los 10-K (5.2–5.4), con la tabla de [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Las anclas que ya revisé (ingresos y utilidad neta de un año por empresa, y el EPS ajustado por split de NVDA, WMT y AMZN) cuadran y forman parte de las pruebas. Primera carga con la SEC activa: entre 2.5 y 9 s por ticker; con caché, menos de 1 s.

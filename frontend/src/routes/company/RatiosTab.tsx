@@ -4,6 +4,7 @@ import type { RatioMetric } from '../../api/client'
 import { useRatios } from '../../api/hooks'
 import { EChart } from '../../components/charts/EChart'
 import { axisStyle, baseOption, type ChartOption } from '../../components/charts/options'
+import { GlossaryLink } from '../../components/glossary'
 import { Sparkline } from '../../components/indicators'
 import { Card, ErrorState, Loading, Notices, Unavailable } from '../../components/ui'
 import { cx } from '../../lib/cx'
@@ -159,6 +160,7 @@ export function RatiosTab() {
                       ) : (
                         m.label
                       )}
+                      <GlossaryLink metric={m.key} />
                     </th>
                     <td className="py-1.5 text-right font-medium">
                       <MetricValue value={m.value} naReason={m.na_reason} format={m.format} />

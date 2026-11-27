@@ -192,6 +192,13 @@ def test_ratios(client: TestClient) -> None:
     assert pe["percentile"] is not None
     assert groups["valoracion"]["peg"]["na_reason"] == "requiere estimados de analistas (fase 2)"
     assert len(groups["rentabilidad"]["roe"]["history"]) >= 5
+    # Dependen del market cap aunque estén en otro grupo: se calculan al precio del día.
+    buyback = groups["accionista"]["buyback_yield"]
+    assert buyback["value"] > 0
+    assert len(buyback["history"]) >= 10
+    assert groups["accionista"]["shareholder_yield"]["value"] == pytest.approx(
+        groups["valoracion"]["dividend_yield"]["value"] + buyback["value"]
+    )
 
 
 def test_riesgo(client: TestClient) -> None:

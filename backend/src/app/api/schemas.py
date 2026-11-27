@@ -292,3 +292,34 @@ class DataStatusOut(BaseModel):
     providers: list[ProviderStatus]
     datasets: list[DatasetStatus]
     issues: list[IssueOut]
+
+
+# --- Glosario ----------------------------------------------------------------------------
+
+
+class GlossaryEntryOut(BaseModel):
+    id: str = Field(description="Ancla de la entrada en /glosario")
+    term: str
+    aliases: list[str] = []
+    summary: str
+    formula: str | None = None
+    details: str | None = None
+    reading: str | None = None
+    na: list[str] = Field(default=[], description="Cuándo sale N/A")
+    keys: list[str] = Field(default=[], description="Claves de la API que describe")
+    xbrl_tags: list[str] = Field(default=[], description="Tags XBRL en orden de prioridad")
+    xbrl_sum_of: list[str] = Field(
+        default=[], description="Respaldo: suma de estos tags si no hay ninguno de `xbrl_tags`"
+    )
+
+
+class GlossarySectionOut(BaseModel):
+    key: str
+    label: str
+    intro: str | None = None
+    where: list[str] = Field(description="Pestañas donde aparecen estas métricas")
+    entries: list[GlossaryEntryOut]
+
+
+class GlossaryOut(BaseModel):
+    sections: list[GlossarySectionOut]

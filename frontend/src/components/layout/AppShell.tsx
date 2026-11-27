@@ -7,6 +7,11 @@ import { TickerSearch } from '../search/TickerSearch'
 import { Segmented } from '../ui'
 import { cx } from '../../lib/cx'
 
+const NAV = [
+  { to: '/glosario', label: 'Glosario' },
+  { to: '/datos', label: 'Estado de datos' },
+]
+
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Claro' },
   { value: 'system', label: 'Auto' },
@@ -54,17 +59,20 @@ export function AppShell() {
             <TickerSearch />
           </div>
           <nav className="flex gap-1 text-sm" aria-label="Principal">
-            <NavLink
-              to="/datos"
-              className={({ isActive }) =>
-                cx(
-                  'rounded px-2 py-1',
-                  isActive ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:text-ink',
-                )
-              }
-            >
-              Estado de datos
-            </NavLink>
+            {NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cx(
+                    'rounded px-2 py-1',
+                    isActive ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:text-ink',
+                  )
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
           <div className="ml-auto">
             <Segmented label="Tema" value={preference} options={THEMES} onChange={setPreference} />

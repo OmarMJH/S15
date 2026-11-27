@@ -443,6 +443,27 @@
           }
         }
       }
+    },
+    "/api/glossary": {
+      "get": {
+        "tags": [
+          "glosario"
+        ],
+        "summary": "Glosario de métricas",
+        "operationId": "glossary_api_glossary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlossaryOut"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -979,6 +1000,169 @@
           "warnings"
         ],
         "title": "FinancialsOut"
+      },
+      "GlossaryEntryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Ancla de la entrada en /glosario"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases",
+            "default": []
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "na": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Na",
+            "description": "Cuándo sale N/A",
+            "default": []
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keys",
+            "description": "Claves de la API que describe",
+            "default": []
+          },
+          "xbrl_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Xbrl Tags",
+            "description": "Tags XBRL en orden de prioridad",
+            "default": []
+          },
+          "xbrl_sum_of": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Xbrl Sum Of",
+            "description": "Respaldo: suma de estos tags si no hay ninguno de `xbrl_tags`",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "term",
+          "summary"
+        ],
+        "title": "GlossaryEntryOut"
+      },
+      "GlossaryOut": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/GlossarySectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sections"
+        ],
+        "title": "GlossaryOut"
+      },
+      "GlossarySectionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "intro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro"
+          },
+          "where": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Where",
+            "description": "Pestañas donde aparecen estas métricas"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryEntryOut"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "where",
+          "entries"
+        ],
+        "title": "GlossarySectionOut"
       },
       "HTTPValidationError": {
         "properties": {
