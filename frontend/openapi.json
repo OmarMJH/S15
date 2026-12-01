@@ -194,10 +194,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Opciones: sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, macd, rsi_14, stochastic, adx, atr_14, obv, rvol_20",
+              "description": "Opciones: sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, macd, rsi_14, stochastic, adx, atr_14, obv, rvol_20, sr, fibonacci",
               "title": "Indicators"
             },
-            "description": "Opciones: sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, macd, rsi_14, stochastic, adx, atr_14, obv, rvol_20"
+            "description": "Opciones: sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, macd, rsi_14, stochastic, adx, atr_14, obv, rvol_20, sr, fibonacci"
           },
           {
             "name": "adjusted",
@@ -1126,6 +1126,67 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NewsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/chart-events": {
+      "get": {
+        "tags": [
+          "analistas y eventos"
+        ],
+        "summary": "Eventos para marcar en la gráfica",
+        "description": "Resultados, dividendos, splits y compras o ventas de insiders del rango de la gráfica.\n\nLas fechas de reporte exactas vienen del calendario (solo hay historia reciente); para los\ntrimestres anteriores se marca la presentación del 10-Q o 10-K, que suele llegar el mismo\ndía del reporte o pocas semanas después.",
+        "operationId": "chart_events_api_companies__ticker__chart_events_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1M",
+                "6M",
+                "YTD",
+                "1A",
+                "5A",
+                "MAX"
+              ],
+              "type": "string",
+              "default": "1A",
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartEventsOut"
                 }
               }
             }
@@ -2125,6 +2186,79 @@
           "volume"
         ],
         "title": "Bar"
+      },
+      "ChartEventOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "earnings",
+              "filing",
+              "dividend",
+              "split",
+              "insider_buy",
+              "insider_sell"
+            ],
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "type",
+          "label",
+          "detail"
+        ],
+        "title": "ChartEventOut"
+      },
+      "ChartEventsOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ChartEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "events",
+          "warnings"
+        ],
+        "title": "ChartEventsOut"
       },
       "CompanySummary": {
         "properties": {
@@ -3649,6 +3783,71 @@
         ],
         "title": "FcfPoint"
       },
+      "FibLevelOut": {
+        "properties": {
+          "ratio": {
+            "type": "number",
+            "title": "Ratio"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ratio",
+          "price"
+        ],
+        "title": "FibLevelOut"
+      },
+      "FibonacciOut": {
+        "properties": {
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "high_date": {
+            "type": "string",
+            "format": "date",
+            "title": "High Date"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "low_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Low Date"
+          },
+          "trend": {
+            "type": "string",
+            "enum": [
+              "alcista",
+              "bajista"
+            ],
+            "title": "Trend"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/FibLevelOut"
+            },
+            "type": "array",
+            "title": "Levels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "high",
+          "high_date",
+          "low",
+          "low_date",
+          "trend",
+          "levels"
+        ],
+        "title": "FibonacciOut"
+      },
       "FieldGroupOut": {
         "properties": {
           "key": {
@@ -4532,6 +4731,40 @@
           "jobs"
         ],
         "title": "JobsOut"
+      },
+      "LevelOut": {
+        "properties": {
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "soporte",
+              "resistencia"
+            ],
+            "title": "Kind"
+          },
+          "touches": {
+            "type": "integer",
+            "title": "Touches",
+            "description": "Pivotes en la zona"
+          },
+          "last_touch": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Touch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price",
+          "kind",
+          "touches",
+          "last_touch"
+        ],
+        "title": "LevelOut"
       },
       "LoadOut": {
         "properties": {
@@ -5811,6 +6044,25 @@
             "title": "Indicators",
             "description": "Series alineadas con `bars`; null durante el calentamiento"
           },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelOut"
+            },
+            "type": "array",
+            "title": "Levels",
+            "description": "Soportes y resistencias del rango visible (indicador `sr`)"
+          },
+          "fibonacci": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FibonacciOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Retrocesos del rango (`fibonacci`)"
+          },
           "signals": {
             "$ref": "#/components/schemas/SignalSummary"
           },
@@ -5837,6 +6089,8 @@
           "adjusted",
           "bars",
           "indicators",
+          "levels",
+          "fibonacci",
           "signals",
           "sources",
           "warnings"

@@ -105,6 +105,27 @@ class Bar(BaseModel):
     volume: float | None
 
 
+class LevelOut(BaseModel):
+    price: float
+    kind: Literal["soporte", "resistencia"]
+    touches: int = Field(description="Pivotes en la zona")
+    last_touch: date
+
+
+class FibLevelOut(BaseModel):
+    ratio: float
+    price: float
+
+
+class FibonacciOut(BaseModel):
+    high: float
+    high_date: date
+    low: float
+    low_date: date
+    trend: Literal["alcista", "bajista"]
+    levels: list[FibLevelOut]
+
+
 class PriceSeriesOut(BaseModel):
     ticker: str
     range: PriceRange
@@ -114,6 +135,10 @@ class PriceSeriesOut(BaseModel):
     indicators: dict[str, list[float | None]] = Field(
         description="Series alineadas con `bars`; null durante el calentamiento"
     )
+    levels: list[LevelOut] = Field(
+        description="Soportes y resistencias del rango visible (indicador `sr`)"
+    )
+    fibonacci: FibonacciOut | None = Field(description="Retrocesos del rango (`fibonacci`)")
     signals: SignalSummary
     sources: list[SourceInfo]
     warnings: list[str]
@@ -1035,4 +1060,20 @@ class MarketOut(BaseModel):
     pending_series: list[str] = Field(
         description="Series de FRED sin datos: cargar con /market/series"
     )
+    warnings: list[str]
+
+
+# --- Marcadores de eventos en la gráfica (2.8) ---------------------------------------------
+
+
+class ChartEventOut(BaseModel):
+    date: date
+    type: Literal["earnings", "filing", "dividend", "split", "insider_buy", "insider_sell"]
+    label: str
+    detail: str | None
+
+
+class ChartEventsOut(BaseModel):
+    ticker: str
+    events: list[ChartEventOut]
     warnings: list[str]

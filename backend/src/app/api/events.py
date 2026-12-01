@@ -10,14 +10,16 @@ from datetime import date, timedelta
 from typing import Annotated, Literal
 
 import pandas as pd
-from fastapi import APIRouter
-from sqlalchemy import select
+from fastapi import APIRouter, Query
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.companies import _ensure_prices, _resolve, _source
+from app.api.companies import RANGE_OFFSETS, _ensure_prices, _resolve, _source
 from app.api.deps import NowDep, ProvidersDep, SessionDep
 from app.api.schemas import (
     AnalystsOut,
+    ChartEventOut,
+    ChartEventsOut,
     DividendYearOut,
     EstimateOut,
     EventOut,
@@ -40,6 +42,7 @@ from app.db.models import (
     CorporateAction,
     Earnings,
     Estimate,
+    Financial,
     InsiderRoster,
     InsiderTransaction,
     InstitutionalHolding,
@@ -522,3 +525,134 @@ def news(ticker: TickerPath, session: SessionDep, providers: ProvidersDep, now: 
         sources=[_source(session, inst.id, ev.NEWS)],
         warnings=ev.warnings(outcomes),
     )
+
+
+# --- Marcadores de la gráfica (2.8) -------------------------------------------------------
+
+FILING_AFTER_EARNINGS = timedelta(days=30)
+
+
+def _usd_short(value: float) -> str:
+    for size, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(value) >= size:
+            return f"${value / size:.1f} {suffix}"
+    return f"${value:,.0f}"
+
+
+@router.get(
+    "/chart-events", response_model=ChartEventsOut, summary="Eventos para marcar en la gráfica"
+)
+def chart_events(
+    ticker: TickerPath,
+    session: SessionDep,
+    providers: ProvidersDep,
+    now: NowDep,
+    range_: Annotated[Literal["1M", "6M", "YTD", "1A", "5A", "MAX"], Query(alias="range")] = "1A",
+) -> ChartEventsOut:
+    """Resultados, dividendos, splits y compras o ventas de insiders del rango de la gráfica.
+
+    Las fechas de reporte exactas vienen del calendario (solo hay historia reciente); para los
+    trimestres anteriores se marca la presentación del 10-Q o 10-K, que suele llegar el mismo
+    día del reporte o pocas semanas después.
+    """
+    inst = _resolve(session, providers, ticker, now)
+    outcomes = ev.refresh(session, providers, inst, now, (ev.CALENDAR, ev.INSIDERS))
+    prices = load_prices(session, inst.id)
+    if prices.empty:
+        return ChartEventsOut(ticker=inst.symbol, events=[], warnings=ev.warnings(outcomes))
+    last = prices.index[-1]
+    offset = RANGE_OFFSETS.get(range_)
+    if range_ == "YTD":
+        start = date(last.year, 1, 1)
+    elif offset is None:
+        start = prices.index[0].date()
+    else:
+        start = (last - offset).date()
+    end = last.date()
+    out: list[ChartEventOut] = []
+
+    earnings_days = []
+    for e in session.scalars(
+        select(CalendarEvent).where(
+            CalendarEvent.instrument_id == inst.id,
+            CalendarEvent.type == "earnings",
+            CalendarEvent.date >= start,
+            CalendarEvent.date <= end,
+        )
+    ):
+        shown = _event(e)
+        earnings_days.append(e.date)
+        out.append(
+            ChartEventOut(date=e.date, type="earnings", label="Resultados", detail=shown.detail)
+        )
+    filings = session.execute(
+        select(Financial.period_type, Financial.period_end, func.min(Financial.filed))
+        .where(
+            Financial.instrument_id == inst.id,
+            Financial.period_type.in_(("Q", "FY")),
+            Financial.filed >= start,
+            Financial.filed <= end,
+        )
+        .group_by(Financial.period_type, Financial.period_end)
+    ).all()
+    seen: set[date] = set()
+    for kind, period_end, filed in sorted(
+        ((k, pe, f) for k, pe, f in filings if f is not None), key=lambda r: r[2]
+    ):
+        if filed in seen:
+            continue
+        if any(timedelta(0) <= filed - d <= FILING_AFTER_EARNINGS for d in earnings_days):
+            continue  # ya está el reporte exacto
+        seen.add(filed)
+        form = "10-K" if kind == "FY" else "10-Q"
+        out.append(
+            ChartEventOut(
+                date=filed,
+                type="filing",
+                label=f"Resultados ({form})",
+                detail=f"Periodo al {period_end.isoformat()}",
+            )
+        )
+
+    for day, kind_, value in session.execute(
+        select(CorporateAction.date, CorporateAction.type, CorporateAction.value).where(
+            CorporateAction.instrument_id == inst.id,
+            CorporateAction.date >= start,
+            CorporateAction.date <= end,
+        )
+    ):
+        if kind_ == "split":
+            ratio = f"{value:g}:1" if value >= 1 else f"1:{1 / value:g}"
+            out.append(ChartEventOut(date=day, type="split", label="Split", detail=ratio))
+        else:
+            out.append(
+                ChartEventOut(
+                    date=day, type="dividend", label="Dividendo", detail=f"{_usd(value)} por acción"
+                )
+            )
+
+    trades: dict[tuple[date, str], list[InsiderTransaction]] = defaultdict(list)
+    for t in session.scalars(
+        select(InsiderTransaction).where(
+            InsiderTransaction.instrument_id == inst.id,
+            InsiderTransaction.code.in_(("P", "S")),
+            InsiderTransaction.derivative.is_(False),
+        )
+    ):
+        day = t.transaction_date or t.filing_date
+        if start <= day <= end and t.value:
+            trades[(day, t.code)].append(t)
+    for (day, code), group in trades.items():
+        total = sum(t.value or 0.0 for t in group)
+        names = sorted({t.name for t in group})
+        out.append(
+            ChartEventOut(
+                date=day,
+                type="insider_buy" if code == "P" else "insider_sell",
+                label=f"Insiders {'compran' if code == 'P' else 'venden'} {_usd_short(total)}",
+                detail=", ".join(names[:3])
+                + (f" y {len(names) - 3} más" if len(names) > 3 else ""),
+            )
+        )
+    out.sort(key=lambda e: (e.date, e.type))
+    return ChartEventsOut(ticker=inst.symbol, events=out, warnings=ev.warnings(outcomes))

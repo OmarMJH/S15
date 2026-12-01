@@ -9,6 +9,7 @@ como TA-Lib, contra el que se validan (PLAN.md 5.2).
 """
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
 import numpy as np
@@ -347,3 +348,126 @@ def signal_counts(rows: list[SignalRow]) -> dict[Signal, int]:
     for row in rows:
         counts[row.signal] += 1
     return counts
+
+
+# --- Niveles: soportes, resistencias y Fibonacci (fase 2, entregable 2.8) -----------------
+
+FIB_RATIOS = (0.0, 0.236, 0.382, 0.5, 0.618, 1.0)
+
+
+@dataclass(frozen=True)
+class Level:
+    price: float
+    kind: Literal["soporte", "resistencia"]
+    touches: int  # pivotes que caen en la zona
+    last_touch: date
+
+
+def swing_points(
+    high: pd.Series, low: pd.Series, window: int = 5
+) -> list[tuple[pd.Timestamp, float]]:
+    """Pivotes confirmados: máximos (mínimos) que son el extremo de `window` barras a cada lado.
+
+    Las últimas `window` barras no cuentan: todavía no se sabe si son un pivote.
+    """
+    points: list[tuple[pd.Timestamp, float]] = []
+    size = 2 * window + 1
+    if len(high) < size:
+        return points
+    roll_high = high.rolling(size, center=True).max()
+    roll_low = low.rolling(size, center=True).min()
+    index = pd.DatetimeIndex(high.index)
+    for i in range(window, len(high) - window):
+        h, lo = high.iloc[i], low.iloc[i]
+        if pd.notna(h) and h == roll_high.iloc[i]:
+            points.append((index[i], float(h)))
+        if pd.notna(lo) and lo == roll_low.iloc[i]:
+            points.append((index[i], float(lo)))
+    return points
+
+
+def support_resistance(
+    high: pd.Series,
+    low: pd.Series,
+    close: pd.Series,
+    *,
+    window: int = 5,
+    per_side: int = 3,
+) -> list[Level]:
+    """Zonas donde el precio dio la vuelta varias veces, las más cercanas al precio actual.
+
+    Los pivotes se agrupan si están a menos de medio ATR(14) entre sí (o 1.5 % del precio si
+    no hay ATR); el nivel es el promedio del grupo. Abajo del cierre es soporte; arriba,
+    resistencia. Se prefieren las zonas con 2 o más toques.
+    """
+    points = swing_points(high, low, window)
+    if not points or close.dropna().empty:
+        return []
+    price = float(close.dropna().iloc[-1])
+    atr_now = atr(high, low, close).dropna()
+    tolerance = float(atr_now.iloc[-1]) * 0.5 if not atr_now.empty else price * 0.015
+    tolerance = max(tolerance, price * 0.002)
+
+    clusters: list[list[tuple[pd.Timestamp, float]]] = []
+    for point in sorted(points, key=lambda p: p[1]):
+        if clusters and point[1] - clusters[-1][-1][1] <= tolerance:
+            clusters[-1].append(point)
+        else:
+            clusters.append([point])
+    levels = []
+    for group in clusters:
+        level = sum(p for _, p in group) / len(group)
+        levels.append(
+            Level(
+                price=level,
+                kind="soporte" if level < price else "resistencia",
+                touches=len(group),
+                last_touch=max(t for t, _ in group).date(),
+            )
+        )
+
+    def pick(side: list[Level]) -> list[Level]:
+        strong = [lv for lv in side if lv.touches >= 2] or side
+        return sorted(strong, key=lambda lv: abs(lv.price - price))[:per_side]
+
+    supports = pick([lv for lv in levels if lv.kind == "soporte"])
+    resistances = pick([lv for lv in levels if lv.kind == "resistencia"])
+    return sorted([*supports, *resistances], key=lambda lv: lv.price)
+
+
+@dataclass(frozen=True)
+class Fibonacci:
+    high: float
+    high_date: date
+    low: float
+    low_date: date
+    trend: Literal["alcista", "bajista"]  # alcista: el máximo llegó después del mínimo
+    levels: list[tuple[float, float]]  # (razón, precio)
+
+
+def fibonacci(high: pd.Series, low: pd.Series) -> Fibonacci | None:
+    """Retrocesos de 23.6, 38.2, 50 y 61.8 % entre el máximo y el mínimo del rango.
+
+    En tendencia alcista (el máximo es posterior al mínimo) se miden desde el máximo hacia
+    abajo: 38.2 % es cuánto del alza se devolvería. En bajista, desde el mínimo hacia arriba.
+    """
+    high, low = high.dropna(), low.dropna()
+    if high.empty or low.empty:
+        return None
+    hi_pos, lo_pos = int(np.argmax(high.to_numpy())), int(np.argmin(low.to_numpy()))
+    hi_ts = pd.DatetimeIndex(high.index)[hi_pos]
+    lo_ts = pd.DatetimeIndex(low.index)[lo_pos]
+    hi, lo = float(high.iloc[hi_pos]), float(low.iloc[lo_pos])
+    if hi <= lo:
+        return None
+    up = hi_ts > lo_ts
+    span = hi - lo
+    levels = [(r, hi - span * r if up else lo + span * r) for r in FIB_RATIOS]
+    return Fibonacci(
+        high=hi,
+        high_date=hi_ts.date(),
+        low=lo,
+        low_date=lo_ts.date(),
+        trend="alcista" if up else "bajista",
+        levels=levels,
+    )

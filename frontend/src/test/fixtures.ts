@@ -76,6 +76,8 @@ export const prices: PriceSeries = {
     { date: '2025-03-03', open: 298, high: 299, low: 290, close: 291.27, volume: 900_000 },
   ],
   indicators: {},
+  levels: [],
+  fibonacci: null,
   signals: summary.signals,
   sources: summary.sources,
   warnings: [],

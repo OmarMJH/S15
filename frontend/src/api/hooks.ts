@@ -32,6 +32,7 @@ import {
   type WatchlistPatch,
   type Jobs,
   type Analysts,
+  type ChartEvents,
   type Compare,
   type MacroRange,
   type Market,
@@ -415,6 +416,23 @@ export function useMarket(range: MacroRange) {
   return useQuery({
     queryKey: ['market', range],
     queryFn: ({ signal }) => getJson<Market>('/market', { range }, signal),
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+  })
+}
+
+// --- Marcadores de la gráfica (2.8) -------------------------------------------------------
+
+export function useChartEvents(ticker: string, range: PriceRange, enabled: boolean) {
+  return useQuery({
+    queryKey: ['chart-events', ticker, range],
+    queryFn: ({ signal }) =>
+      getJson<ChartEvents>(
+        `/companies/${encodeURIComponent(ticker)}/chart-events`,
+        { range },
+        signal,
+      ),
+    enabled,
     staleTime: STALE,
     placeholderData: keepPreviousData,
   })

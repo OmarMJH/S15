@@ -206,3 +206,65 @@ def test_resumen_de_senales_con_historia_corta() -> None:
     rows = ta.signal_summary(frame)
 
     assert all(row.signal == "neutral" and row.value is None for row in rows)
+
+
+# --- Niveles (2.8) --------------------------------------------------------------------------
+
+
+def _zigzag() -> tuple[pd.Series, pd.Series, pd.Series]:
+    """Oscila entre 90 y 110 tres veces y termina en 100: soporte ~90, resistencia ~110."""
+    import numpy as np
+
+    path: list[float] = []
+    for _ in range(3):
+        path += list(np.linspace(90, 110, 15)) + list(np.linspace(110, 90, 15))
+    path += list(np.linspace(90, 100, 8))
+    close = pd.Series(path, index=pd.bdate_range("2024-01-01", periods=len(path)))
+    return close + 0.5, close - 0.5, close
+
+
+def test_soportes_y_resistencias_de_un_rango() -> None:
+    from app.analytics.technical import support_resistance
+
+    high, low, close = _zigzag()
+
+    levels = support_resistance(high, low, close)
+
+    supports = [lv for lv in levels if lv.kind == "soporte"]
+    resistances = [lv for lv in levels if lv.kind == "resistencia"]
+    assert len(supports) == 1
+    assert supports[0].price == pytest.approx(89.5, abs=0.5)
+    assert supports[0].touches >= 3
+    assert resistances[0].price == pytest.approx(110.5, abs=0.5)
+    assert [lv.price for lv in levels] == sorted(lv.price for lv in levels)
+
+
+def test_sin_pivotes_no_hay_niveles() -> None:
+    from app.analytics.technical import support_resistance, swing_points
+
+    close = pd.Series([100.0, 101.0, 102.0], index=pd.bdate_range("2024-01-01", periods=3))
+    assert swing_points(close, close) == []
+    assert support_resistance(close, close, close) == []
+
+
+def test_fibonacci_segun_la_tendencia() -> None:
+    from app.analytics.technical import fibonacci
+
+    index = pd.bdate_range("2024-01-01", periods=3)
+    up = fibonacci(
+        pd.Series([60.0, 80.0, 200.0], index=index), pd.Series([50.0, 70.0, 190.0], index=index)
+    )
+    assert up is not None
+    assert (up.trend, up.low, up.high) == ("alcista", 50.0, 200.0)
+    levels = dict(up.levels)
+    assert levels[0.382] == pytest.approx(200 - 150 * 0.382)  # se devuelve 38.2 % del alza
+    assert levels[1.0] == 50.0
+
+    down = fibonacci(
+        pd.Series([200.0, 80.0, 60.0], index=index), pd.Series([190.0, 70.0, 50.0], index=index)
+    )
+    assert down is not None
+    assert down.trend == "bajista"
+    assert dict(down.levels)[0.618] == pytest.approx(50 + 150 * 0.618)
+    flat = pd.Series([10.0, 10.0, 10.0], index=index)
+    assert fibonacci(flat, flat) is None

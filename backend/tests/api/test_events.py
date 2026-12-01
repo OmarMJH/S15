@@ -141,3 +141,38 @@ def test_cargo_del_insider_con_nombres_escritos_distinto() -> None:
     assert match_title("JONES HARVEY C", roster) == "Director"
     assert match_title("Teter Timothy S.", roster) == "General Counsel"
     assert match_title("Kress Pedro", roster) is None  # mismo apellido, otra persona
+
+
+def test_niveles_en_la_grafica(client: TestClient) -> None:
+    body = client.get(
+        "/api/companies/DEMO/prices", params={"range": "1A", "indicators": ["sr", "fibonacci"]}
+    ).json()
+
+    assert body["indicators"] == {}
+    last = body["bars"][-1]["close"]
+    assert body["levels"]
+    for level in body["levels"]:
+        assert level["kind"] == ("soporte" if level["price"] < last else "resistencia")
+    fib = body["fibonacci"]
+    assert [lv["ratio"] for lv in fib["levels"]] == [0.0, 0.236, 0.382, 0.5, 0.618, 1.0]
+    assert fib["high"] == max(b["high"] for b in body["bars"])
+    plain = client.get("/api/companies/DEMO/prices").json()
+    assert (plain["levels"], plain["fibonacci"]) == ([], None)
+
+
+def test_eventos_de_la_grafica(client: TestClient) -> None:
+    client.get("/api/companies/DEMO/summary")
+
+    body = client.get("/api/companies/DEMO/chart-events", params={"range": "1A"}).json()
+
+    kinds = {e["type"] for e in body["events"]}
+    assert {"earnings", "dividend", "insider_sell", "insider_buy"} <= kinds
+    sell = next(e for e in body["events"] if e["type"] == "insider_sell")
+    assert (sell["date"], sell["label"]) == ("2025-02-18", "Insiders venden $150.0 K")
+    earnings = next(e for e in body["events"] if e["type"] == "earnings")
+    assert earnings["date"] == "2025-02-01"
+    # El 10-K del 1-feb-2025 coincide con el reporte exacto: no se marca dos veces.
+    assert not any(e["type"] == "filing" and e["date"] == "2025-02-01" for e in body["events"])
+    dates = [e["date"] for e in body["events"]]
+    assert dates == sorted(dates)
+    assert all(d >= "2024-03-03" for d in dates)

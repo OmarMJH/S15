@@ -26,10 +26,13 @@ from app.api.schemas import (
     CriterionOut,
     CumulativeOut,
     DrawdownOut,
+    FibLevelOut,
+    FibonacciOut,
     FinancialsOut,
     HistogramBin,
     HistoryPoint,
     Interval,
+    LevelOut,
     MetricOut,
     MonthlyRow,
     PeriodKind,
@@ -267,6 +270,8 @@ INDICATORS: dict[str, Callable[[pd.DataFrame], dict[str, pd.Series]]] = {
     "rvol_20": lambda d: {"rvol_20": technical.relative_volume(d["volume"])},
 }
 DEFAULT_INDICATORS = ["sma_50", "sma_200", "rsi_14", "macd"]
+# Niveles horizontales (no son series): soportes y resistencias, y retrocesos de Fibonacci.
+LEVEL_INDICATORS = ("sr", "fibonacci")
 RANGE_OFFSETS: dict[str, pd.DateOffset | None] = {
     "1M": pd.DateOffset(months=1),
     "6M": pd.DateOffset(months=6),
@@ -311,13 +316,14 @@ def prices(
     range: Annotated[PriceRange, Query(description="Rango visible")] = "1A",
     interval: Annotated[Interval, Query(description="D diario, W semanal, M mensual")] = "D",
     indicators: Annotated[
-        list[str] | None, Query(description=f"Opciones: {', '.join(INDICATORS)}")
+        list[str] | None,
+        Query(description=f"Opciones: {', '.join([*INDICATORS, *LEVEL_INDICATORS])}"),
     ] = None,
     adjusted: Annotated[bool, Query(description="Ajustar OHLC por dividendos")] = True,
 ) -> PriceSeriesOut:
     # `indicators=` (vacío) pide cero indicadores; sin el parámetro se usan los de por defecto.
     requested = [i for i in indicators if i] if indicators is not None else DEFAULT_INDICATORS
-    unknown = [i for i in requested if i not in INDICATORS]
+    unknown = [i for i in requested if i not in INDICATORS and i not in LEVEL_INDICATORS]
     if unknown:
         raise HTTPException(
             status_code=422, detail=f"Indicadores desconocidos: {', '.join(unknown)}"
@@ -332,7 +338,8 @@ def prices(
 
     computed: dict[str, pd.Series] = {}
     for name in requested:
-        computed.update(INDICATORS[name](data))
+        if name in INDICATORS:
+            computed.update(INDICATORS[name](data))
     start = _range_start(pd.DatetimeIndex(data.index), range)
     visible = data if start is None else data.loc[start:]
     bars = [
@@ -350,6 +357,16 @@ def prices(
             strict=True,
         )
     ]
+    levels = (
+        technical.support_resistance(visible["high"], visible["low"], visible["close"])
+        if "sr" in requested and not visible.empty
+        else []
+    )
+    fib = (
+        technical.fibonacci(visible["high"], visible["low"])
+        if "fibonacci" in requested and not visible.empty
+        else None
+    )
     return PriceSeriesOut(
         ticker=inst.symbol,
         range=range,
@@ -357,6 +374,20 @@ def prices(
         adjusted=adjusted,
         bars=bars,
         indicators={k: _series_values(v.loc[visible.index]) for k, v in computed.items()},
+        levels=[
+            LevelOut(price=lv.price, kind=lv.kind, touches=lv.touches, last_touch=lv.last_touch)
+            for lv in levels
+        ],
+        fibonacci=FibonacciOut(
+            high=fib.high,
+            high_date=fib.high_date,
+            low=fib.low,
+            low_date=fib.low_date,
+            trend=fib.trend,
+            levels=[FibLevelOut(ratio=r, price=p) for r, p in fib.levels],
+        )
+        if fib
+        else None,
         signals=_signals(technical.adjust_ohlc(raw))
         if not raw.empty
         else SignalSummary(rows=[], counts={"alcista": 0, "bajista": 0, "neutral": 0}),

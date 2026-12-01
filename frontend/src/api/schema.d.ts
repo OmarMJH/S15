@@ -350,6 +350,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/chart-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eventos para marcar en la gráfica
+         * @description Resultados, dividendos, splits y compras o ventas de insiders del rango de la gráfica.
+         *
+         *     Las fechas de reporte exactas vienen del calendario (solo hay historia reciente); para los
+         *     trimestres anteriores se marca la presentación del 10-Q o 10-K, que suele llegar el mismo
+         *     día del reporte o pocas semanas después.
+         */
+        get: operations["chart_events_api_companies__ticker__chart_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market": {
         parameters: {
             query?: never;
@@ -676,6 +700,32 @@ export interface components {
             close: number;
             /** Volume */
             volume: number | null;
+        };
+        /** ChartEventOut */
+        ChartEventOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "earnings" | "filing" | "dividend" | "split" | "insider_buy" | "insider_sell";
+            /** Label */
+            label: string;
+            /** Detail */
+            detail: string | null;
+        };
+        /** ChartEventsOut */
+        ChartEventsOut: {
+            /** Ticker */
+            ticker: string;
+            /** Events */
+            events: components["schemas"]["ChartEventOut"][];
+            /** Warnings */
+            warnings: string[];
         };
         /** CompanySummary */
         CompanySummary: {
@@ -1133,6 +1183,37 @@ export interface components {
             /** Value */
             value: number | null;
         };
+        /** FibLevelOut */
+        FibLevelOut: {
+            /** Ratio */
+            ratio: number;
+            /** Price */
+            price: number;
+        };
+        /** FibonacciOut */
+        FibonacciOut: {
+            /** High */
+            high: number;
+            /**
+             * High Date
+             * Format: date
+             */
+            high_date: string;
+            /** Low */
+            low: number;
+            /**
+             * Low Date
+             * Format: date
+             */
+            low_date: string;
+            /**
+             * Trend
+             * @enum {string}
+             */
+            trend: "alcista" | "bajista";
+            /** Levels */
+            levels: components["schemas"]["FibLevelOut"][];
+        };
         /** FieldGroupOut */
         FieldGroupOut: {
             /** Key */
@@ -1469,6 +1550,26 @@ export interface components {
             request: components["schemas"]["RefreshRequestOut"] | null;
             /** Jobs */
             jobs: components["schemas"]["JobScheduleOut"][];
+        };
+        /** LevelOut */
+        LevelOut: {
+            /** Price */
+            price: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "soporte" | "resistencia";
+            /**
+             * Touches
+             * @description Pivotes en la zona
+             */
+            touches: number;
+            /**
+             * Last Touch
+             * Format: date
+             */
+            last_touch: string;
         };
         /** LoadOut */
         LoadOut: {
@@ -1850,6 +1951,13 @@ export interface components {
             indicators: {
                 [key: string]: (number | null)[];
             };
+            /**
+             * Levels
+             * @description Soportes y resistencias del rango visible (indicador `sr`)
+             */
+            levels: components["schemas"]["LevelOut"][];
+            /** @description Retrocesos del rango (`fibonacci`) */
+            fibonacci: components["schemas"]["FibonacciOut"] | null;
             signals: components["schemas"]["SignalSummary"];
             /** Sources */
             sources: components["schemas"]["SourceInfo"][];
@@ -2749,7 +2857,7 @@ export interface operations {
                 range?: "1M" | "6M" | "YTD" | "1A" | "5A" | "MAX";
                 /** @description D diario, W semanal, M mensual */
                 interval?: "D" | "W" | "M";
-                /** @description Opciones: sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, macd, rsi_14, stochastic, adx, atr_14, obv, rvol_20 */
+                /** @description Opciones: sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, macd, rsi_14, stochastic, adx, atr_14, obv, rvol_20, sr, fibonacci */
                 indicators?: string[] | null;
                 /** @description Ajustar OHLC por dividendos */
                 adjusted?: boolean;
@@ -3379,6 +3487,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chart_events_api_companies__ticker__chart_events_get: {
+        parameters: {
+            query?: {
+                range?: "1M" | "6M" | "YTD" | "1A" | "5A" | "MAX";
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartEventsOut"];
                 };
             };
             /** @description Validation Error */
