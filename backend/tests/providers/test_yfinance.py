@@ -131,6 +131,27 @@ def test_tipo_de_instrumento_del_metadato(
     assert history.name == "iShares Gold Trust"
 
 
+def test_metadato_como_objeto_de_yfinance() -> None:
+    # yfinance 1.8 entrega `HistoryMetadata`: tipo diccionario, no `dict`, con claves diferidas.
+    class HistoryMetadata:
+        def __init__(self, data: dict[str, Any]) -> None:
+            self.data = data
+            self.read: list[str] = []
+
+        def get(self, key: str, default: Any = None) -> Any:
+            self.read.append(key)
+            return self.data.get(key, default)
+
+    meta = HistoryMetadata({"instrumentType": "ETF", "shortName": "Vanguard S&P 500 ETF"})
+    ticker = FakeTicker(yf_frame([bar(600.0)]))
+    ticker.history_metadata = meta  # type: ignore[assignment]
+
+    history = provider(ticker).get_history("VOO")
+
+    assert (history.instrument_type, history.name) == ("etf", "Vanguard S&P 500 ETF")
+    assert "tradingPeriods" not in meta.read
+
+
 def test_sin_metadato_el_tipo_queda_sin_definir() -> None:
     class Broken(FakeTicker):
         @property

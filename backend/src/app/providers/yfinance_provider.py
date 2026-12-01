@@ -63,6 +63,22 @@ def _is_rate_limit(exc: Exception) -> bool:
     return type(exc).__name__ == "YFRateLimitError" or "Too Many Requests" in str(exc)
 
 
+def _metadata(ticker: Any) -> dict[str, Any]:
+    """Tipo y nombre del metadato de `history()` (ya está en memoria: no hace otra petición).
+
+    yfinance lo entrega como un objeto tipo diccionario con claves de carga diferida
+    (`tradingPeriods` haría otra llamada), así que solo se leen las claves necesarias.
+    """
+    try:
+        meta = getattr(ticker, "history_metadata", None)
+        getter = getattr(meta, "get", None)
+        if not callable(getter):
+            return {}
+        return {key: getter(key) for key in ("instrumentType", "longName", "shortName")}
+    except Exception:  # el tipo es opcional: nunca tumba la descarga
+        return {}
+
+
 def _num(value: Any) -> float | None:
     if value is None:
         return None
@@ -147,12 +163,7 @@ class YFinanceProvider:
             self._record(started, 200, f"faltan columnas {missing}")
             raise InvalidResponse(self.name, f"faltan columnas {missing} para {symbol}")
         self._record(started, 200, None)
-        # Después de `history()` el metadato ya está en memoria: leerlo no hace otra petición.
-        try:
-            meta = getattr(ticker, "history_metadata", None)
-        except Exception:  # el tipo es opcional: nunca tumba la descarga
-            meta = None
-        return frame, meta if isinstance(meta, dict) else {}
+        return frame, _metadata(ticker)
 
     def _record(self, started: float, status: int | None, error: str | None) -> None:
         self.recorder.api_call(
