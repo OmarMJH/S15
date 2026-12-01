@@ -1,30 +1,173 @@
 # S15 · Análisis de acciones
 
-Herramienta personal para analizar acciones de EUA: técnico, fundamental, valoración, riesgo y sentimiento.
+Herramienta personal para analizar acciones de EUA (NYSE y NASDAQ) desde el navegador. Junta en una sola ficha el análisis técnico, los estados financieros, los ratios, la valoración y el riesgo de cualquier empresa, y vigila una lista de interés que se actualiza sola.
+
+- **Datos gratuitos y públicos:** precios de Yahoo Finance (yfinance), estados financieros de la SEC (XBRL de los 10-K y 10-Q) y tasas de la Reserva Federal (FRED).
+- **Cierre diario:** sin intradía ni tiempo real.
+- **Uso personal:** corre en tu computadora con Docker, sin cuentas ni login. Es un apoyo para decidir y no ejecuta operaciones.
+
+![Ficha de NVIDIA: precio, indicadores clave y señales](docs/img/ficha-resumen.png)
+
 El diseño completo, las decisiones y el roadmap están en [`PLAN.md`](PLAN.md).
 
-## Requisitos
+---
 
-- Docker Engine con Compose (en WSL, ver PLAN.md 6.3)
-- Para desarrollo: [uv](https://docs.astral.sh/uv/) (Python 3.13) y pnpm 10 (Node 22)
+## Inicio rápido
 
-## Primer arranque
+Esta sección es para quien llega por primera vez: en unos 10 minutos tienes la app corriendo en <http://localhost:8000>.
+
+### 1. Requisitos
+
+| Necesitas | Notas |
+|-----------|-------|
+| **Docker** con Compose v2 | En Windows, Docker Engine dentro de WSL 2 (Ubuntu), que es lo que se usa aquí (ver PLAN.md 6.3). Docker Desktop también funciona. Comprueba con `docker compose version` |
+| **git** y **make** | `make` es opcional: cada comando equivale a uno de `docker compose` (ver el `Makefile`) |
+
+No hace falta instalar Python, Node ni PostgreSQL: todo corre dentro de los contenedores.
+
+### 2. Descargar y configurar
 
 ```bash
-cp .env.example .env      # y cambia POSTGRES_PASSWORD (también en DATABASE_URL)
-make up                   # construye y levanta db, api y worker
+git clone https://github.com/<usuario>/S15.git ~/projects/S15
+cd ~/projects/S15
+cp .env.example .env
 ```
 
-La app queda en <http://localhost:8000> y la documentación de la API en <http://localhost:8000/api/docs>.
-Docker arranca junto con WSL; si WSL estuvo cerrado a la hora de un job, el worker lo corre al arrancar, una sola vez aunque se hayan perdido varios horarios. El historial queda en la tabla `job_runs`.
+Abre `.env` con cualquier editor y completa estas variables:
 
-### Valoración
+| Variable | ¿Hace falta? | Para qué sirve | Si la dejas vacía |
+|----------|--------------|----------------|-------------------|
+| `POSTGRES_PASSWORD` | **Sí, cámbiala** | Contraseña de la base de datos. Pon la misma en `DATABASE_URL`, que solo se usa en desarrollo | — |
+| `SEC_USER_AGENT` | **Muy recomendable** | La SEC exige identificarse con nombre y correo, ej. `Ana Pérez ana@correo.com`. Habilita la búsqueda de empresas y los estados financieros | La búsqueda no encuentra empresas y la ficha solo muestra precio, gráfica y riesgo |
+| `FRED_API_KEY` | Opcional, gratis ([pedirla](https://fred.stlouisfed.org/docs/api/api_key.html)) | Tasa libre de riesgo para Sharpe, alfa y el CAPM del DCF | Se usa 0 % en riesgo y 4 % en valoración, con un aviso en pantalla |
+| `BACKUP_COPY_DIR` | Opcional | Carpeta de Windows (ruta de WSL, ej. `/mnt/c/Users/<usuario>/Documents/S15-DATA`) donde se copia el respaldo semanal | Los respaldos quedan solo dentro de Docker |
+| `FINNHUB_API_KEY`, `ALPACA_*`, `TIINGO_API_KEY` | Todavía no | Pares, analistas, noticias y respaldo de precios (fase 2) | Nada cambia por ahora |
 
-La pestaña **Valoración** de la ficha calcula un DCF con supuestos precargados (cada uno dice de dónde sale y se puede editar), su sensibilidad al WACC y al crecimiento terminal, el crecimiento implícito en el precio, múltiplos históricos, Graham y DDM, y los resume en un football field. Los supuestos se guardan como escenarios. Con `FRED_API_KEY` la tasa libre de riesgo sale del Treasury a 10 años; sin ella se usa 4 % de referencia.
+`JOBS_TIMEZONE` y `LOG_LEVEL` ya traen el valor correcto. `.env` no se sube a git.
 
-### Lista de interés y jobs
+### 3. Arrancar
 
-En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas; en la ficha, el botón «Agregar a la lista» hace lo mismo. Los tickers de la lista se actualizan solos (horarios de Nueva York):
+```bash
+make up          # equivale a: docker compose up -d --build
+make ps          # db, api y worker deben quedar "running" (api y db "healthy")
+```
+
+La primera vez tarda unos minutos porque construye la imagen (compila el frontend e instala las dependencias de Python). Después abre:
+
+- **La app:** <http://localhost:8000>
+- **La documentación de la API:** <http://localhost:8000/api/docs>
+
+### 4. Primeros pasos
+
+1. **Busca una empresa** en la barra superior, por ticker o por nombre (ej. `NVDA` o `Microsoft`). La primera consulta de un ticker descarga sus precios y sus filings de la SEC y tarda entre 3 y 10 s. Después sale de la base en menos de 1 s.
+2. **Recorre las pestañas** de la ficha: Resumen, Gráfica, Financieros, Ratios, Valoración y Riesgo. Cada métrica tiene un ícono (?) que lleva a su explicación en el Glosario.
+3. **Agrega la empresa a tu lista** con el botón «Agregar a la lista». Lo que esté en la lista se actualiza solo todos los días y aparece en el screener de **Lista**.
+4. **Revisa Estado de datos** (`/datos`): ahí ves qué proveedores están configurados, cuándo se actualizó cada dato y si algo falló.
+
+### Uso diario
+
+- Docker arranca junto con WSL y levanta los contenedores solo. Si WSL estuvo cerrado a la hora de un job, el worker lo corre al abrirlo, una sola vez aunque se hayan perdido varios horarios.
+- `make down` detiene todo; los datos se conservan. `make logs` muestra los logs de `api` y `worker`.
+- **Actualizar la app:** `make backup && git pull && make up`. Las migraciones de la base se aplican solas al arrancar.
+
+### Si algo no funciona
+
+| Síntoma | Qué revisar |
+|---------|-------------|
+| `api` no queda `healthy` | `make logs`: si falta o es inválida una variable, el mensaje dice cuál. Revisa `.env` |
+| La búsqueda no encuentra nada o la SEC responde 403 | `SEC_USER_AGENT` vacío o sin correo |
+| El puerto 5432 u 8000 está ocupado | Otro Postgres u otra app usa ese puerto. Detenla o cambia el puerto en `docker-compose.yml` |
+| Faltan datos o se ven atrasados | La vista **Estado de datos** indica qué proveedor falló y cuándo |
+
+---
+
+## Qué ofrece
+
+Las capturas muestran NVIDIA (NVDA) al cierre del 30 nov 2026, en tema oscuro. La app también tiene tema claro y un modo automático que sigue al sistema.
+
+### Ficha de empresa
+
+Cada ticker tiene su ficha en `/empresa/<ticker>`, con una pestaña por tipo de análisis. Cada pestaña carga sus datos por separado, así que el resumen aparece rápido aunque los financieros tarden.
+
+#### Resumen
+
+La captura de arriba. Responde «¿qué es la empresa y cómo está hoy?»:
+
+- **Encabezado:** precio y cambio del día, exchange e industria (NVDA: $152.55, ▲ +1.4 %, Nasdaq · Semiconductors & Related Devices).
+- **Indicadores clave:** market cap ($3.7 T), Enterprise Value, P/E TTM (19.3x), EV/EBITDA (18.5x), dividend yield (0.3 %), beta a 5 años (2.09), volumen promedio y la posición en el rango de 52 semanas ($124.50 a $243.37).
+- **Señales técnicas resumidas:** cada indicador se marca como alcista ▲, bajista ▼ o neutral. En el ejemplo: «1 alcistas · 3 bajistas · 3 neutrales», con el precio debajo de su SMA 200 y el MACD como única señal alcista.
+- **Datos de la empresa:** industria según su código SIC, CIK, tipo de reporte (10-K o 20-F) y cierre del año fiscal.
+
+#### Gráfica
+
+![Gráfica de velas con SMA 50/200, volumen, RSI y MACD](docs/img/ficha-grafica.png)
+
+Gráfica financiera interactiva (TradingView Lightweight Charts):
+
+- Velas, línea o área, en velas diarias, semanales o mensuales, de 1 mes al historial completo.
+- **Superpuestos:** SMA 20/50/200, EMA 12/26 y bandas de Bollinger (20, 2).
+- **Paneles:** volumen, RSI (14), MACD (12, 26, 9), estocástico (14, 3), ADX (14), OBV y ATR (14).
+- En el ejemplo, la SMA 50 cae hacia la SMA 200 tras la baja de noviembre, el volumen se dispara y el RSI está en 39.
+
+Los indicadores se calculan en el backend y se validan contra TA-Lib.
+
+#### Financieros
+
+![Estado de resultados de NVIDIA de FY2017 a FY2026 con CAGR](docs/img/ficha-financieros.png)
+
+Estados financieros sacados directamente de los filings XBRL de la SEC:
+
+- Estado de resultados, balance y flujo de efectivo en vista **anual, trimestral o TTM**.
+- Tres modos: valores, **% de cambio anual** y **common-size** (cada partida como % de los ingresos o del activo).
+- Barras de ingresos, utilidad neta y flujo libre, y CAGR a 3 y 5 años por partida. En el ejemplo, los ingresos pasan de $6.9 B en FY2017 a $215.9 B en FY2026, con un CAGR a 3 años de 100 %.
+- Las partidas que la empresa no reporta y la app calcula (ej. EBITDA = EBIT + D&A) aparecen en cursiva.
+- Exportación a CSV.
+
+La normalización resuelve años fiscales no calendario (NVIDIA cierra en enero), el Q4 derivado, los splits y los cambios de tags XBRL. Las cifras de la muestra de validación cuadran exactas con los 10-K ([`docs/validacion-muestra.md`](docs/validacion-muestra.md)).
+
+#### Ratios y scores de calidad
+
+- **Ratios** de valoración, rentabilidad, crecimiento, liquidez, solvencia, eficiencia y retorno al accionista. Cada uno muestra su valor actual, una sparkline de 10 años y su percentil contra su propia historia. Al hacer clic se abre su serie con la media y una banda de ±1σ.
+- **Piotroski F-Score** (0–9) con el checklist de cada criterio y su evolución por año.
+- **Z de Altman** (Z original para manufactura, Z″ para el resto) con barra de zonas segura, gris y de peligro.
+- Los ratios que no aplican (ej. ROE con capital contable negativo, o scores de bancos) salen como N/A y explican el motivo.
+
+#### Valoración
+
+Calcula un **DCF** con supuestos precargados (cada uno dice de dónde sale y se puede editar) y lo recalcula en vivo al cambiarlos. Incluye:
+
+- Flujos proyectados y la sensibilidad del valor al WACC y al crecimiento terminal.
+- **DCF inverso:** el crecimiento implícito en el precio actual.
+- **Múltiplos históricos**, **Graham** y **DDM**.
+- Un **football field** que resume el rango de valor de cada método frente al precio.
+
+Los supuestos se guardan como escenarios. Con `FRED_API_KEY`, la tasa libre de riesgo sale del Treasury a 10 años; sin ella se usa 4 % de referencia.
+
+#### Riesgo
+
+![Rendimientos por periodo, base 100 vs SPY, drawdown, histograma con VaR y volatilidad móvil](docs/img/ficha-riesgo.png)
+
+Responde «¿cuánto ha rendido y con cuánto riesgo?»:
+
+- **Rendimientos por periodo** (1 día a 10 años) de la acción, en precio y total con dividendos, frente al S&P 500 (SPY). En el ejemplo: NVDA +226.2 % a 3 años contra +66.5 % del SPY, pero −13.8 % en el último año contra +8.4 %.
+- **Rendimiento acumulado en base 100** contra SPY y **drawdown** desde máximos (NVDA llegó a −65 % en 2022).
+- **Distribución de rendimientos diarios** con el VaR 95 % marcado (−4.3 % en un día).
+- **Volatilidad móvil** de 63 y 252 días, Sharpe y beta móviles, y mapa de calor de rendimientos mensuales.
+- Volatilidad anualizada, Sharpe, Sortino, beta, alfa de Jensen, CVaR, máximo drawdown y correlación con SPY.
+
+Las pestañas **Pares** y **Analistas e insiders** aparecen deshabilitadas: llegan con los entregables 2.5 y 2.6 (ver PLAN.md 4.4).
+
+### Lista de interés y screener
+
+En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas. En la ficha, el botón «Agregar a la lista» hace lo mismo.
+
+El **screener** de la misma vista filtra la lista por cualquier métrica, señal, sector, zona de Altman o etiqueta. Trae presets (Value, Quality, Growth, Dividendos, Magic Formula, Momentum), filtros guardados, columnas a elegir, exportación a CSV y un mapa por sector (tamaño = market cap, color = rendimiento del periodo).
+
+Los ETF y fondos (VOO, IAU, SLV…) se reconocen con el tipo que reporta el proveedor de precios. Muestran precio, técnico y riesgo, pero no estados financieros, scores ni valoración, aunque presenten 10-K como los fideicomisos de oro o plata.
+
+### Actualización automática
+
+Los tickers de la lista se actualizan solos (horarios de Nueva York):
 
 | Job | Cuándo | Qué hace |
 |-----|--------|----------|
@@ -32,13 +175,18 @@ En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas; e
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y de SPY, tasa libre de riesgo y snapshot de la lista |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
 
-El **screener** de la misma vista filtra la lista por cualquier métrica, señal, sector, zona de Altman o etiqueta, con presets (Value, Quality, Growth, Dividendos, Magic Formula, Momentum), filtros guardados, columnas a elegir, exportación a CSV y un mapa por sector.
+«Actualizar ahora», en la lista, deja una solicitud que el worker toma en menos de un minuto. El historial de ejecuciones queda en la tabla `job_runs`.
 
-«Actualizar ahora» deja una solicitud que el worker toma en menos de un minuto.
+### Glosario y Estado de datos
 
-Los ETF y fondos (VOO, IAU, SLV…) se reconocen con el tipo que reporta el proveedor de precios: muestran precio, técnico y riesgo, pero no estados financieros, scores ni valoración, aunque presenten 10-K como los fideicomisos de oro o plata.
+- **Glosario** (`/glosario`): qué mide cada dato y cómo se calcula, con búsqueda. Cada métrica de la ficha enlaza a su entrada.
+- **Estado de datos** (`/datos`): proveedores configurados, uso de cuota de cada API, última actualización por ticker y problemas de calidad detectados.
+
+---
 
 ## Desarrollo
+
+Requiere, además de Docker, [uv](https://docs.astral.sh/uv/) (Python 3.13) y pnpm 10 (Node 22).
 
 ```bash
 make api-dev        # API con recarga automática (base s15_dev)
@@ -61,7 +209,7 @@ En las pruebas nunca se llama a APIs reales.
 
 ### Configuración de proveedores
 
-En `.env`: `SEC_USER_AGENT` ("Nombre correo@dominio") habilita los fundamentales de la SEC y `FRED_API_KEY` la tasa libre de riesgo. Sin ellos la app funciona con precios, técnico y riesgo, y la vista **Estado de datos** (`/datos`) indica qué falta. La prioridad de proveedores está en `backend/config/providers.yaml`.
+Las variables de cada proveedor están en la tabla del [inicio rápido](#2-descargar-y-configurar). La prioridad de proveedores por tipo de dato está en `backend/config/providers.yaml`: si uno falla, se intenta el siguiente.
 
 ### Fundamentales
 
@@ -72,7 +220,7 @@ En `.env`: `SEC_USER_AGENT` ("Nombre correo@dominio") habilita los fundamentales
 
 ### Glosario
 
-La vista **Glosario** (`/glosario`) explica qué mide cada dato y cómo se calcula; en la ficha, el ícono de ayuda (?) junto a cada métrica lleva a su entrada. El texto está en `backend/src/app/api/glossary.yaml` y las partidas toman sus tags XBRL de `concepts.yaml`. Al agregar un ratio, partida, KPI o indicador, la prueba `tests/api/test_glossary.py` falla hasta que tenga su entrada.
+El texto del glosario está en `backend/src/app/api/glossary.yaml` y las partidas toman sus tags XBRL de `concepts.yaml`. Al agregar un ratio, partida, KPI o indicador, la prueba `tests/api/test_glossary.py` falla hasta que tenga su entrada.
 
 ## Estructura
 
@@ -80,11 +228,12 @@ La vista **Glosario** (`/glosario`) explica qué mide cada dato y cómo se calcu
 backend/    FastAPI + SQLAlchemy + Alembic + worker de jobs (paquete `app`)
 frontend/   React + TypeScript + Vite
 docker/     scripts de inicialización de la base
+docs/       validación contra los 10-K y capturas del README
 ```
 
 ## Respaldos
 
-El job `mantenimiento` respalda la base de uso diario cada domingo a las 03:00 con `pg_dump`. Guarda el archivo en el volumen `backups` del worker y una copia en la carpeta de Windows de `BACKUP_COPY_DIR` (ruta de WSL en `.env`, ej. `/mnt/c/Users/<usuario>/Documents/S15-DATA`). En cada lugar se conservan los últimos 8. Si el respaldo o la copia fallan, el job queda como parcial y lo dice en Estado de datos.
+El job `mantenimiento` respalda la base de uso diario cada domingo a las 03:00 con `pg_dump`. Guarda el archivo en el volumen `backups` del worker y una copia en la carpeta de Windows de `BACKUP_COPY_DIR`. En cada lugar se conservan los últimos 8. Si el respaldo o la copia fallan, el job queda como parcial y lo dice en Estado de datos.
 
 ```bash
 make backup                                   # respaldo manual en backups/s15-AAAAMMDD-HHMMSS.dump
