@@ -16,7 +16,7 @@ const TABS: { slug: string | null; label: string }[] = [
   { slug: 'ratios', label: 'Ratios' },
   { slug: 'valoracion', label: 'Valoración' },
   { slug: 'riesgo', label: 'Riesgo' },
-  { slug: null, label: 'Pares' },
+  { slug: 'pares', label: 'Pares' },
   { slug: null, label: 'Analistas e insiders' },
 ]
 
@@ -33,7 +33,11 @@ export function CompanyLayout() {
             {data?.name && <span className="font-normal text-ink-2"> · {data.name}</span>}
           </h1>
           <p className="text-sm text-ink-2">
-            {[data?.exchange, data?.sic_description, data?.type === 'etf' ? 'ETF' : null]
+            {[
+              data?.exchange,
+              data?.industry ?? data?.sic_description,
+              data?.type === 'etf' ? 'ETF' : null,
+            ]
               .filter(Boolean)
               .join(' · ') || (isPending ? 'Cargando…' : '')}
           </p>

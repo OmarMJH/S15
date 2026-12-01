@@ -44,6 +44,13 @@ describe('pestaña Valoración', () => {
     expect(within(multiples).getByText('$75.00')).toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'Flujos proyectados del DCF' })).toBeInTheDocument()
     expect(screen.getByText('$80.00')).toBeInTheDocument() // Graham
+    const comps = screen.getByRole('table', { name: /múltiplos actuales de los pares/ })
+    expect(within(comps).getByText('$90.00')).toBeInTheDocument()
+    expect(within(comps).getByText('$75.00 – $110.00')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver pares' })).toHaveAttribute(
+      'href',
+      '/empresa/DEMO/pares',
+    )
     expect(screen.getByRole('radio', { name: 'Promedio 3 años' })).toBeDisabled()
     // Con los supuestos precargados no hace falta recalcular.
     expect(posts(fetchMock)).toEqual([])

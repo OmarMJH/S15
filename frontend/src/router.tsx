@@ -4,10 +4,12 @@ import { AppShell } from './components/layout/AppShell'
 import { CompanyLayout } from './routes/Company'
 import { ChartTab } from './routes/company/ChartTab'
 import { FinancialsTab } from './routes/company/FinancialsTab'
+import { PeersTab } from './routes/company/PeersTab'
 import { RatiosTab } from './routes/company/RatiosTab'
 import { RiskTab } from './routes/company/RiskTab'
 import { SummaryTab } from './routes/company/SummaryTab'
 import { ValuationTab } from './routes/company/ValuationTab'
+import { Compare } from './routes/Compare'
 import { DataStatus } from './routes/DataStatus'
 import { Glossary } from './routes/Glossary'
 import { Home, NotFound } from './routes/Home'
@@ -31,10 +33,12 @@ export const routes: RouteObject[] = [
           { path: 'ratios', element: <RatiosTab /> },
           { path: 'valoracion', element: <ValuationTab /> },
           { path: 'riesgo', element: <RiskTab /> },
+          { path: 'pares', element: <PeersTab /> },
           { path: '*', element: <Navigate to="resumen" replace /> },
         ],
       },
       { path: 'lista', element: <Watchlist /> },
+      { path: 'comparar', element: <Compare /> },
       { path: 'glosario', element: <Glossary /> },
       { path: 'datos', element: <DataStatus /> },
       { path: '*', element: <NotFound /> },

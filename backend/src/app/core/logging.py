@@ -26,6 +26,9 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, default=str, ensure_ascii=False)
 
 
+QUIET_LOGGERS = ("httpx", "httpx2", "httpcore", "httpcore2")
+
+
 def configure_logging(level: str = "INFO", json_output: bool = True) -> None:
     handler = logging.StreamHandler(sys.stdout)
     if json_output:
@@ -40,3 +43,7 @@ def configure_logging(level: str = "INFO", json_output: bool = True) -> None:
         uv_logger = logging.getLogger(name)
         uv_logger.handlers.clear()
         uv_logger.propagate = True
+    # El cliente HTTP registra en INFO cada URL completa, con `api_key` o `token` en la query:
+    # solo advertencias. Las llamadas ya quedan en `api_calls`, sin parámetros.
+    for name in QUIET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)

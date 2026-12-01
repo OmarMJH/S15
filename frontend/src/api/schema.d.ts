@@ -209,6 +209,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/peers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pares (módulo H) */
+        get: operations["peers_api_companies__ticker__peers_get"];
+        /** Lista manual de pares */
+        put: operations["set_peers_api_companies__ticker__peers_put"];
+        post?: never;
+        /** Vuelve a los pares del proveedor */
+        delete: operations["reset_peers_api_companies__ticker__peers_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compare/load/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carga los datos de un ticker
+         * @description Descarga lo que falte (precios, fundamentales, industria) y guarda su snapshot.
+         */
+        post: operations["load_api_compare_load__ticker__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comparador libre (2–5 tickers) */
+        get: operations["compare_api_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compare/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rendimiento en base 100 */
+        get: operations["performance_api_compare_performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-status": {
         parameters: {
             query?: never;
@@ -494,6 +567,16 @@ export interface components {
             sic: string | null;
             /** Sic Description */
             sic_description: string | null;
+            /**
+             * Industry
+             * @description Industria del proveedor (Finnhub), en español
+             */
+            industry: string | null;
+            /**
+             * Sector
+             * @description Uno de los 11 sectores SPDR (industria o SIC)
+             */
+            sector: string | null;
             /** Filer Type */
             filer_type: string | null;
             /** Fiscal Year End */
@@ -515,6 +598,119 @@ export interface components {
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** ComparableOut */
+        ComparableOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Current */
+            current: number | null;
+            /**
+             * Peers
+             * @description Pares con múltiplo positivo
+             */
+            peers: number;
+            /** Median */
+            median: number | null;
+            /** P25 */
+            p25: number | null;
+            /** P75 */
+            p75: number | null;
+            /**
+             * Implied Price
+             * @description Precio si cotizara a la mediana de sus pares
+             */
+            implied_price: number | null;
+            /** Implied Low */
+            implied_low: number | null;
+            /** Implied High */
+            implied_high: number | null;
+        };
+        /** CompareGroupOut */
+        CompareGroupOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Scored
+             * @description Entra al puntaje por categoría
+             */
+            scored: boolean;
+        };
+        /** CompareMetricOut */
+        CompareMetricOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "currency" | "per_share" | "shares" | "percent" | "multiple" | "ratio" | "days" | "count";
+            /** Group */
+            group: string;
+            /**
+             * Higher Is Better
+             * @description None: la métrica no se califica (tamaño, beta, dividend yield)
+             */
+            higher_is_better: boolean | null;
+        };
+        /** CompareOut */
+        CompareOut: {
+            /** Tickers */
+            tickers: string[];
+            /** Metrics */
+            metrics: components["schemas"]["CompareMetricOut"][];
+            /** Groups */
+            groups: components["schemas"]["CompareGroupOut"][];
+            /** Rows */
+            rows: components["schemas"]["CompareRowOut"][];
+            /** Pending */
+            pending: string[];
+        };
+        /** CompareRowOut */
+        CompareRowOut: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "stock" | "etf";
+            /** Sector */
+            sector: string | null;
+            /** Industry */
+            industry: string | null;
+            /** As Of */
+            as_of: string | null;
+            /** Values */
+            values: {
+                [key: string]: number | null;
+            };
+            /** Na */
+            na: {
+                [key: string]: string;
+            };
+            /**
+             * Percentiles
+             * @description 0–100 dentro del grupo; 100 = el mejor (ajustado a la dirección)
+             */
+            percentiles: {
+                [key: string]: number | null;
+            };
+            /**
+             * Scores
+             * @description Promedio de los percentiles por categoría (valoración, rentabilidad…)
+             */
+            scores: {
+                [key: string]: number | null;
+            };
         };
         /** CriterionOut */
         CriterionOut: {
@@ -973,6 +1169,17 @@ export interface components {
             /** Jobs */
             jobs: components["schemas"]["JobScheduleOut"][];
         };
+        /** LoadOut */
+        LoadOut: {
+            /** Ticker */
+            ticker: string;
+            /** Ok */
+            ok: boolean;
+            /** Error */
+            error: string | null;
+            /** Warnings */
+            warnings: string[];
+        };
         /** MetricOut */
         MetricOut: {
             /** Value */
@@ -1010,6 +1217,71 @@ export interface components {
              * @description Precio si volviera a la mediana
              */
             implied_price: number | null;
+        };
+        /** PeersIn */
+        PeersIn: {
+            /** Symbols */
+            symbols: string[];
+        };
+        /** PeersOut */
+        PeersOut: {
+            /** Ticker */
+            ticker: string;
+            /** Sector */
+            sector: string | null;
+            /** Industry */
+            industry: string | null;
+            /** Sector Etf */
+            sector_etf: string | null;
+            /** Source */
+            source: ("proveedor" | "manual") | null;
+            /** Peers */
+            peers: string[];
+            /** Metrics */
+            metrics: components["schemas"]["CompareMetricOut"][];
+            /** Groups */
+            groups: components["schemas"]["CompareGroupOut"][];
+            company: components["schemas"]["CompareRowOut"] | null;
+            /**
+             * Rows
+             * @description Pares con datos (sin la empresa)
+             */
+            rows: components["schemas"]["CompareRowOut"][];
+            /**
+             * Median
+             * @description Mediana de los pares, sin la empresa
+             */
+            median: {
+                [key: string]: number | null;
+            };
+            /**
+             * Pending
+             * @description Pares sin datos todavía: cargar con /compare/load
+             */
+            pending: string[];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** PerformanceOut */
+        PerformanceOut: {
+            /**
+             * Range
+             * @enum {string}
+             */
+            range: "6M" | "1A" | "3A" | "5A";
+            /** Dates */
+            dates: string[];
+            /** Series */
+            series: components["schemas"]["PerformanceSeriesOut"][];
+            /** Missing */
+            missing: string[];
+        };
+        /** PerformanceSeriesOut */
+        PerformanceSeriesOut: {
+            /** Ticker */
+            ticker: string;
+            /** Values */
+            values: (number | null)[];
         };
         /** PeriodOut */
         PeriodOut: {
@@ -1654,10 +1926,19 @@ export interface components {
             dcf: components["schemas"]["DcfOut"] | null;
             /** Multiples */
             multiples: components["schemas"]["MultipleOut"][];
+            /** Comparables */
+            comparables: components["schemas"]["ComparableOut"][];
+            /**
+             * Comparables Peers
+             * @description Pares con datos en caché usados en los comparables
+             */
+            comparables_peers: string[];
+            /** Comparables Note */
+            comparables_note: string | null;
             graham: components["schemas"]["GrahamOut"] | null;
             /**
              * Ranges
-             * @description Múltiplos (p25–p75), Graham y 52 semanas
+             * @description Múltiplos históricos y de pares (p25–p75), Graham y 52 semanas
              */
             ranges: components["schemas"]["RangeOut"][];
             /** Fcf History */
@@ -2188,6 +2469,197 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    peers_api_companies__ticker__peers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_peers_api_companies__ticker__peers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_peers_api_companies__ticker__peers_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    load_api_compare_load__ticker__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_compare_get: {
+        parameters: {
+            query: {
+                /** @description Tickers separados por coma */
+                tickers: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    performance_api_compare_performance_get: {
+        parameters: {
+            query: {
+                /** @description Tickers separados por coma */
+                tickers: string;
+                range?: "6M" | "1A" | "3A" | "5A";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerformanceOut"];
+                };
             };
             /** @description Validation Error */
             422: {

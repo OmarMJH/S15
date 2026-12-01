@@ -109,17 +109,26 @@ export function Button({
   children,
   onClick,
   disabled,
+  type = 'button',
+  variant = 'default',
 }: {
   children: ReactNode
-  onClick: () => void
+  onClick?: () => void
   disabled?: boolean
+  type?: 'button' | 'submit'
+  variant?: 'default' | 'primary'
 }) {
   return (
     <button
-      type="button"
+      type={type}
       onClick={onClick}
       disabled={disabled}
-      className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2 disabled:opacity-40"
+      className={cx(
+        'rounded-md border px-3 py-1.5 text-xs font-medium disabled:opacity-40',
+        variant === 'primary'
+          ? 'border-accent bg-accent text-accent-ink hover:opacity-90'
+          : 'border-line bg-surface text-ink hover:bg-surface-2',
+      )}
     >
       {children}
     </button>

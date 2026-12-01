@@ -804,3 +804,27 @@ def test_activo_fijo_combinado_con_arrendamientos_como_respaldo() -> None:
     assert values(result, "FY", "ppe_net") == {D(2024, 12, 31): 250}
     assert row(result, "Q", D(2025, 3, 31), "ppe_net").value == 280
     assert row(result, "Q", D(2025, 3, 31), "ppe_net").source_tag == combined
+
+
+def test_empresa_sin_deuda_reportada_tiene_deuda_cero() -> None:
+    f = Facts()
+    f.add("Revenues", D(2024, 12, 31), 600, start=D(2024, 1, 1), form="10-K")
+    f.add("Assets", D(2024, 12, 31), 1000, form="10-K")
+    f.add("Assets", D(2025, 3, 31), 1100)
+
+    result = normalize(f.build(), "1231")
+
+    assert values(result, "FY", "total_debt") == {D(2024, 12, 31): 0.0}
+    assert row(result, "FY", D(2024, 12, 31), "total_debt").source_tag == "sin_deuda_reportada"
+    assert row(result, "Q", D(2025, 3, 31), "total_debt").value == 0.0
+
+
+def test_con_deuda_en_algun_periodo_no_se_supone_cero() -> None:
+    f = Facts()
+    f.add("Assets", D(2023, 12, 31), 900, form="10-K")
+    f.add("LongTermDebt", D(2023, 12, 31), 50, form="10-K")
+    f.add("Assets", D(2024, 12, 31), 1000, form="10-K")
+
+    result = normalize(f.build(), "1231")
+
+    assert values(result, "FY", "total_debt") == {D(2023, 12, 31): 50}

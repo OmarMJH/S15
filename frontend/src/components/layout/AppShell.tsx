@@ -9,6 +9,7 @@ import { cx } from '../../lib/cx'
 
 const NAV = [
   { to: '/lista', label: 'Lista' },
+  { to: '/comparar', label: 'Comparar' },
   { to: '/glosario', label: 'Glosario' },
   { to: '/datos', label: 'Estado de datos' },
 ]

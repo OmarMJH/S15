@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Instrument, Tag, WatchlistItem, WatchlistItemTag
 from app.providers.registry import Providers
 from app.services import company_data as cd
+from app.services.peers import ensure_profile
 from app.services.snapshot import refresh_snapshots
 
 PALETTE_SIZE = 6
@@ -111,6 +112,7 @@ def add(
     _check_tags(session, tag_ids)
     cd.ensure_prices(session, providers, inst, now)  # NoData si no hay ningún precio
     cd.ensure_fundamentals(session, providers, inst, now)
+    ensure_profile(session, providers, inst, now)  # industria → sector del snapshot
     bench = cd.ensure_instrument(session, providers, cd.BENCHMARK, now)
     with suppress(cd.NoData):  # sin benchmark, beta queda N/A en el snapshot
         cd.ensure_prices(session, providers, bench, now)

@@ -24,6 +24,7 @@ from app.providers.schemas import (
     MacroSeriesData,
     PriceBar,
     PriceHistory,
+    ProfileIn,
     TickerEntry,
 )
 from tests.normalization.factsbuilder import Facts
@@ -238,11 +239,41 @@ class FakeMacro:
         )
 
 
+class FakeFinnhub:
+    """Perfil y pares. DEMO es de "Media" (Comunicaciones aunque su SIC diga computadoras)."""
+
+    name = "finnhub"
+
+    def __init__(self) -> None:
+        self.configured = True
+        self.profile_calls: list[str] = []
+        self.peer_calls: list[str] = []
+        self.industries = {"DEMO": "Media", "OTRO": "Retail"}
+        self.peers = {"DEMO": ["OTRO", "FRGN", "NOEXISTE"]}
+
+    def _check(self) -> None:
+        if not self.configured:
+            raise NotConfigured(self.name, "falta FINNHUB_API_KEY en .env")
+
+    def get_profile(self, symbol: str, *, instrument_id: int | None = None) -> ProfileIn:
+        self._check()
+        self.profile_calls.append(symbol)
+        if symbol not in self.industries:
+            raise EmptyData(self.name, f"sin perfil para {symbol}")
+        return ProfileIn(name=f"{symbol} Inc", industry=self.industries[symbol], country="US")
+
+    def get_peers(self, symbol: str, *, instrument_id: int | None = None) -> list[str]:
+        self._check()
+        self.peer_calls.append(symbol)
+        return list(self.peers.get(symbol, []))
+
+
 class Fakes:
     def __init__(self) -> None:
         self.prices = FakePrices()
         self.sec = FakeSec()
         self.macro = FakeMacro()
+        self.finnhub = FakeFinnhub()
         self.now = NOW
 
     def providers(self) -> Providers:
@@ -250,6 +281,8 @@ class Fakes:
             prices=ProviderChain("precios", [self.prices]),
             fundamentals=ProviderChain("fundamentales", [self.sec]),
             macro=ProviderChain("macro", [self.macro]),
+            profile=ProviderChain("perfil", [self.finnhub]),
+            peers=ProviderChain("pares", [self.finnhub]),
         )
 
     def advance(self, days: int) -> None:

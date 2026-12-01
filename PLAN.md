@@ -775,7 +775,7 @@ Sin preguntas abiertas en esta sección.
 | `ticker_catalog` | `ticker` | `cik`, `name`, `exchange`, `updated_at`. Catálogo completo de la SEC para la búsqueda (~10 mil filas) | MVP |
 | `instruments` | `id` (único por `symbol`) | `symbol`, `type` (acción / ETF), `name`, `cik`, `exchange`, `currency`, `is_active` | MVP |
 | `company_profiles` | `instrument_id` | `sic`, `sic_description`, `sector`, `industry`, `description`, `employees`, `website`, `fiscal_year_end`, `filer_type` (10-K / 20-F), `source`, `updated_at` | MVP |
-| `peers` | `instrument_id` + `peer_symbol` | `source` (proveedor o manual) | Fase 2 |
+| `peers` | `instrument_id` + `peer_symbol` | `position`, `source` (proveedor o `manual`), `loaded_at` | Fase 2 (hecho, 2.5) |
 
 #### Mercado
 
@@ -1065,6 +1065,7 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 2.5 | Hecho (2026-12-01) | Adaptador de Finnhub (perfil, pares, analistas, calendario, insiders y noticias; la 2.5 usa los dos primeros). Pestaña Pares con tabla por categoría coloreada por percentil, mediana de los pares, puntaje por categoría, dispersión y rendimiento en base 100 con el ETF sectorial; lista de pares editable. Comparador `/comparar` (hasta 5 tickers). Valoración por comparables (mediana y cuartiles de P/E, EV/EBITDA y P/FCF de los pares) en Valoración y en el football field. Sector por la industria de Finnhub. Revisado con NVDA y sus 10 pares reales en claro, oscuro y a 390 px. |
 | 2.4 | Hecho (2026-11-27) | Pestaña Valoración: DCF por etapas con formulario y recálculo en vivo, flujos proyectados, sensibilidad WACC × g, DCF inverso, múltiplos históricos, Graham, DDM, football field y escenarios guardados. El DCF coincide con el cálculo a mano (±1e-6). Revisado con 8 empresas reales en claro, oscuro y a 390 px. Comparables queda para 2.5 (requiere pares). |
 | 2.2 | Hecho (2026-11-27) | Screener en `/lista`: presets, filtros por rango, señal, sector, zona Z y etiquetas, columnas configurables, CSV, filtros guardados y mapa por sector. Revisado con 12 tickers reales en claro, oscuro y a 390 px. |
 | 2.3 | Hecho (2026-11-27) | Sección «Scores de calidad» arriba de los ratios: F-Score con checklist y barras por año, Z de Altman con barra de zonas, componentes y serie por año. Ambos entran al snapshot y al screener. Revisado con datos reales: AAPL F = 9 y Z = 13.2; JPM N/A por financiera; XOM y MCD con 8 criterios evaluables (no reportan costo de ventas). |
@@ -1091,6 +1092,15 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **ETF y fondos detectados por el proveedor de precios (2026-12-01):** el historial de yfinance trae `instrumentType`; ETF y MUTUALFUND → `etf`. Al crear un instrumento solo se sabe de los benchmarks, así que VOO o IAU entraban como acción (IAU, SLV y USO presentan 10-K con SIC 6221 y caían en Financiero). Si una acción resulta ser ETF se borran su perfil y sus fundamentales; si después vuelve a reportarse como acción, se descargan de nuevo.
 - **EBIT de respaldo:** sin utilidad de operación reportada (XOM), EBIT = utilidad antes de impuestos + intereses en EV/EBIT, earnings yield, retorno sobre capital, ROIC, cobertura de intereses y EBITDA (como ya hacía Altman). El margen operativo solo usa la utilidad de operación reportada.
 - **Activo fijo con arrendamientos:** `ppe_net` toma como respaldo `PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAsset…`, que AMZN usa en sus 10-Q desde 2020.
+- **Pares (2.5):** la lista es la de Finnhub (`/stock/peers`, misma industria, hasta 12). No se filtra por tamaño: Finnhub ya acota a la industria y, para una empresa gigante, casi ningún par tiene "tamaño similar" (NVDA no tendría ninguno); el market cap queda a la vista en la tabla y la dispersión, y la lista se edita a mano. Una lista editada queda como `manual` y el job ya no la reemplaza.
+- **Datos de los pares bajo demanda:** `GET /peers` no descarga nada de los pares (tomaría ~40 s la primera vez); devuelve los que tienen snapshot vigente y los pendientes. El frontend pide `POST /compare/load/{t}` de dos en dos y vuelve a pedir la tabla tras cada uno. El snapshot de un par sirve 7 días; después se recalcula con precios al día. Los pares no entran a los jobs.
+- **Percentil en el grupo:** (pares peores + ½ empates) / (n − 1) × 100, ajustado a la dirección de cada métrica (en valoración y deuda gana el más bajo). Tamaño, beta y dividend yield no se califican. Puntaje por categoría = promedio de los percentiles (mínimo 2 métricas). Mediana de los pares sin la empresa.
+- **Comparables:** múltiplos actuales positivos de los pares con snapshot vigente; hacen falta 3 por múltiplo. Precio = mediana (rango del cuartil 25 al 75) × la métrica TTM de la empresa, con la misma fórmula de los múltiplos históricos. Valoración no descarga pares: si faltan, lo dice y manda a la pestaña Pares.
+- **Sector por industria (2.5):** la industria de Finnhub (`finnhubIndustry`) se traduce a uno de los 11 sectores; para las que mezclan sectores ("Retail", "Consumer products", "Building") decide el SIC. Muestra de 90 empresas en el spike (Anexo A). Sin Finnhub, todo sale del SIC.
+- **Job `analistas_eventos` (diario, 06:00):** industria y pares de la lista cada 7 días; bajo demanda, cada 30. Un fallo del proveedor no se reintenta sino hasta 1 hora después. Sin key no hay aviso en cada ficha (la industria es opcional).
+- **Logs sin keys:** `httpx2` registra en INFO la URL completa (con `api_key` o `token`); se sube a WARNING.
+- **Deuda cero:** una empresa que nunca reportó ninguna etiqueta de deuda (ALAB, MPWR) tiene deuda total 0, no "sin dato"; así tiene EV, ROIC y deuda/capital.
+- **Pendiente de la normalización:** AMD y MRVL reparten la D&A en `OtherDepreciationAndAmortization` + `AmortizationOfIntangibleAssets`, así que no tienen EBITDA. Sumarlas cambia el EBITDA de otras empresas: se revisa con la muestra de validación (5.3) antes de tocar el mapa.
 - **Renormalización automática:** `company_profiles.normalization_version` guarda una huella de `concepts.yaml`, `predecessors.yaml` y `NORMALIZATION_CODE_VERSION`. Si no coincide, la ficha y el snapshot vuelven a normalizar con las respuestas guardadas; así un cambio del mapa no requiere `make renormalize`.
 
 ### 4.5 Fase 3 — Portafolio, alertas y backtesting

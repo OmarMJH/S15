@@ -155,3 +155,19 @@ def test_escenarios(client: TestClient) -> None:
     assert client.delete(url).status_code == 204
     assert client.delete(url).status_code == 404
     assert client.get("/api/companies/DEMO/valuation/scenarios").json() == []
+
+
+def test_comparables_piden_cargar_los_pares(client: TestClient) -> None:
+    before = client.get("/api/companies/DEMO/valuation").json()
+    assert before["comparables_note"] == "Sin pares: revisa la pestaña Pares"
+
+    client.get("/api/companies/DEMO/peers")
+    client.post("/api/compare/load/OTRO")
+    body = client.get("/api/companies/DEMO/valuation").json()
+
+    # OTRO no tiene fundamentales (sin CIK) y los demás no se han cargado.
+    assert body["comparables_peers"] == ["OTRO"]
+    assert "1 de 3 cargados" in body["comparables_note"]
+    assert [c["key"] for c in body["comparables"]] == ["pe", "ev_ebitda", "p_fcf"]
+    assert all(c["implied_price"] is None for c in body["comparables"])
+    assert not any(r["key"].startswith("peers_") for r in body["ranges"])

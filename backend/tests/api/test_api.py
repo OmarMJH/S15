@@ -246,6 +246,17 @@ def test_riesgo_sin_tasa_libre(client: TestClient, fakes: Fakes) -> None:
 
 
 def test_estado_de_datos(client: TestClient) -> None:
+    from app.core.config import Settings, get_settings
+
+    # Sin depender del .env local: SEC configurada; FRED y Finnhub sin key.
+    settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        database_url="postgresql+psycopg://u:p@h/d",
+        sec_user_agent="Prueba prueba@example.com",
+        fred_api_key=None,
+        finnhub_api_key=None,
+    )
+    client.app.dependency_overrides[get_settings] = lambda: settings  # type: ignore[attr-defined]
     client.get("/api/companies/DEMO/summary")
 
     body = client.get("/api/data-status").json()
@@ -253,6 +264,8 @@ def test_estado_de_datos(client: TestClient) -> None:
     providers = {p["name"]: p for p in body["providers"]}
     assert providers["yfinance"]["configured"] is True
     assert providers["finnhub"]["configured"] is False
+    assert providers["finnhub"]["note"] == "falta FINNHUB_API_KEY"
+    assert providers["alpaca"]["note"] == "adaptador pendiente (respaldo de precios)"
     datasets = {(d["ticker"], d["dataset"]) for d in body["datasets"]}
     assert ("DEMO", "prices") in datasets
     assert ("DEMO", "fundamentals") in datasets

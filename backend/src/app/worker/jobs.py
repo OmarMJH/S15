@@ -4,10 +4,11 @@
   `companyfacts` solo se descarga si hay filing nuevo.
 - `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista y del benchmark, tasas libres
   de riesgo (DTB3 y DGS10) y snapshot de la lista.
+- `analistas_eventos` (diario, 06:00): industria y pares de la lista (Finnhub, cada 7 días).
+  La entrada 2.6 agrega recomendaciones, sorpresas, calendario, insiders y noticias.
 - `mantenimiento` (domingos, 03:00): limpieza de datos vencidos y respaldo con `pg_dump`
   (se conservan los últimos 8, con copia en una carpeta de Windows).
 
-Los jobs de analistas, eventos, perfiles y pares llegan con Finnhub (entregables 2.5 y 2.6).
 Dentro de cada job, lo que ya está al día no se vuelve a pedir (PLAN.md 3.7).
 """
 
@@ -26,6 +27,7 @@ from app.services import company_data as cd
 from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
 from app.services.macro import RISK_FREE_LONG, RISK_FREE_SHORT, refresh_series
+from app.services.peers import refresh_watchlist as refresh_profiles_and_peers
 from app.services.retention import cleanup
 from app.services.snapshot import refresh_snapshots
 from app.services.watchlist import watchlist_instruments
@@ -155,6 +157,15 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
     return _outcome(stats, errors, ("fresh", "unchanged", "updated"))
 
 
+def analysts_and_events(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
+    """Perfil (industria → sector) y pares de la lista; snapshot de los que cambiaron."""
+    instruments = watchlist_instruments(session)
+    stats, errors, changed = refresh_profiles_and_peers(session, providers, instruments, ctx.now)
+    stats["snapshots"] = refresh_snapshots(session, changed) if changed else 0
+    session.commit()
+    return _outcome(stats, errors, ("fresh", "updated"))
+
+
 def maintenance(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
     """Limpieza y respaldo. Si falla el respaldo (o su copia), el job queda parcial."""
     stats: dict[str, object] = dict(cleanup(session, ctx.now))
@@ -187,8 +198,14 @@ FILINGS = Job("filings", Daily(time(7, 0)), filings, label="Filings de la SEC")
 PRICES_AND_MACRO = Job(
     "precios_macro", TradingDays(time(18, 30)), prices_and_macro, label="Precios y macro"
 )
+ANALYSTS_AND_EVENTS = Job(
+    "analistas_eventos",
+    Daily(time(6, 0)),
+    analysts_and_events,
+    label="Perfil, analistas y eventos",
+)
 MAINTENANCE = Job(
     "mantenimiento", Weekly(6, time(3, 0)), maintenance, label="Mantenimiento", manual=False
 )
 # En serie y en este orden: los fundamentales nuevos entran al snapshot del job de precios.
-JOBS: tuple[Job, ...] = (FILINGS, PRICES_AND_MACRO, MAINTENANCE)
+JOBS: tuple[Job, ...] = (FILINGS, PRICES_AND_MACRO, ANALYSTS_AND_EVENTS, MAINTENANCE)

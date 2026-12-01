@@ -41,8 +41,10 @@ def test_snapshot_coincide_con_la_ficha(
     assert snap is not None
     values = snap["values"]
     assert snap["as_of"] == summary["price"]["date"]
-    assert snap["sector"] == "Tecnología"  # SIC 3571
-    assert snap["industry"] == "Electronic Computers"
+    # La industria de Finnhub ("Media") manda sobre el SIC 3571 (que diría Tecnología).
+    assert snap["sector"] == "Comunicaciones"
+    assert snap["industry"] == "Medios e internet"
+    assert (summary["sector"], summary["industry"]) == ("Comunicaciones", "Medios e internet")
     assert values["price"] == pytest.approx(summary["price"]["last"])
     assert values["change_1d"] == pytest.approx(summary["price"]["change_pct"])
     assert values["beta"] == pytest.approx(summary["kpis"]["beta"]["value"])

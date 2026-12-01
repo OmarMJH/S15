@@ -10,7 +10,14 @@ from sqlalchemy.orm import Session
 from app.db.models import Instrument, JobRequest, MetricsSnapshot
 from app.services import freshness
 from app.services import watchlist as wl
-from app.worker.jobs import FILINGS, JOBS, MAINTENANCE, PRICES_AND_MACRO, prices_and_macro
+from app.worker.jobs import (
+    ANALYSTS_AND_EVENTS,
+    FILINGS,
+    JOBS,
+    MAINTENANCE,
+    PRICES_AND_MACRO,
+    prices_and_macro,
+)
 from app.worker.runner import REFRESH_JOB, JobContext, mark_interrupted, run_pending
 from tests.api.conftest import Fakes
 from tests.worker.helpers import FRIDAY_SLOT, THURSDAY, THURSDAY_SLOT, WEDNESDAY_SLOT, Clock
@@ -257,7 +264,11 @@ def test_solicitud_cortada_se_cierra(db_session: Session, clock: Clock) -> None:
 
 
 def test_mantenimiento_no_entra_en_actualizar_ahora() -> None:
-    assert [job.name for job in JOBS if job.manual] == ["filings", "precios_macro"]
+    assert [job.name for job in JOBS if job.manual] == [
+        "filings",
+        "precios_macro",
+        "analistas_eventos",
+    ]
     assert MAINTENANCE.schedule.describe() == "cada domingo, 03:00 (Nueva York)"
 
 
@@ -310,3 +321,33 @@ def test_mantenimiento_respalda_y_avisa_si_falla(
     failed = jobs.maintenance(db_session, Fakes().providers(), ctx)
     assert (failed.status, failed.error) == ("partial", "Respaldo: pg_dump no está instalado")
     assert failed.stats["raw_responses"] == 0
+
+
+def test_perfil_y_pares_de_la_lista_cada_7_dias(db_session: Session, clock: Clock) -> None:
+    fakes = _with_demo(db_session, clock, "SPY")  # SPY es ETF: no tiene perfil ni pares
+    assert fakes.finnhub.profile_calls == ["DEMO"]  # al agregarlo a la lista
+    fakes.finnhub.profile_calls.clear()
+
+    clock.now = datetime(2025, 3, 4, 12, 0, tzinfo=UTC)  # martes 07:00 ET
+    (first,) = run_pending(db_session, fakes.providers(), [ANALYSTS_AND_EVENTS], clock)
+
+    assert first.status == "success"
+    assert first.stats == {
+        "fresh": 0,
+        "updated": 1,  # los pares de DEMO (el perfil ya estaba)
+        "failed": 0,
+        "not_configured": 0,
+        "snapshots": 1,
+    }
+    assert (fakes.finnhub.profile_calls, fakes.finnhub.peer_calls) == ([], ["DEMO"])
+
+    clock.now = datetime(2025, 3, 5, 12, 0, tzinfo=UTC)
+    (second,) = run_pending(db_session, fakes.providers(), [ANALYSTS_AND_EVENTS], clock)
+    assert (second.stats["fresh"], second.stats["updated"]) == (1, 0)
+    assert fakes.finnhub.peer_calls == ["DEMO"]
+
+    clock.now = datetime(2025, 3, 12, 12, 0, tzinfo=UTC)  # 8 días después
+    fakes.finnhub.configured = False
+    (third,) = run_pending(db_session, fakes.providers(), [ANALYSTS_AND_EVENTS], clock)
+    assert third.status == "success"
+    assert third.stats["not_configured"] == 1

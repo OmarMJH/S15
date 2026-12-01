@@ -98,3 +98,25 @@ def test_crecimiento_promedia_3_y_5_anos() -> None:
         beta=1.0,
     )
     assert a.growth_high == pytest.approx((0.129 - 0.05) / 2)
+
+
+def test_comparables_con_la_mediana_de_los_pares() -> None:
+    from app.services.valuation import comparables
+
+    peers = [
+        {"pe": 10.0, "ev_ebitda": 8.0, "p_fcf": 12.0},
+        {"pe": 20.0, "ev_ebitda": 10.0, "p_fcf": None},
+        {"pe": 15.0, "ev_ebitda": 12.0, "p_fcf": -5.0},  # P/FCF negativo: no cuenta
+        {"pe": -3.0, "ev_ebitda": None, "p_fcf": 20.0},
+    ]
+
+    pe, ev_ebitda, p_fcf = comparables(DATA, peers)
+
+    assert (pe.peers, pe.median) == (3, 15.0)
+    assert pe.implied_median == pytest.approx(15.0 * 4.0)  # × EPS
+    assert (pe.p25, pe.p75) == (12.5, 17.5)
+    assert pe.implied_p25 == pytest.approx(12.5 * 4.0)
+    assert ev_ebitda.implied_median == pytest.approx((10.0 * 120.0 - 100.0) / 10.0)
+    assert (p_fcf.peers, p_fcf.median, p_fcf.implied_median) == (2, None, None)  # < 3 pares
+    financial = comparables(replace(DATA, financial=True), peers)
+    assert financial[1].peers == 0

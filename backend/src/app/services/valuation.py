@@ -8,6 +8,7 @@ Las fórmulas viven en `app.analytics.valuation`; aquí solo se juntan los datos
 """
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Literal
@@ -220,6 +221,68 @@ def _multiples(
                 implied_median=implied_price(key, ref.median, **kwargs),
                 implied_p25=implied_price(key, ref.p25, **kwargs),
                 implied_p75=implied_price(key, ref.p75, **kwargs),
+            )
+        )
+    return rows
+
+
+# --- Comparables (2.5) -------------------------------------------------------------------
+
+MIN_PEERS = 3
+
+
+@dataclass(frozen=True)
+class ComparableRow:
+    key: str
+    label: str
+    current: float | None
+    peers: int
+    median: float | None
+    p25: float | None
+    p75: float | None
+    implied_median: float | None  # precio si cotizara a la mediana de sus pares
+    implied_p25: float | None
+    implied_p75: float | None
+
+
+def comparables(
+    data: ValuationData, peer_values: Sequence[Mapping[str, float | None]]
+) -> list[ComparableRow]:
+    """Precio implícito con los múltiplos actuales de los pares (mediana y cuartiles).
+
+    Solo cuentan los múltiplos positivos (un P/E negativo no dice cuánto vale la empresa) y
+    hacen falta al menos 3 pares con dato. EV/EBITDA no aplica a financieras.
+    """
+    kwargs = {
+        "eps": data.eps,
+        "fcf": data.fcf_ttm,
+        "ebitda": data.ebitda,
+        "net_debt": data.net_debt,
+        "shares": data.shares,
+    }
+    current = {m.key: m.current for m in data.multiples}
+    rows = []
+    for key, label in MULTIPLES:
+        values = [
+            v
+            for peer in peer_values
+            if (v := peer.get(key)) is not None and v > 0 and math.isfinite(v)
+        ]
+        if data.financial and key == "ev_ebitda":
+            values = []
+        stats = multiple_stats(values, min_points=MIN_PEERS)
+        rows.append(
+            ComparableRow(
+                key=key,
+                label=label,
+                current=current.get(key),
+                peers=len(values),
+                median=stats.median,
+                p25=stats.p25,
+                p75=stats.p75,
+                implied_median=implied_price(key, stats.median, **kwargs),
+                implied_p25=implied_price(key, stats.p25, **kwargs),
+                implied_p75=implied_price(key, stats.p75, **kwargs),
             )
         )
     return rows

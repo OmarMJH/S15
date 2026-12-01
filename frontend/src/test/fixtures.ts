@@ -1,10 +1,15 @@
 import type {
+  CompareGroup,
+  CompareMetric,
+  CompareRow,
   CompanySummary,
   DataStatus,
   DcfOut,
   Financials,
   Glossary,
   Jobs,
+  Peers,
+  Performance,
   PriceSeries,
   Ratios,
   Scores,
@@ -22,6 +27,8 @@ export const summary: CompanySummary = {
   cik: 1,
   sic: '3571',
   sic_description: 'Electronic Computers',
+  industry: 'Tecnología',
+  sector: 'Tecnología',
   filer_type: '10-K',
   fiscal_year_end: '0928',
   website: null,
@@ -526,6 +533,22 @@ export const valuation: Valuation = {
       implied_price: 75,
     },
   ],
+  comparables: [
+    {
+      key: 'pe',
+      label: 'P/E',
+      current: 20,
+      peers: 4,
+      median: 18,
+      p25: 15,
+      p75: 22,
+      implied_price: 90,
+      implied_low: 75,
+      implied_high: 110,
+    },
+  ],
+  comparables_peers: ['OTRO', 'TERCERO', 'CUARTO', 'QUINTO'],
+  comparables_note: null,
   graham: { value: { value: 80, na_reason: null }, eps: 5, bvps: 56.9 },
   ranges: [
     { key: 'graham', label: 'Graham', low: 80, high: 80 },
@@ -543,4 +566,162 @@ export const recalculated: DcfOut = {
   ...dcfOut,
   per_share: { value: 150, na_reason: null },
   upside: 0.5,
+}
+
+// --- Pares y comparador (2.5) ------------------------------------------------------------
+
+export const compareMetrics: CompareMetric[] = [
+  {
+    key: 'market_cap',
+    label: 'Market cap',
+    format: 'currency',
+    group: 'contexto',
+    higher_is_better: null,
+  },
+  {
+    key: 'return_1y',
+    label: 'Rendimiento 1A',
+    format: 'percent',
+    group: 'contexto',
+    higher_is_better: true,
+  },
+  {
+    key: 'pe',
+    label: 'P/E (TTM)',
+    format: 'multiple',
+    group: 'valoracion',
+    higher_is_better: false,
+  },
+  {
+    key: 'ev_ebitda',
+    label: 'EV/EBITDA',
+    format: 'multiple',
+    group: 'valoracion',
+    higher_is_better: false,
+  },
+  {
+    key: 'gross_margin',
+    label: 'Margen bruto',
+    format: 'percent',
+    group: 'rentabilidad',
+    higher_is_better: true,
+  },
+  {
+    key: 'revenue_growth',
+    label: 'Ingresos (YoY)',
+    format: 'percent',
+    group: 'crecimiento',
+    higher_is_better: true,
+  },
+  {
+    key: 'debt_to_equity',
+    label: 'Deuda / Capital',
+    format: 'ratio',
+    group: 'salud',
+    higher_is_better: false,
+  },
+]
+
+export const compareGroups: CompareGroup[] = [
+  { key: 'contexto', label: 'Tamaño, rendimiento y riesgo', scored: false },
+  { key: 'valoracion', label: 'Valoración', scored: true },
+  { key: 'rentabilidad', label: 'Rentabilidad', scored: true },
+  { key: 'crecimiento', label: 'Crecimiento', scored: true },
+  { key: 'salud', label: 'Salud financiera', scored: true },
+]
+
+export function compareRow(
+  ticker: string,
+  values: Record<string, number | null>,
+  percentiles: Record<string, number | null> = {},
+  scores: Record<string, number | null> = {},
+): CompareRow {
+  return {
+    ticker,
+    name: `${ticker} Inc`,
+    type: 'stock',
+    sector: 'Tecnología',
+    industry: 'Semiconductores',
+    as_of: '2025-03-03',
+    values,
+    na: { pe: 'EPS ≤ 0' },
+    percentiles,
+    scores,
+  }
+}
+
+export const peers: Peers = {
+  ticker: 'DEMO',
+  sector: 'Tecnología',
+  industry: 'Semiconductores',
+  sector_etf: 'XLK',
+  source: 'proveedor',
+  peers: ['OTRO', 'TERCERO', 'NOEXISTE'],
+  metrics: compareMetrics,
+  groups: compareGroups,
+  company: compareRow(
+    'DEMO',
+    {
+      market_cap: 3e12,
+      return_1y: 0.2,
+      pe: 30,
+      ev_ebitda: 22,
+      gross_margin: 0.45,
+      revenue_growth: 0.1,
+      debt_to_equity: 1.5,
+    },
+    {
+      return_1y: 100,
+      pe: 0,
+      ev_ebitda: 0,
+      gross_margin: 100,
+      revenue_growth: 100,
+      debt_to_equity: 0,
+    },
+    { valoracion: 0, rentabilidad: 100, crecimiento: 100, salud: 0 },
+  ),
+  rows: [
+    compareRow(
+      'OTRO',
+      {
+        market_cap: 1e11,
+        return_1y: -0.1,
+        pe: null,
+        ev_ebitda: 12,
+        gross_margin: 0.3,
+        revenue_growth: 0.02,
+        debt_to_equity: 0.4,
+      },
+      {
+        return_1y: 0,
+        pe: null,
+        ev_ebitda: 100,
+        gross_margin: 0,
+        revenue_growth: 0,
+        debt_to_equity: 100,
+      },
+    ),
+  ],
+  median: {
+    market_cap: 1e11,
+    return_1y: -0.1,
+    pe: null,
+    ev_ebitda: 12,
+    gross_margin: 0.3,
+    revenue_growth: 0.02,
+    debt_to_equity: 0.4,
+  },
+  pending: ['TERCERO', 'NOEXISTE'],
+  warnings: [],
+}
+
+export const performance: Performance = {
+  range: '1A',
+  dates: ['2025-03-03', '2025-03-04'],
+  series: [
+    { ticker: 'DEMO', values: [100, 101] },
+    { ticker: 'XLK', values: [100, 100.5] },
+    { ticker: 'OTRO', values: [100, 99] },
+  ],
+  missing: [],
 }

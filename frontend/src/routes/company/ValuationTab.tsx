@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 
 import type { DcfInput, DcfOut, Valuation } from '../../api/client'
 import {
@@ -203,6 +204,8 @@ function ValuationView({
         <OtherMethods valuation={valuation} dcf={dcf} />
       </div>
 
+      <ComparablesCard ticker={ticker} valuation={valuation} />
+
       <Scenarios ticker={ticker} input={input} onLoad={setInput} />
       <Sources sources={valuation.sources} />
     </div>
@@ -332,6 +335,95 @@ function MultiplesCard({ valuation }: { valuation: Valuation }) {
       </div>
       <p className="mt-2 text-xs text-ink-muted">
         Historia trimestral; "—" con menos de 4 trimestres válidos o con la métrica TTM ≤ 0.
+      </p>
+    </Card>
+  )
+}
+
+function ComparablesCard({ ticker, valuation }: { ticker: string; valuation: Valuation }) {
+  const x = (v: number | null | undefined) => formatValue(v, 'multiple')
+  const usable = valuation.comparables.some((c) => c.median != null)
+  return (
+    <Card
+      className="min-w-0"
+      title={
+        <>
+          Comparables: múltiplos de sus pares
+          <GlossaryLink metric="comparables" />
+        </>
+      }
+      actions={
+        <Link
+          to={`/empresa/${encodeURIComponent(ticker)}/pares`}
+          className="text-xs text-accent underline"
+        >
+          Ver pares
+        </Link>
+      }
+    >
+      {valuation.comparables_note && (
+        <p className="mb-2 text-sm text-ink-2">{valuation.comparables_note}</p>
+      )}
+      {usable && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="sr-only">
+              Precio implícito con los múltiplos actuales de los pares
+            </caption>
+            <thead>
+              <tr className="border-b border-line text-right text-xs text-ink-2">
+                <th scope="col" className="py-1.5 text-left font-medium">
+                  Múltiplo
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-medium">
+                  {ticker}
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-medium">
+                  Mediana de pares
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-medium">
+                  Cuartiles 25–75
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-medium">
+                  Pares con dato
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-medium">
+                  Precio a la mediana
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-medium">
+                  Rango
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {valuation.comparables.map((c) => (
+                <tr key={c.key} className="border-b border-line/60 text-right last:border-0">
+                  <th scope="row" className="py-1.5 text-left font-normal">
+                    {c.label}
+                  </th>
+                  <td className="px-2 py-1.5 font-medium">{x(c.current)}</td>
+                  <td className="px-2 py-1.5">{x(c.median)}</td>
+                  <td className="px-2 py-1.5">
+                    {c.p25 != null && c.p75 != null ? `${x(c.p25)} – ${x(c.p75)}` : '—'}
+                  </td>
+                  <td className="px-2 py-1.5">{c.peers}</td>
+                  <td className="px-2 py-1.5 font-medium">{usd(c.implied_price)}</td>
+                  <td className="px-2 py-1.5">
+                    {c.implied_low != null && c.implied_high != null
+                      ? `${usd(c.implied_low)} – ${usd(c.implied_high)}`
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-ink-muted">
+        Múltiplos actuales de los pares con datos cargados
+        {valuation.comparables_peers.length > 0 && ` (${valuation.comparables_peers.join(', ')})`}.
+        Solo cuentan los positivos y hacen falta 3 por múltiplo. El rango de cuartiles entra al
+        football field.
       </p>
     </Card>
   )

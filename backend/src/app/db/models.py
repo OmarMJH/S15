@@ -89,6 +89,23 @@ class CompanyProfile(Base):
     updated_at: Mapped[datetime] = _loaded_at()
 
 
+class Peer(Base):
+    """Pares de una empresa (PLAN.md 1.10). `source`: proveedor (`finnhub`) o `manual`.
+
+    Si hay alguno manual, la lista es del usuario y el job ya no la reemplaza.
+    """
+
+    __tablename__ = "peers"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    peer_symbol: Mapped[str] = mapped_column(String(16), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
 # --- Mercado -----------------------------------------------------------------------------
 
 

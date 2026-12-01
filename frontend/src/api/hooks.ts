@@ -31,6 +31,10 @@ import {
   type WatchlistItem,
   type WatchlistPatch,
   type Jobs,
+  type Compare,
+  type Peers,
+  type Performance,
+  type PerformanceRange,
 } from './client'
 
 // Datos de cierre diario: no hace falta refrescar seguido.
@@ -318,5 +322,56 @@ export function useRequestRefresh() {
     onSuccess: (request) => {
       client.setQueryData<Jobs>(['jobs'], (prev) => (prev ? { ...prev, request } : prev))
     },
+  })
+}
+
+// --- Pares y comparador (2.5) ------------------------------------------------------------
+
+export function usePeers(ticker: string) {
+  return useQuery({
+    queryKey: ['peers', ticker],
+    queryFn: ({ signal }) =>
+      getJson<Peers>(`/companies/${encodeURIComponent(ticker)}/peers`, undefined, signal),
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useSetPeers(ticker: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (symbols: string[]) =>
+      sendJson<string[]>('PUT', `/companies/${encodeURIComponent(ticker)}/peers`, { symbols }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['peers', ticker] }),
+  })
+}
+
+export function useResetPeers(ticker: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      sendJson<undefined>('DELETE', `/companies/${encodeURIComponent(ticker)}/peers`),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['peers', ticker] }),
+  })
+}
+
+export function useCompare(tickers: string[]) {
+  return useQuery({
+    queryKey: ['compare', tickers],
+    queryFn: ({ signal }) => getJson<Compare>('/compare', { tickers: tickers.join(',') }, signal),
+    enabled: tickers.length > 0,
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function usePerformance(tickers: string[], range: PerformanceRange, enabled = true) {
+  return useQuery({
+    queryKey: ['performance', tickers, range],
+    queryFn: ({ signal }) =>
+      getJson<Performance>('/compare/performance', { tickers: tickers.join(','), range }, signal),
+    enabled: enabled && tickers.length > 0,
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
   })
 }

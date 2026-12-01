@@ -17,7 +17,8 @@ def test_agregar_descarga_y_arma_el_snapshot(client: TestClient, fakes: Fakes) -
 
     assert res.status_code == 201
     item = res.json()
-    assert (item["ticker"], item["name"], item["sector"]) == ("DEMO", "Demo Corp", "Tecnología")
+    # Sector por la industria de Finnhub ("Media"), cargada al agregarlo.
+    assert (item["ticker"], item["name"], item["sector"]) == ("DEMO", "Demo Corp", "Comunicaciones")
     assert item["notes"] == "vigilar margen"
     assert item["as_of"] == "2025-03-03"
     assert item["values"]["pe"] > 0
@@ -101,9 +102,14 @@ def test_quitar(client: TestClient) -> None:
 def test_actualizar_ahora_no_duplica_solicitudes(client: TestClient, db_session: Session) -> None:
     status = client.get("/api/jobs").json()
     assert status["request"] is None
-    assert [j["job"] for j in status["jobs"]] == ["filings", "precios_macro", "mantenimiento"]
+    assert [j["job"] for j in status["jobs"]] == [
+        "filings",
+        "precios_macro",
+        "analistas_eventos",
+        "mantenimiento",
+    ]
     assert status["jobs"][1]["schedule"] == "días hábiles de NYSE, 18:30 (Nueva York)"
-    assert [j["manual"] for j in status["jobs"]] == [True, True, False]
+    assert [j["manual"] for j in status["jobs"]] == [True, True, True, False]
 
     first = client.post("/api/jobs/refresh")
     assert first.status_code == 202

@@ -1,6 +1,6 @@
 """Esquemas internos a los que cada adaptador convierte las respuestas (PLAN.md 2.4)."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -116,3 +116,67 @@ class MacroSeriesData(_Model):
     units: str | None = None
     frequency: str | None = None
     observations: list[MacroObservationIn]
+
+
+# --- Perfil, pares, analistas y eventos (Finnhub y yfinance) -----------------------------
+
+
+class ProfileIn(_Model):
+    """Perfil del proveedor. `industry` es la clasificación del proveedor (Finnhub, en inglés)."""
+
+    name: str | None = None
+    industry: str | None = None
+    country: str | None = None
+    ipo: date | None = None
+    website: str | None = None
+
+
+class RecommendationIn(_Model):
+    period: date  # primer día del mes
+    strong_buy: int
+    buy: int
+    hold: int
+    sell: int
+    strong_sell: int
+
+
+class EarningsSurpriseIn(_Model):
+    period_end: date
+    fiscal_year: int | None = None
+    fiscal_quarter: int | None = None
+    eps_actual: float | None
+    eps_estimate: float | None
+    surprise_pct: float | None
+
+
+class EarningsEventIn(_Model):
+    """Fecha de reporte (pasada o próxima) con los estimados del consenso."""
+
+    date: date
+    hour: str | None = None  # bmo (antes de abrir), amc (después de cerrar) o vacío
+    fiscal_year: int | None = None
+    fiscal_quarter: int | None = None
+    eps_estimate: float | None = None
+    eps_actual: float | None = None
+    revenue_estimate: float | None = None
+    revenue_actual: float | None = None
+
+
+class InsiderTransactionIn(_Model):
+    id: str
+    name: str
+    filing_date: date
+    transaction_date: date | None
+    code: str  # código del Formulario 4 (P compra, S venta, M ejercicio, G regalo…)
+    shares: float  # cambio en acciones (negativo = disminuye su tenencia)
+    price: float | None
+    shares_after: float | None
+    derivative: bool = False
+
+
+class NewsIn(_Model):
+    url: str
+    published_at: datetime
+    headline: str
+    summary: str | None = None
+    publisher: str | None = None

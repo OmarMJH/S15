@@ -36,3 +36,19 @@ def test_sector_por_sic(sic: str, sector: str) -> None:
 @pytest.mark.parametrize("sic", [None, "", "abc", "9995", "0050"])
 def test_sin_sector(sic: str | None) -> None:
     assert sector_for_sic(sic) is None
+
+
+def test_industria_de_finnhub_antes_que_el_sic() -> None:
+    from app.normalization.sectors import industry_label, sector_for
+
+    assert sector_for("Media", "7370") == "Comunicaciones"  # Alphabet
+    assert sector_for("Semiconductors", "3559") == "Tecnología"  # ASML
+    assert sector_for("Financial Services", "7389") == "Financiero"  # Visa
+    # "Retail" mezcla discrecional y básico: decide el SIC.
+    assert sector_for("Retail", "5331") == "Consumo básico"  # Walmart
+    assert sector_for("Retail", "5961") == "Consumo discrecional"  # Amazon
+    assert sector_for(None, "3571") == "Tecnología"
+    assert sector_for("Industria nueva", "3571") == "Tecnología"
+    assert industry_label("Semiconductors") == "Semiconductores"
+    assert industry_label("Industria nueva") == "Industria nueva"
+    assert industry_label("N/A") is None

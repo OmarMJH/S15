@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.api.companies import _benchmark_prices, _clean, _ensure_prices, _metric, _resolve, _source
 from app.api.deps import NowDep, ProvidersDep, SessionDep
 from app.api.schemas import (
+    ComparableOut,
     DcfInput,
     DcfOut,
     FcfPoint,
@@ -32,7 +33,9 @@ from app.api.schemas import (
 )
 from app.db.models import CompanyProfile, DcfScenario, Instrument
 from app.services import company_data as cd
+from app.services.compare import cached_rows
 from app.services.macro import RISK_FREE_LONG
+from app.services.peers import peer_symbols
 from app.services.readers import (
     load_dividends,
     load_financials,
@@ -43,8 +46,10 @@ from app.services.readers import (
 from app.services.scores import is_financial_company
 from app.services.valuation import (
     Assumptions,
+    ComparableRow,
     Evaluation,
     ValuationData,
+    comparables,
     default_assumptions,
     evaluate,
     graham,
@@ -129,13 +134,24 @@ def _dcf_out(data: ValuationData, ev: Evaluation) -> DcfOut:
     )
 
 
-def _fixed_ranges(data: ValuationData, graham_value: float | None) -> list[RangeOut]:
-    """Rangos que no dependen de los supuestos: múltiplos (p25–p75), Graham y 52 semanas."""
+def _fixed_ranges(
+    data: ValuationData, graham_value: float | None, comps: list[ComparableRow]
+) -> list[RangeOut]:
+    """Rangos que no dependen de los supuestos: múltiplos históricos y de pares (p25–p75),
+    Graham y 52 semanas."""
     out: list[RangeOut] = []
     for m in data.multiples:
         lo, hi = m.implied_p25, m.implied_p75
         if lo is not None and hi is not None and hi > 0:
             out.append(RangeOut(key=m.key, label=f"{m.label} histórico", low=max(lo, 0.0), high=hi))
+    for c in comps:
+        lo, hi = c.implied_p25, c.implied_p75
+        if lo is not None and hi is not None and hi > 0:
+            out.append(
+                RangeOut(
+                    key=f"peers_{c.key}", label=f"{c.label} de pares", low=max(lo, 0.0), high=hi
+                )
+            )
     if graham_value is not None:
         out.append(RangeOut(key="graham", label="Graham", low=graham_value, high=graham_value))
     low, high = data.range_52w
@@ -188,6 +204,9 @@ def valuation(
             notes={},
             dcf=None,
             multiples=[],
+            comparables=[],
+            comparables_peers=[],
+            comparables_note=None,
             graham=None,
             ranges=[],
             fcf_history=[],
@@ -203,6 +222,19 @@ def valuation(
         beta=risk_inputs(load_prices(session, inst.id), bench),
     )
     g = graham(data)
+    peers = peer_symbols(session, inst)
+    cached, _ = cached_rows(session, peers, now)
+    used = [p for p in peers if p in cached]
+    comps = comparables(data, [cached[p].values for p in used])
+    if not peers:
+        comps_note: str | None = "Sin pares: revisa la pestaña Pares"
+    elif not any(c.median is not None for c in comps):
+        comps_note = (
+            f"Faltan datos de los pares ({len(used)} de {len(peers)} cargados; se necesitan 3 "
+            "con múltiplo positivo): ábrelos en la pestaña Pares"
+        )
+    else:
+        comps_note = None
     return ValuationOut(
         ticker=inst.symbol,
         available=True,
@@ -234,8 +266,25 @@ def valuation(
             )
             for m in data.multiples
         ],
+        comparables=[
+            ComparableOut(
+                key=c.key,
+                label=c.label,
+                current=_clean(c.current),
+                peers=c.peers,
+                median=_clean(c.median),
+                p25=_clean(c.p25),
+                p75=_clean(c.p75),
+                implied_price=_clean(c.implied_median),
+                implied_low=_clean(c.implied_p25),
+                implied_high=_clean(c.implied_p75),
+            )
+            for c in comps
+        ],
+        comparables_peers=used,
+        comparables_note=comps_note,
         graham=GrahamOut(value=_metric(g), eps=_clean(data.eps), bvps=_clean(data.bvps)),
-        ranges=_fixed_ranges(data, g.value),
+        ranges=_fixed_ranges(data, g.value, comps),
         fcf_history=[
             FcfPoint(fiscal_year=fy, period_end=end, value=_clean(v))
             for fy, end, v in data.fcf_history[-10:]

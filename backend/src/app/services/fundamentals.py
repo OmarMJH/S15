@@ -68,7 +68,7 @@ SUCCESSOR_LOOKBACK = timedelta(days=3 * 365)
 RAW_SCAN_LIMIT = 10
 # Sube con cada cambio de la normalización o de las métricas que se guardan (no hace falta
 # cuando solo cambian los YAML: su contenido ya entra en la versión).
-NORMALIZATION_CODE_VERSION = 2
+NORMALIZATION_CODE_VERSION = 3
 
 Status = Literal["updated", "unchanged", "foreign", "no_cik"]
 

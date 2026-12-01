@@ -1,9 +1,14 @@
-# Prioridad de proveedores por tipo de dato (PLAN.md 2.4).
+# Prioridad de proveedores por tipo de dato (PLAN.md 2.4 y Anexo A).
 # Si uno falla (error, 429 o dato vacío) se intenta el siguiente.
-# Los que aún no tienen adaptador (alpaca, tiingo, finnhub, fmp) se ignoran con un aviso.
+# Los que aún no tienen adaptador (alpaca, tiingo, fmp) se ignoran con un aviso.
 precios:        [yfinance, alpaca, tiingo]
 fundamentales:  [sec_edgar]          # + fmp si se contrata
-estimados:      [yfinance]           # + fmp si se contrata
-analistas:      [finnhub, yfinance]
-noticias:       [finnhub]
 macro:          [fred]
+perfil:         [finnhub]            # industria; sin perfil se usa el SIC de la SEC
+pares:          [finnhub]
+analistas:      [finnhub]            # recomendaciones y sorpresas de EPS
+eventos:        [finnhub]            # calendario de reportes
+insiders:       [finnhub]
+noticias:       [finnhub]
+# Precio objetivo, estimados, institucionales, short interest y fechas de dividendo solo
+# salen de yfinance (en Finnhub son de pago): no tienen cadena.

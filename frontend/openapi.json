@@ -699,6 +699,282 @@
         }
       }
     },
+    "/api/companies/{ticker}/peers": {
+      "get": {
+        "tags": [
+          "pares"
+        ],
+        "summary": "Pares (módulo H)",
+        "operationId": "peers_api_companies__ticker__peers_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeersOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "pares"
+        ],
+        "summary": "Lista manual de pares",
+        "operationId": "set_peers_api_companies__ticker__peers_put",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Set Peers Api Companies  Ticker  Peers Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pares"
+        ],
+        "summary": "Vuelve a los pares del proveedor",
+        "operationId": "reset_peers_api_companies__ticker__peers_delete",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare/load/{ticker}": {
+      "post": {
+        "tags": [
+          "pares"
+        ],
+        "summary": "Carga los datos de un ticker",
+        "description": "Descarga lo que falte (precios, fundamentales, industria) y guarda su snapshot.",
+        "operationId": "load_api_compare_load__ticker__post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare": {
+      "get": {
+        "tags": [
+          "pares"
+        ],
+        "summary": "Comparador libre (2–5 tickers)",
+        "operationId": "compare_api_compare_get",
+        "parameters": [
+          {
+            "name": "tickers",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Tickers separados por coma",
+              "title": "Tickers"
+            },
+            "description": "Tickers separados por coma"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare/performance": {
+      "get": {
+        "tags": [
+          "pares"
+        ],
+        "summary": "Rendimiento en base 100",
+        "operationId": "performance_api_compare_performance_get",
+        "parameters": [
+          {
+            "name": "tickers",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Tickers separados por coma",
+              "title": "Tickers"
+            },
+            "description": "Tickers separados por coma"
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "6M",
+                "1A",
+                "3A",
+                "5A"
+              ],
+              "type": "string",
+              "default": "1A",
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/data-status": {
       "get": {
         "tags": [
@@ -1546,6 +1822,30 @@
             ],
             "title": "Sic Description"
           },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry",
+            "description": "Industria del proveedor (Finnhub), en español"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector",
+            "description": "Uno de los 11 sectores SPDR (industria o SIC)"
+          },
           "filer_type": {
             "anyOf": [
               {
@@ -1648,6 +1948,8 @@
           "cik",
           "sic",
           "sic_description",
+          "industry",
+          "sector",
           "filer_type",
           "fiscal_year_end",
           "website",
@@ -1661,6 +1963,364 @@
           "warnings"
         ],
         "title": "CompanySummary"
+      },
+      "ComparableOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "peers": {
+            "type": "integer",
+            "title": "Peers",
+            "description": "Pares con múltiplo positivo"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "p25": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P25"
+          },
+          "p75": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P75"
+          },
+          "implied_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implied Price",
+            "description": "Precio si cotizara a la mediana de sus pares"
+          },
+          "implied_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implied Low"
+          },
+          "implied_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implied High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "current",
+          "peers",
+          "median",
+          "p25",
+          "p75",
+          "implied_price",
+          "implied_low",
+          "implied_high"
+        ],
+        "title": "ComparableOut"
+      },
+      "CompareGroupOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "scored": {
+            "type": "boolean",
+            "title": "Scored",
+            "description": "Entra al puntaje por categoría"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "scored"
+        ],
+        "title": "CompareGroupOut"
+      },
+      "CompareMetricOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "currency",
+              "per_share",
+              "shares",
+              "percent",
+              "multiple",
+              "ratio",
+              "days",
+              "count"
+            ],
+            "title": "Format"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "higher_is_better": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Higher Is Better",
+            "description": "None: la métrica no se califica (tamaño, beta, dividend yield)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "format",
+          "group",
+          "higher_is_better"
+        ],
+        "title": "CompareMetricOut"
+      },
+      "CompareOut": {
+        "properties": {
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tickers"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/CompareMetricOut"
+            },
+            "type": "array",
+            "title": "Metrics"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/CompareGroupOut"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CompareRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tickers",
+          "metrics",
+          "groups",
+          "rows",
+          "pending"
+        ],
+        "title": "CompareOut"
+      },
+      "CompareRowOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "stock",
+              "etf"
+            ],
+            "title": "Type"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "na": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Na"
+          },
+          "percentiles": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Percentiles",
+            "description": "0–100 dentro del grupo; 100 = el mejor (ajustado a la dirección)"
+          },
+          "scores": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Scores",
+            "description": "Promedio de los percentiles por categoría (valoración, rentabilidad…)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "type",
+          "sector",
+          "industry",
+          "as_of",
+          "values",
+          "na",
+          "percentiles",
+          "scores"
+        ],
+        "title": "CompareRowOut"
       },
       "CriterionOut": {
         "properties": {
@@ -2946,6 +3606,44 @@
         ],
         "title": "JobsOut"
       },
+      "LoadOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "ok",
+          "error",
+          "warnings"
+        ],
+        "title": "LoadOut"
+      },
       "MetricOut": {
         "properties": {
           "value": {
@@ -3102,6 +3800,237 @@
           "implied_price"
         ],
         "title": "MultipleOut"
+      },
+      "PeersIn": {
+        "properties": {
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Symbols"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbols"
+        ],
+        "title": "PeersIn"
+      },
+      "PeersOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "sector_etf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector Etf"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "proveedor",
+                  "manual"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "peers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Peers"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/CompareMetricOut"
+            },
+            "type": "array",
+            "title": "Metrics"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/CompareGroupOut"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompareRowOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CompareRowOut"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Pares con datos (sin la empresa)"
+          },
+          "median": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Median",
+            "description": "Mediana de los pares, sin la empresa"
+          },
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending",
+            "description": "Pares sin datos todavía: cargar con /compare/load"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "sector",
+          "industry",
+          "sector_etf",
+          "source",
+          "peers",
+          "metrics",
+          "groups",
+          "company",
+          "rows",
+          "median",
+          "pending",
+          "warnings"
+        ],
+        "title": "PeersOut"
+      },
+      "PerformanceOut": {
+        "properties": {
+          "range": {
+            "type": "string",
+            "enum": [
+              "6M",
+              "1A",
+              "3A",
+              "5A"
+            ],
+            "title": "Range"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceSeriesOut"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "range",
+          "dates",
+          "series",
+          "missing"
+        ],
+        "title": "PerformanceOut"
+      },
+      "PerformanceSeriesOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "values"
+        ],
+        "title": "PerformanceSeriesOut"
       },
       "PeriodOut": {
         "properties": {
@@ -5197,6 +6126,32 @@
             "type": "array",
             "title": "Multiples"
           },
+          "comparables": {
+            "items": {
+              "$ref": "#/components/schemas/ComparableOut"
+            },
+            "type": "array",
+            "title": "Comparables"
+          },
+          "comparables_peers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Comparables Peers",
+            "description": "Pares con datos en caché usados en los comparables"
+          },
+          "comparables_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparables Note"
+          },
           "graham": {
             "anyOf": [
               {
@@ -5213,7 +6168,7 @@
             },
             "type": "array",
             "title": "Ranges",
-            "description": "Múltiplos (p25–p75), Graham y 52 semanas"
+            "description": "Múltiplos históricos y de pares (p25–p75), Graham y 52 semanas"
           },
           "fcf_history": {
             "items": {
@@ -5256,6 +6211,9 @@
           "notes",
           "dcf",
           "multiples",
+          "comparables",
+          "comparables_peers",
+          "comparables_note",
           "graham",
           "ranges",
           "fcf_history",

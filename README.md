@@ -41,7 +41,8 @@ Abre `.env` con cualquier editor y completa estas variables:
 | `SEC_USER_AGENT` | **Muy recomendable** | La SEC exige identificarse con nombre y correo, ej. `Ana Pérez ana@correo.com`. Habilita la búsqueda de empresas y los estados financieros | La búsqueda no encuentra empresas y la ficha solo muestra precio, gráfica y riesgo |
 | `FRED_API_KEY` | Opcional, gratis ([pedirla](https://fred.stlouisfed.org/docs/api/api_key.html)) | Tasa libre de riesgo para Sharpe, alfa y el CAPM del DCF | Se usa 0 % en riesgo y 4 % en valoración, con un aviso en pantalla |
 | `BACKUP_COPY_DIR` | Opcional | Carpeta de Windows (ruta de WSL, ej. `/mnt/c/Users/<usuario>/Documents/S15-DATA`) donde se copia el respaldo semanal | Los respaldos quedan solo dentro de Docker |
-| `FINNHUB_API_KEY`, `ALPACA_*`, `TIINGO_API_KEY` | Todavía no | Pares, analistas, noticias y respaldo de precios (fase 2) | Nada cambia por ahora |
+| `FINNHUB_API_KEY` | Recomendable, gratis ([pedirla](https://finnhub.io/register)) | Industria de cada empresa (sector más preciso) y sus pares | El sector sale del código SIC y la pestaña Pares queda vacía |
+| `ALPACA_*`, `TIINGO_API_KEY` | Todavía no | Respaldo de precios si yfinance falla | Nada cambia por ahora |
 
 `JOBS_TIMEZONE` y `LOG_LEVEL` ya traen el valor correcto. `.env` no se sube a git.
 
@@ -144,6 +145,8 @@ Calcula un **DCF** con supuestos precargados (cada uno dice de dónde sale y se 
 
 Los supuestos se guardan como escenarios. Con `FRED_API_KEY`, la tasa libre de riesgo sale del Treasury a 10 años; sin ella se usa 4 % de referencia.
 
+Con los pares cargados, **Comparables** calcula el precio si la empresa cotizara a la mediana del P/E, EV/EBITDA y P/FCF de sus pares, y su rango entra al football field.
+
 #### Riesgo
 
 ![Rendimientos por periodo, base 100 vs SPY, drawdown, histograma con VaR y volatilidad móvil](docs/img/ficha-riesgo.png)
@@ -156,7 +159,22 @@ Responde «¿cuánto ha rendido y con cuánto riesgo?»:
 - **Volatilidad móvil** de 63 y 252 días, Sharpe y beta móviles, y mapa de calor de rendimientos mensuales.
 - Volatilidad anualizada, Sharpe, Sortino, beta, alfa de Jensen, CVaR, máximo drawdown y correlación con SPY.
 
-Las pestañas **Pares** y **Analistas e insiders** aparecen deshabilitadas: llegan con los entregables 2.5 y 2.6 (ver PLAN.md 4.4).
+#### Pares
+
+Responde «¿cómo se compara con su industria?». Los pares son los de Finnhub (misma industria) y se pueden editar.
+
+- **Tabla comparativa** por categoría (valoración, rentabilidad, crecimiento, salud, tamaño y riesgo), con la mediana de los pares. Cada celda se colorea según su posición en el grupo: azul el mejor, rojo el peor.
+- **Posición frente a sus pares:** puntaje 0–100 por categoría.
+- **Dispersión** de dos métricas a elegir (ej. EV/EBITDA contra crecimiento de ingresos), con el tamaño del punto según market cap.
+- **Rendimiento en base 100** de la empresa, sus pares y el ETF de su sector.
+
+La primera vez se descargan los datos de cada par (unos segundos cada uno) y la tabla se llena conforme llegan; después salen de la caché.
+
+La pestaña **Analistas e insiders** aparece deshabilitada: llega con el entregable 2.6 (ver PLAN.md 4.4).
+
+### Comparador
+
+En **Comparar** (`/comparar?t=AAPL,MSFT`) pones hasta 5 tickers lado a lado: las mismas métricas de la ficha, el puntaje por categoría, la dispersión y el rendimiento en base 100. Desde la pestaña Pares, «Abrir en el comparador» lleva la empresa y sus primeros pares.
 
 ### Lista de interés y screener
 
@@ -174,6 +192,7 @@ Los tickers de la lista se actualizan solos (horarios de Nueva York):
 |-----|--------|----------|
 | `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts` |
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y de SPY, tasa libre de riesgo y snapshot de la lista |
+| `analistas_eventos` | Diario, 06:00 | Industria y pares de la lista desde Finnhub (cada 7 días) |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
 
 «Actualizar ahora», en la lista, deja una solicitud que el worker toma en menos de un minuto. El historial de ejecuciones queda en la tabla `job_runs`.

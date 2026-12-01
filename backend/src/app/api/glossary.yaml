@@ -1322,18 +1322,94 @@ sections:
         keys: [operating_margin_stability]
 
       - id: sector
-        term: Sector
-        aliases: [industria, SIC, GICS]
+        term: Sector e industria
+        aliases: [industria, SIC, GICS, Finnhub]
         summary: >-
-          Uno de los 11 sectores de los ETFs SPDR (XLK, XLF, XLV…), asignado a partir del código
-          SIC de la SEC.
+          Uno de los 11 sectores de los ETFs SPDR (XLK, XLF, XLV…). Sale de la industria de
+          Finnhub y, si no la hay o mezcla sectores, del código SIC de la SEC.
         details: >-
-          El SIC clasifica por actividad, no por mercado como GICS, así que es una
-          aproximación: Alphabet (SIC 7370) queda en Tecnología y Visa (7389) en Industrial. La
-          industria es la descripción del SIC. Con Finnhub (fase 2) se podrá usar la industria
-          del proveedor.
-        na: ["la SEC no publica SIC para el ticker (ETFs y algunos emisores)"]
+          La industria de Finnhub se parece a GICS: Alphabet (Media) queda en Comunicaciones,
+          Visa (Financial Services) en Financiero y ASML (Semiconductors) en Tecnología.
+          "Retail" junta a Amazon y Walmart, que GICS separa en consumo discrecional y básico;
+          para esa y otras industrias mixtas decide el SIC, que clasifica por actividad (5331,
+          tiendas de variedades → consumo básico). Sin Finnhub, todo sale del SIC.
+        na: ["ETFs y fondos", "sin industria de Finnhub ni SIC de la SEC"]
         keys: [sector]
+
+  # --- Pares y comparador -----------------------------------------------------------------
+  - key: pares
+    label: Pares y comparador
+    where: [Ficha · Pares, Comparador, Ficha · Valoración]
+    intro: >-
+      Cada empresa contra otras de su industria, con las mismas métricas de la ficha. Los datos
+      de los pares se descargan la primera vez que se abren y luego salen de la caché.
+    entries:
+      - id: pares
+        term: Pares
+        aliases: [peers, competidores, comparables]
+        summary: >-
+          Empresas de la misma industria según Finnhub. La lista se puede editar.
+        details: >-
+          Finnhub agrupa por industria, no por tamaño, así que una empresa muy grande puede
+          tener pares mucho más chicos: el tamaño del punto en la dispersión y la columna de
+          market cap ayudan a juzgarlo. Al editar la lista queda como manual y el job semanal ya
+          no la reemplaza; "volver a los pares de Finnhub" la restablece.
+        na: ["ETFs y fondos", "Finnhub no tiene pares para el ticker"]
+        keys: [peers]
+
+      - id: percentil-pares
+        term: Percentil en el grupo
+        aliases: [percentil, ranking, posición]
+        summary: >-
+          Qué parte del grupo (la empresa y sus pares) queda peor en esa métrica: 100 = la
+          mejor, 0 = la peor.
+        formula: "(pares peores + ½ empates) / (tamaño del grupo − 1) × 100"
+        details: >-
+          Se ajusta a la dirección de cada métrica: en valoración y deuda gana el valor más bajo
+          (P/E, EV/EBITDA, deuda/capital); en márgenes, crecimiento y cobertura, el más alto. El
+          tamaño, la beta y el dividend yield no se califican.
+        reading: "Azul: entre los mejores del grupo; rojo: entre los peores."
+        na: ["sin dato", "la métrica no se califica", "solo la empresa en el grupo"]
+        keys: [peer_percentile]
+
+      - id: puntaje-categoria
+        term: Puntaje por categoría
+        aliases: [score, posición frente a pares]
+        summary: >-
+          Promedio de los percentiles de la empresa en las métricas de valoración, rentabilidad,
+          crecimiento y salud financiera.
+        reading: >-
+          Arriba de 50 está mejor que la mitad de sus pares en esa categoría. Un puntaje bajo en
+          valoración casi siempre acompaña a uno alto en rentabilidad o crecimiento: el mercado
+          paga por calidad.
+        na: ["menos de 2 métricas con dato en la categoría"]
+        keys: [category_score]
+
+      - id: comparables
+        term: Valoración por comparables
+        aliases: [múltiplos de pares, relative valuation]
+        summary: >-
+          Precio por acción si la empresa cotizara al múltiplo mediano de sus pares.
+        formula: "P/E de pares × EPS TTM · (EV/EBITDA de pares × EBITDA TTM − deuda neta) / acciones · P/FCF de pares × FCF TTM / acciones"
+        details: >-
+          Usa los múltiplos actuales de los pares con datos en caché (los que ya se abrieron en
+          la pestaña Pares). Solo cuentan los positivos y hacen falta 3 por múltiplo. El rango
+          del football field va del cuartil 25 al 75 de los pares. EV/EBITDA no aplica a
+          financieras.
+        na: ["menos de 3 pares con el múltiplo positivo", "métrica TTM de la empresa ≤ 0"]
+        keys: [comparables]
+
+      - id: rendimiento-relativo
+        term: Rendimiento en base 100
+        aliases: [rendimiento relativo, base 100, desempeño]
+        summary: >-
+          Cuánto rindió cada ticker desde el inicio del periodo, con todos arrancando en 100.
+        formula: "precio ajustado por dividendos / precio ajustado al inicio × 100"
+        details: >-
+          Rendimiento total (incluye dividendos). Desde 3 años se usan cierres semanales. Junto
+          a los pares se dibuja el ETF de su sector para ver si la empresa le gana a su
+          industria.
+        keys: [relative_performance]
 
   # --- Estados financieros ----------------------------------------------------------------
   - key: income

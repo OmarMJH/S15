@@ -78,6 +78,8 @@ class CompanySummary(BaseModel):
     cik: int | None
     sic: str | None
     sic_description: str | None
+    industry: str | None = Field(description="Industria del proveedor (Finnhub), en español")
+    sector: str | None = Field(description="Uno de los 11 sectores SPDR (industria o SIC)")
     filer_type: str | None
     fiscal_year_end: str | None
     website: str | None
@@ -333,6 +335,19 @@ class MultipleOut(BaseModel):
     implied_price: float | None = Field(description="Precio si volviera a la mediana")
 
 
+class ComparableOut(BaseModel):
+    key: str
+    label: str
+    current: float | None
+    peers: int = Field(description="Pares con múltiplo positivo")
+    median: float | None
+    p25: float | None
+    p75: float | None
+    implied_price: float | None = Field(description="Precio si cotizara a la mediana de sus pares")
+    implied_low: float | None
+    implied_high: float | None
+
+
 class GrahamOut(BaseModel):
     value: MetricOut
     eps: float | None
@@ -363,8 +378,15 @@ class ValuationOut(BaseModel):
     notes: dict[str, str] = Field(description="Origen de cada supuesto precargado")
     dcf: DcfOut | None
     multiples: list[MultipleOut]
+    comparables: list[ComparableOut]
+    comparables_peers: list[str] = Field(
+        description="Pares con datos en caché usados en los comparables"
+    )
+    comparables_note: str | None
     graham: GrahamOut | None
-    ranges: list[RangeOut] = Field(description="Múltiplos (p25–p75), Graham y 52 semanas")
+    ranges: list[RangeOut] = Field(
+        description="Múltiplos históricos y de pares (p25–p75), Graham y 52 semanas"
+    )
     fcf_history: list[FcfPoint]
     sources: list[SourceInfo]
     warnings: list[str]
@@ -688,3 +710,86 @@ class GlossarySectionOut(BaseModel):
 
 class GlossaryOut(BaseModel):
     sections: list[GlossarySectionOut]
+
+
+# --- Pares y comparador (2.5) -------------------------------------------------------------
+
+
+class CompareMetricOut(BaseModel):
+    key: str
+    label: str
+    format: Format
+    group: str
+    higher_is_better: bool | None = Field(
+        description="None: la métrica no se califica (tamaño, beta, dividend yield)"
+    )
+
+
+class CompareGroupOut(BaseModel):
+    key: str
+    label: str
+    scored: bool = Field(description="Entra al puntaje por categoría")
+
+
+class CompareRowOut(BaseModel):
+    ticker: str
+    name: str | None
+    type: Literal["stock", "etf"]
+    sector: str | None
+    industry: str | None
+    as_of: date | None
+    values: dict[str, float | None]
+    na: dict[str, str]
+    percentiles: dict[str, float | None] = Field(
+        description="0–100 dentro del grupo; 100 = el mejor (ajustado a la dirección)"
+    )
+    scores: dict[str, float | None] = Field(
+        description="Promedio de los percentiles por categoría (valoración, rentabilidad…)"
+    )
+
+
+class PeersOut(BaseModel):
+    ticker: str
+    sector: str | None
+    industry: str | None
+    sector_etf: str | None
+    source: Literal["proveedor", "manual"] | None
+    peers: list[str]
+    metrics: list[CompareMetricOut]
+    groups: list[CompareGroupOut]
+    company: CompareRowOut | None
+    rows: list[CompareRowOut] = Field(description="Pares con datos (sin la empresa)")
+    median: dict[str, float | None] = Field(description="Mediana de los pares, sin la empresa")
+    pending: list[str] = Field(description="Pares sin datos todavía: cargar con /compare/load")
+    warnings: list[str]
+
+
+class PeersIn(BaseModel):
+    symbols: list[str] = Field(max_length=12)
+
+
+class CompareOut(BaseModel):
+    tickers: list[str]
+    metrics: list[CompareMetricOut]
+    groups: list[CompareGroupOut]
+    rows: list[CompareRowOut]
+    pending: list[str]
+
+
+class LoadOut(BaseModel):
+    ticker: str
+    ok: bool
+    error: str | None
+    warnings: list[str]
+
+
+class PerformanceSeriesOut(BaseModel):
+    ticker: str
+    values: list[float | None]
+
+
+class PerformanceOut(BaseModel):
+    range: Literal["6M", "1A", "3A", "5A"]
+    dates: list[date]
+    series: list[PerformanceSeriesOut]
+    missing: list[str]

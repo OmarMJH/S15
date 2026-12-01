@@ -56,9 +56,11 @@ from app.api.schemas import (
     Zone,
 )
 from app.db.models import CompanyProfile, Instrument, Score
+from app.normalization.sectors import industry_label, sector_for
 from app.services import company_data as cd
 from app.services import freshness
 from app.services.macro import RISK_FREE_SHORT
+from app.services.peers import ensure_profile
 from app.services.ratios import current_ratios, dps_ttm, valuation_history
 from app.services.readers import (
     FinancialTable,
@@ -158,6 +160,7 @@ def summary(
     warnings = _ensure_prices(session, providers, inst, now)
     status = cd.ensure_fundamentals(session, providers, inst, now)
     warnings += status.warnings
+    warnings += ensure_profile(session, providers, inst, now)
     prices = load_prices(session, inst.id)
     bench = (
         _benchmark_prices(session, providers, cd.BENCHMARK, now, warnings)
@@ -220,6 +223,8 @@ def summary(
         cik=inst.cik,
         sic=profile.sic if profile else None,
         sic_description=profile.sic_description if profile else None,
+        industry=industry_label(profile.industry) if profile else None,
+        sector=sector_for(profile.industry, profile.sic) if profile else None,
         filer_type=profile.filer_type if profile else None,
         fiscal_year_end=profile.fiscal_year_end if profile else None,
         website=profile.website if profile else None,

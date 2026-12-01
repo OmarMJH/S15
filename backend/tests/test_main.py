@@ -61,3 +61,21 @@ def test_formato_json_incluye_campos_extra() -> None:
     assert payload["msg"] == "hola mundo"
     assert payload["level"] == "INFO"
     assert payload["ticker"] == "AAPL"
+
+
+def test_el_cliente_http_no_registra_urls_con_keys(capsys: pytest.CaptureFixture[str]) -> None:
+    from app.core.logging import QUIET_LOGGERS, configure_logging
+
+    root = logging.getLogger()
+    saved = (root.handlers[:], root.level, {n: logging.getLogger(n).level for n in QUIET_LOGGERS})
+    try:
+        configure_logging("INFO", json_output=False)
+        logging.getLogger("httpx2").info("HTTP Request: GET https://x?token=SECRETO")
+        logging.getLogger("httpx2").warning("reintento")
+        out = capsys.readouterr().out
+    finally:
+        root.handlers[:], root.level = saved[0], saved[1]
+        for name, level in saved[2].items():
+            logging.getLogger(name).setLevel(level)
+    assert "SECRETO" not in out
+    assert "reintento" in out

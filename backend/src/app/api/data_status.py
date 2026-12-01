@@ -16,7 +16,7 @@ PROVIDERS = [
     ("yfinance", "sin límite publicado (1 petición cada ~1.5 s)", True),
     ("sec_edgar", "10/s (se usan 5/s)", True),
     ("fred", "120/min (se usa 1/s)", True),
-    ("finnhub", "60/min", False),
+    ("finnhub", "60/min (se usan ~48/min)", True),
     ("alpaca", "200/min", False),
     ("tiingo", "50/hora, 1 000/día", False),
 ]
@@ -48,12 +48,16 @@ def data_status(session: SessionDep, settings: SettingsDep, now: NowDep) -> Data
             bool(settings.fred_api_key),
             None if settings.fred_api_key else "falta FRED_API_KEY",
         ),
+        "finnhub": (
+            bool(settings.finnhub_api_key),
+            None if settings.finnhub_api_key else "falta FINNHUB_API_KEY",
+        ),
     }
     providers = []
     for name, limit, implemented in PROVIDERS:
         ok, note = configured.get(name, (False, None))
         if not implemented:
-            note = "adaptador pendiente (fase 2 o respaldo)"
+            note = "adaptador pendiente (respaldo de precios)"
         calls, errors, last = usage.get(name, (0, 0, None))
         providers.append(
             ProviderStatus(

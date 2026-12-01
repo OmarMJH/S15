@@ -598,11 +598,16 @@ def _period_rows(
 # --- Conceptos derivados -----------------------------------------------------------------
 
 
+DEBT_CONCEPTS = ("long_term_debt", "short_term_debt", "debt_total_reported")
+
+
 def _derive(rows: list[FinancialRow]) -> list[FinancialRow]:
     """Agrega conceptos derivados por periodo cuando la empresa no los reporta."""
     groups: dict[tuple[str, date], dict[str, FinancialRow]] = defaultdict(dict)
     for row in rows:
         groups[(row.period_type, row.period_end)][row.concept] = row
+    # Empresas que nunca reportaron deuda (ALAB, MPWR): su deuda es 0, no "sin dato".
+    debt_free = not any(row.concept in DEBT_CONCEPTS for row in rows)
 
     derived: list[FinancialRow] = []
     for group in groups.values():
@@ -672,6 +677,8 @@ def _derive(rows: list[FinancialRow]) -> list[FinancialRow]:
             )
         elif reported := g("debt_total_reported"):
             make("total_debt", reported.value, [reported], reported.source_tag or "debt_total")
+        elif debt_free and (assets := g("total_assets")):
+            make("total_debt", 0.0, [assets], "sin_deuda_reportada")
         if (
             "diluted_shares" not in group
             and (basic := g("basic_shares"))

@@ -1,4 +1,4 @@
-import { BarChart, HeatmapChart, LineChart, TreemapChart } from 'echarts/charts'
+import { BarChart, HeatmapChart, LineChart, ScatterChart, TreemapChart } from 'echarts/charts'
 import {
   DataZoomComponent,
   GridComponent,
@@ -17,6 +17,7 @@ import type { ChartOption } from './options'
 echarts.use([
   LineChart,
   BarChart,
+  ScatterChart,
   HeatmapChart,
   TreemapChart,
   GridComponent,

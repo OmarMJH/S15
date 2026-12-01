@@ -21,7 +21,7 @@ from app.analytics import risk, technical
 from app.analytics.ratios import Metric, return_on_capital, stability
 from app.db.models import CompanyProfile, Instrument, MetricsSnapshot
 from app.db.upsert import upsert
-from app.normalization.sectors import sector_for_sic
+from app.normalization.sectors import industry_label, sector_for
 from app.services import company_data as cd
 from app.services.fundamentals import FOREIGN_FILERS, renormalize_if_stale
 from app.services.macro import RISK_FREE_SHORT
@@ -42,7 +42,7 @@ from app.services.scores import (
 )
 
 # Sube cuando cambia el contenido: la API recalcula al vuelo las fotos de una versión anterior.
-SNAPSHOT_VERSION = 3
+SNAPSHOT_VERSION = 4
 # Sesiones desde el cruce de la SMA 50 sobre la SMA 200 para considerarlo reciente.
 RECENT_CROSS_SESSIONS = 20
 RETURN_PERIODS = {
@@ -245,8 +245,10 @@ def compute_snapshot(
     return {
         "version": SNAPSHOT_VERSION,
         "as_of": last_ts.date().isoformat(),
-        "sector": sector_for_sic(profile.sic if profile else None),
-        "industry": profile.sic_description if profile else None,
+        "sector": sector_for(profile.industry, profile.sic) if profile else None,
+        "industry": (industry_label(profile.industry) or profile.sic_description)
+        if profile
+        else None,
         "fundamentals_period_end": period_end.isoformat() if period_end else None,
         "altman_zone": zone,
         "values": {k: _num(v) for k, v in values.items()},

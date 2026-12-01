@@ -6,7 +6,7 @@ Agregar un proveedor = escribir su adaptador + registrarlo en `_FACTORIES` + agr
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -16,12 +16,19 @@ import yaml
 
 from app.core.config import Settings, get_settings
 from app.providers.base import NamedProvider, ProviderChain, Recorder
+from app.providers.finnhub import FinnhubProvider
 from app.providers.fred import FredProvider
 from app.providers.schemas import (
     CompanyFacts,
     CompanySubmissions,
+    EarningsEventIn,
+    EarningsSurpriseIn,
+    InsiderTransactionIn,
     MacroSeriesData,
+    NewsIn,
     PriceHistory,
+    ProfileIn,
+    RecommendationIn,
     TickerEntry,
 )
 from app.providers.sec_edgar import SecEdgarProvider
@@ -50,11 +57,58 @@ class MacroProvider(NamedProvider, Protocol):
     def get_series(self, series_id: str, start: date | None = None) -> MacroSeriesData: ...
 
 
+class ProfileProvider(NamedProvider, Protocol):
+    def get_profile(self, symbol: str, *, instrument_id: int | None = None) -> ProfileIn: ...
+
+
+class PeersProvider(NamedProvider, Protocol):
+    def get_peers(self, symbol: str, *, instrument_id: int | None = None) -> list[str]: ...
+
+
+class AnalystProvider(NamedProvider, Protocol):
+    def get_recommendations(
+        self, symbol: str, *, instrument_id: int | None = None
+    ) -> list[RecommendationIn]: ...
+    def get_earnings_surprises(
+        self, symbol: str, *, instrument_id: int | None = None
+    ) -> list[EarningsSurpriseIn]: ...
+
+
+class EventsProvider(NamedProvider, Protocol):
+    def get_earnings_calendar(
+        self, symbol: str, start: date, end: date, *, instrument_id: int | None = None
+    ) -> list[EarningsEventIn]: ...
+
+
+class InsiderProvider(NamedProvider, Protocol):
+    def get_insider_transactions(
+        self, symbol: str, since: date, *, instrument_id: int | None = None
+    ) -> list[InsiderTransactionIn]: ...
+
+
+class NewsProvider(NamedProvider, Protocol):
+    def get_company_news(
+        self, symbol: str, start: date, end: date, *, instrument_id: int | None = None
+    ) -> list[NewsIn]: ...
+
+
+def _empty[P: NamedProvider](dataset: str) -> Callable[[], ProviderChain[P]]:
+    return lambda: ProviderChain(dataset, [])
+
+
 @dataclass(frozen=True)
 class Providers:
     prices: ProviderChain[PriceProvider]
     fundamentals: ProviderChain[FundamentalsProvider]
     macro: ProviderChain[MacroProvider]
+    # Fase 2 (Finnhub y yfinance). Vacías por omisión: sin proveedor responden
+    # "sin proveedores configurados" y la app sigue con lo demás.
+    profile: ProviderChain[ProfileProvider] = field(default_factory=_empty("perfil"))
+    peers: ProviderChain[PeersProvider] = field(default_factory=_empty("pares"))
+    analysts: ProviderChain[AnalystProvider] = field(default_factory=_empty("analistas"))
+    events: ProviderChain[EventsProvider] = field(default_factory=_empty("eventos"))
+    insiders: ProviderChain[InsiderProvider] = field(default_factory=_empty("insiders"))
+    news: ProviderChain[NewsProvider] = field(default_factory=_empty("noticias"))
 
 
 def load_priorities(path: Path | None = None) -> dict[str, list[str]]:
@@ -71,6 +125,7 @@ def _factories(settings: Settings, recorder: Recorder) -> dict[str, Callable[[],
             user_agent=settings.sec_user_agent, recorder=recorder
         ),
         "fred": lambda: FredProvider(api_key=settings.fred_api_key, recorder=recorder),
+        "finnhub": lambda: FinnhubProvider(api_key=settings.finnhub_api_key, recorder=recorder),
     }
 
 
@@ -109,6 +164,12 @@ def build_providers(
         prices=ProviderChain("precios", chain("precios")),
         fundamentals=ProviderChain("fundamentales", chain("fundamentales")),
         macro=ProviderChain("macro", chain("macro")),
+        profile=ProviderChain("perfil", chain("perfil")),
+        peers=ProviderChain("pares", chain("pares")),
+        analysts=ProviderChain("analistas", chain("analistas")),
+        events=ProviderChain("eventos", chain("eventos")),
+        insiders=ProviderChain("insiders", chain("insiders")),
+        news=ProviderChain("noticias", chain("noticias")),
     )
 
 

@@ -109,8 +109,10 @@ export function SummaryTab() {
       </Card>
       <Card title="Empresa">
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <Item label="Industria" value={s.industry} />
+          <Item label="Sector" value={s.sector} />
           <Item
-            label="Industria (SIC)"
+            label="Actividad (SIC de la SEC)"
             value={s.sic_description ? `${s.sic_description} (${s.sic ?? ''})` : null}
           />
           <Item label="CIK" value={s.cik != null ? String(s.cik) : null} />
@@ -133,8 +135,9 @@ export function SummaryTab() {
           />
         </dl>
         <p className="mt-3 text-xs text-ink-muted">
-          Descripción, sede y empleados llegan con el proveedor de perfiles (Finnhub, fase 2).
-          Próximos eventos: fase 2.
+          La industria es la de Finnhub; el sector (uno de los 11 de los ETFs SPDR) sale de ella o,
+          si no la hay, del SIC.
+          <GlossaryLink metric="sector" />
         </p>
       </Card>
       <Sources sources={s.sources} />

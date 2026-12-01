@@ -1,14 +1,18 @@
-"""Sector aproximado a partir del código SIC de la SEC.
+"""Sector de una empresa: industria de Finnhub o, si no la hay o es ambigua, código SIC.
 
-La SEC solo publica el SIC (ej. 3571, "Electronic Computers"); el screener y el treemap agrupan
-por sector (PLAN.md 1.11). Este mapa lleva cada rango SIC a uno de los 11 sectores de los ETFs
-SPDR (PLAN.md 1.2). Es una aproximación: el SIC clasifica por actividad y GICS por mercado, así
-que algunas empresas caen en otro sector que el habitual (ej. Alphabet, SIC 7370, queda en
-Tecnología y no en Comunicaciones; Visa, SIC 7389, en Industrial). Con Finnhub (fase 2.5) se
-puede usar la industria del proveedor.
+El screener, el treemap y la comparación con el ETF sectorial agrupan por los 11 sectores de los
+ETFs SPDR (PLAN.md 1.2 y 1.11).
 
-Los rangos se revisan en orden: el primero que contiene el SIC gana, así que los específicos van
-antes que los generales.
+1. **Industria de Finnhub** (`finnhubIndustry`, entrada 2.5): se parece a GICS, así que Alphabet
+   (Media) queda en Comunicaciones, Visa (Financial Services) en Financiero y ASML
+   (Semiconductors) en Tecnología. Algunas industrias mezclan sectores: "Retail" junta a Amazon
+   (consumo discrecional) con Walmart y Costco (consumo básico). Para esas se usa el SIC.
+2. **SIC de la SEC** (ej. 3571, "Electronic Computers"): cada rango va a un sector. Es una
+   aproximación (el SIC clasifica por actividad y GICS por mercado): Alphabet (7370) cae en
+   Tecnología y Visa (7389) en Industrial.
+
+Los rangos SIC se revisan en orden: el primero que contiene el SIC gana, así que los específicos
+van antes que los generales.
 """
 
 from typing import Final
@@ -124,3 +128,70 @@ def sector_for_sic(sic: str | None) -> str | None:
         if low <= code <= high:
             return sector
     return None
+
+
+# Industria de Finnhub → (nombre en español, sector). Sector `None` = industria que mezcla
+# sectores: decide el SIC. Muestra de 90 empresas en el spike 0.5 (PLAN.md Anexo A).
+FINNHUB_INDUSTRIES: Final[dict[str, tuple[str, str | None]]] = {
+    "Aerospace & Defense": ("Aeroespacial y defensa", INDUSTRIAL),
+    "Airlines": ("Aerolíneas", INDUSTRIAL),
+    "Auto Components": ("Autopartes", DISCRECIONAL),
+    "Automobiles": ("Automotriz", DISCRECIONAL),
+    "Banking": ("Banca", FINANCIERO),
+    "Beverages": ("Bebidas", BASICO),
+    "Biotechnology": ("Biotecnología", SALUD),
+    "Building": ("Construcción y productos para construcción", None),
+    "Chemicals": ("Químicos", MATERIALES),
+    "Commercial Services & Supplies": ("Servicios comerciales", INDUSTRIAL),
+    "Communications": ("Equipo de comunicaciones", TECNOLOGIA),
+    "Construction": ("Construcción e ingeniería", INDUSTRIAL),
+    "Consumer products": ("Productos de consumo", None),
+    "Distributors": ("Distribuidores", DISCRECIONAL),
+    "Diversified Consumer Services": ("Servicios al consumidor", DISCRECIONAL),
+    "Electrical Equipment": ("Equipo eléctrico", INDUSTRIAL),
+    "Energy": ("Energía", ENERGIA),
+    "Financial Services": ("Servicios financieros", FINANCIERO),
+    "Food Products": ("Alimentos", BASICO),
+    "Health Care": ("Servicios y equipo de salud", SALUD),
+    "Hotels, Restaurants & Leisure": ("Hoteles, restaurantes y ocio", DISCRECIONAL),
+    "Industrial Conglomerates": ("Conglomerados industriales", INDUSTRIAL),
+    "Insurance": ("Seguros", FINANCIERO),
+    "Leisure Products": ("Productos de ocio", DISCRECIONAL),
+    "Life Sciences Tools & Services": ("Herramientas para ciencias de la vida", SALUD),
+    "Logistics & Transportation": ("Logística y transporte", INDUSTRIAL),
+    "Machinery": ("Maquinaria", INDUSTRIAL),
+    "Marine": ("Transporte marítimo", INDUSTRIAL),
+    "Media": ("Medios e internet", COMUNICACIONES),
+    "Metals & Mining": ("Metales y minería", MATERIALES),
+    "Packaging": ("Envases", MATERIALES),
+    "Paper & Forest": ("Papel y productos forestales", MATERIALES),
+    "Pharmaceuticals": ("Farmacéuticas", SALUD),
+    "Professional Services": ("Servicios profesionales", INDUSTRIAL),
+    "Real Estate": ("Bienes raíces", BIENES_RAICES),
+    "Retail": ("Comercio minorista", None),
+    "Road & Rail": ("Transporte terrestre", INDUSTRIAL),
+    "Semiconductors": ("Semiconductores", TECNOLOGIA),
+    "Technology": ("Tecnología", TECNOLOGIA),
+    "Telecommunication": ("Telecomunicaciones", COMUNICACIONES),
+    "Textiles, Apparel & Luxury Goods": ("Ropa, calzado y lujo", DISCRECIONAL),
+    "Tobacco": ("Tabaco", BASICO),
+    "Trading Companies & Distributors": ("Distribuidores industriales", INDUSTRIAL),
+    "Transportation Infrastructure": ("Infraestructura de transporte", INDUSTRIAL),
+    "Utilities": ("Servicios públicos", SERVICIOS_PUBLICOS),
+}
+
+
+def industry_label(industry: str | None) -> str | None:
+    """Nombre en español de la industria de Finnhub (o el original si no está en el mapa)."""
+    if not industry or industry == "N/A":
+        return None
+    known = FINNHUB_INDUSTRIES.get(industry)
+    return known[0] if known else industry
+
+
+def sector_for(industry: str | None, sic: str | None) -> str | None:
+    """Sector por la industria de Finnhub; si no la hay o es ambigua, por el SIC."""
+    known = FINNHUB_INDUSTRIES.get(industry or "")
+    if known is not None and known[1] is not None:
+        return known[1]
+    return sector_for_sic(sic)
