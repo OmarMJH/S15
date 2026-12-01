@@ -386,13 +386,15 @@ Supuestos:
 | Análisis | Datos | Fuente candidata | Visualización |
 |----------|-------|------------------|---------------|
 | Recomendaciones de analistas (strong buy → strong sell) | Conteos mensuales | Finnhub | Barras apiladas por mes |
-| Precio objetivo | Mín / promedio / máx vs. precio actual | yfinance / Finnhub / FMP | Barra de rango con marcador del precio |
-| Sorpresas de EPS | Real vs. estimado, últimos 4–8 trimestres | Finnhub | Puntos real vs. estimado + % de sorpresa |
-| Estimados | EPS e ingresos del próximo trimestre y año, revisiones | yfinance / FMP *(puede requerir plan de pago)* | Tabla + tendencia de revisiones |
-| Insiders (Formulario 4) | Fecha, persona, cargo, tipo, acciones, precio, valor | SEC / Finnhub | Tabla + barras de compra/venta neta por mes + marcadores en la gráfica de precio |
-| Institucionales (13F) | % en manos institucionales, principales tenedores (trimestral, ~45 días de rezago) | SEC / yfinance | KPI + tabla de top holders con su cambio trimestral |
-| Short interest | % del float, días para cubrir (FINRA, quincenal) | yfinance / FINRA | KPI + línea histórica |
+| Precio objetivo | Mín / promedio / máx vs. precio actual | yfinance (en Finnhub es de pago) | Barra de rango con marcador del precio |
+| Sorpresas de EPS | Real vs. estimado, últimos 4–8 trimestres | Finnhub (da 4; la historia se acumula) | Puntos real vs. estimado + % de sorpresa |
+| Estimados | EPS e ingresos del próximo trimestre y año, revisiones | yfinance (en Finnhub es de pago) | Tabla + tendencia de revisiones |
+| Insiders (Formulario 4) | Fecha, persona, cargo, tipo, acciones, precio, valor | Finnhub | Tabla + barras de compra/venta neta por mes + marcadores en la gráfica de precio |
+| Institucionales (13F) | % en manos institucionales, principales tenedores (trimestral, ~45 días de rezago) | yfinance (en Finnhub es de pago) | KPI + tabla de top holders con su cambio trimestral |
+| Short interest | % del float, días para cubrir (FINRA, quincenal) | yfinance (en Finnhub es de pago) | KPI + línea histórica |
 | Noticias | Titular, fuente, fecha, enlace | Finnhub | Lista cronológica (sentimiento con NLP en fase 3) |
+
+Fuentes confirmadas en el spike 0.5 (Anexo A).
 
 ---
 
@@ -935,8 +937,8 @@ diluted_shares:
 
 | Fuente | Endpoints / métodos | Notas |
 |--------|---------------------|-------|
-| Finnhub | `/stock/profile2`, `/stock/peers`, `/stock/recommendation`, `/stock/earnings`, `/calendar/earnings`, `/stock/insider-transactions`, `/company-news` | El calendario es una sola llamada por rango de fechas para todos los tickers. Qué entra en el plan gratis se confirma en el spike 0.5 |
-| yfinance | Historial de precios, acciones corporativas, precio objetivo, estimados, institucionales, short interest | Ritmo conservador de peticiones |
+| Finnhub | `/stock/profile2`, `/stock/peers`, `/stock/recommendation`, `/stock/earnings`, `/calendar/earnings`, `/stock/insider-transactions`, `/company-news` | Todos en el plan gratuito (spike 0.5). El calendario se pide por ticker: la consulta de todo el mercado se corta en 1,500 eventos |
+| yfinance | Historial de precios, acciones corporativas, tipo de instrumento, precio objetivo, estimados y revisiones, institucionales, short interest, fechas de dividendo | Ritmo conservador de peticiones. Precio objetivo, estimados, institucionales y short interest son de pago en Finnhub |
 | FRED | `series/observations` | Carga inicial completa; después, incremental desde la última fecha guardada |
 
 ### 3.7 Política de frescura
@@ -958,7 +960,7 @@ diluted_shares:
 |-----------|-----------------|--------|-------------|--------|
 | yfinance | ~115 (100 + 15 benchmarks) | No publicado | 1 cada 1–2 s | 2–4 min |
 | SEC | 100 `submissions` + `companyfacts` solo con filing nuevo (0–30 al día, más en temporada de reportes) | 10/s | 5/s | < 1 min |
-| Finnhub | ~400 (4 endpoints × 100) + 1 calendario | 60/min | 50/min | ~8 min |
+| Finnhub | ~500 (recomendaciones, sorpresas, calendario, insiders y noticias × 100) + perfil y pares una vez por semana | 60/min | 50/min | ~10 min |
 | FRED | ~20 series | 120/min | 60/min | Segundos |
 
 Total: unos 10–15 minutos por día. La primera consulta de un ticker nuevo usa ~6–10 llamadas y tarda entre 5 y 15 segundos.
@@ -1014,12 +1016,12 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 - Las cifras de la muestra de validación (5.3) cuadran dentro de las tolerancias (5.4).
 - La primera carga de un ticker nuevo tarda menos de 15 s y la carga con caché menos de 1 s.
 
-### 4.3.1 Estado de las fases 0 y 1 (2026-11-27)
+### 4.3.1 Estado de las fases 0 y 1 (2026-12-01)
 
 | # | Estado | Notas |
 |---|--------|-------|
 | 0.1–0.4 | Hecho | CI en verde en cada push (backend, frontend e imagen Docker). Dependabot mensual sin saltos de versión de Python, Node ni TypeScript. |
-| 0.5 | Pendiente | Requiere obtener las API keys (FRED, Finnhub, Alpaca o Tiingo). yfinance ya se probó con datos reales. |
+| 0.5 | Hecho (2026-12-01) | Probados con las keys reales FRED, Finnhub (plan gratuito) y yfinance; la cobertura confirmada reemplaza al Anexo A. Alpaca y Tiingo quedan sin probar (sin key; son solo respaldo de precios). El script `backend/scripts/provider_coverage.py` repite la prueba en la revisión trimestral (6.8). |
 | 0.6 | Hecho (2026-11-26) | Corrió sobre la muestra real (5.3). Ingresos, utilidad neta, FCF y activos se reconstruyen en todas las empresas con 10-K; las excepciones están documentadas en 3.5. Las trampas nuevas que aparecieron están en 3.5. Las cifras quedaron como prueba de regresión con fixtures reales. Revisadas a mano contra los 10-K el 2026-11-27: cuadran exactas ([`docs/validacion-muestra.md`](docs/validacion-muestra.md)). |
 | 1.1–1.5 | Hecho | 297 pruebas del backend al cerrar la fase 1 (410 con 2.1–2.4, 95 % de cobertura). Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
@@ -1033,7 +1035,7 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 
 La restauración de un respaldo (6.5) también se probó: el dump del 2026-11-27 se restauró en una base temporal y coincidió el conteo de filas de las 16 tablas.
 
-Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, la tasa libre de riesgo se toma como 0 y la ficha lo avisa. Finnhub se necesita desde la 2.5, y FRED para el dashboard macro (2.7).
+La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 
 **Decisiones de implementación de la fase 1:**
 - La API vive bajo `/api` y es síncrona (FastAPI corre los endpoints en un pool de hilos); para un solo usuario no hace falta código asíncrono.
@@ -1337,20 +1339,42 @@ Sin preguntas abiertas en esta sección.
 
 ---
 
-## Anexo A — Fuentes de datos (investigación del 2026-11-20)
+## Anexo A — Cobertura confirmada de las fuentes (spike 0.5, 2026-12-01)
 
-| Fuente | Uso en el proyecto | Límite del plan gratuito |
-|--------|--------------------|--------------------------|
-| **SEC EDGAR** (`data.sec.gov`) | Estados financieros, acciones, perfil, filings, insiders, 13F | Sin API key; 10 peticiones/s; `User-Agent` con contacto obligatorio; bulk `companyfacts.zip` y `submissions.zip` regenerados cada noche |
-| **yfinance** (no oficial) | Precios, dividendos, splits, precios objetivo, short interest | Sin límites publicados; errores 429 frecuentes; puede romperse |
-| **Financial Modeling Prep** | Respaldo de fundamentales y ratios | 250 peticiones/día, 500 MB cada 30 días, datos EOD, 5 años |
-| **Finnhub** | Analistas, sorpresas, calendario, insiders, noticias, pares | 60 peticiones/min, principalmente EUA |
-| **Alpaca** | Respaldo de precios (feed IEX) | 200 peticiones/min, historia desde 2016, sin los últimos 15 min |
-| **Tiingo** | Respaldo de precios EOD | 50/hora, 1,000/día, 1 GB/mes |
-| **FRED** | Macro y tasa libre de riesgo | 120 peticiones/min con API key gratuita |
-| **Alpha Vantage** | Respaldo de noticias e indicadores | 25 peticiones/día |
+Probado con las keys reales y `backend/scripts/provider_coverage.py` sobre AAPL, ASML (20-F), JPM (banco) e IAU (ETF).
 
-Los límites cambian con frecuencia; hay que verificarlos en la página oficial antes de implementar.
+| Dato | Fuente | Plan gratuito | Notas |
+|------|--------|---------------|-------|
+| Precios, dividendos, splits, tipo de instrumento | yfinance (historial) | Sí | `instrumentType` distingue acción, ETF y fondo |
+| Estados financieros, perfil SEC, filings | SEC EDGAR | Sí | Sin key; `User-Agent` con contacto |
+| Industria, país, fecha de IPO | Finnhub `/stock/profile2` | Sí | Vacío para ETFs |
+| Pares | Finnhub `/stock/peers` | Sí | ~10 de la misma industria; incluye al propio ticker |
+| Recomendaciones mensuales | Finnhub `/stock/recommendation` | Sí | Últimos 4 meses |
+| Sorpresas de EPS | Finnhub `/stock/earnings` | Sí | Solo los últimos 4 trimestres (`limit` no amplía) |
+| Calendario de reportes | Finnhub `/calendar/earnings` | Sí | Por ticker; sin `symbol` se corta en 1,500 eventos. Historia de ~1 mes |
+| Insiders (Formulario 4) | Finnhub `/stock/insider-transactions` | Sí | Sin cargo de la persona; 0 para emisores 20-F |
+| Noticias | Finnhub `/company-news` | Sí | ~250 por mes para AAPL |
+| Métricas básicas, estados "as reported" | Finnhub `/stock/metric`, `/stock/financials-reported` | Sí | No se usan: la SEC ya da lo mismo. Sin datos para ASML (20-F) |
+| Precio objetivo | yfinance (`analyst_price_targets`) | Sí | En Finnhub `/stock/price-target` es de pago (403) |
+| Estimados y revisiones | yfinance (`earnings_estimate`, `revenue_estimate`, `eps_trend`, `eps_revisions`) | Sí | En Finnhub es de pago (403) |
+| Institucionales | yfinance (`institutional_holders`, `major_holders`) | Sí | Top 10; en Finnhub es de pago |
+| Short interest | yfinance (`info`: `sharesShort`, `shortPercentOfFloat`, `shortRatio`) | Sí | Solo el último dato: la historia se acumula; en Finnhub es de pago |
+| Fechas de dividendo | yfinance (`calendar`) | Sí | En Finnhub `/stock/dividend` es de pago |
+| Macro (18 series de 1.14 y `DTB3`) | FRED | Sí | `BAMLH0A0HYM2` solo trae los últimos 3 años (licencia de ICE) |
+| Respaldo de precios | Alpaca / Tiingo | — | Sin key; no se probaron |
+| Perfil de ETF, upgrades/downgrades | Finnhub | No | 403 en el plan gratuito; no se usan |
+
+Límites publicados (revisar en la página oficial antes de cambiar algo):
+
+| Fuente | Límite del plan gratuito |
+|--------|--------------------------|
+| SEC EDGAR | 10 peticiones/s; `User-Agent` con contacto obligatorio |
+| yfinance (no oficial) | Sin límites publicados; errores 429 frecuentes; puede romperse |
+| Finnhub | 60 peticiones/min (30/s), principalmente EUA |
+| FRED | 120 peticiones/min |
+| Alpaca | 200 peticiones/min, historia desde 2016, feed IEX |
+| Tiingo | 50/hora, 1,000/día |
+| Financial Modeling Prep | 250 peticiones/día (respaldo de pago opcional) |
 
 ## Referencias
 
