@@ -1,4 +1,8 @@
-"""Carga de series macro (PLAN.md 3.6): inicial completa, luego incremental."""
+"""Carga de series macro (PLAN.md 3.6): inicial completa, luego incremental.
+
+La carga incremental vuelve a pedir los últimos 90 días: FRED revisa el PIB, el CPI o el
+desempleo de meses anteriores, y el upsert reemplaza los valores revisados.
+"""
 
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -15,6 +19,7 @@ from app.services import freshness
 # Tasas libres de riesgo de PLAN.md 1.2.
 RISK_FREE_SHORT = "DTB3"  # Sharpe y Sortino
 RISK_FREE_LONG = "DGS10"  # CAPM y DCF
+REVISION_WINDOW = timedelta(days=90)
 
 
 @dataclass
@@ -35,7 +40,7 @@ def refresh_series(
 ) -> MacroRefresh:
     dataset = f"macro:{series_id}"
     last = last_observation_date(session, series_id)
-    start = last + timedelta(days=1) if last else None
+    start = last - REVISION_WINDOW if last else None
     try:
         result = chain.run(lambda p: p.get_series(series_id, start))
     except AllProvidersFailed as exc:

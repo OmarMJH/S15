@@ -2,8 +2,8 @@
 
 - `filings` (diario, 07:00): revisa en la SEC si hay 10-Q/10-K nuevos de la lista de interés.
   `companyfacts` solo se descarga si hay filing nuevo.
-- `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista y del benchmark, tasas libres
-  de riesgo (DTB3 y DGS10) y snapshot de la lista.
+- `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista, de los índices y de los 11
+  ETFs sectoriales, las series de FRED del dashboard (incluidas DTB3 y DGS10) y el snapshot.
 - `analistas_eventos` (diario, 06:00): industria y pares (cada 7 días), recomendaciones,
   sorpresas, calendario, insiders y noticias (Finnhub), precio objetivo, estimados y short
   interest (yfinance) e institucionales (semanal).
@@ -28,7 +28,8 @@ from app.services import company_data as cd
 from app.services import events
 from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
-from app.services.macro import RISK_FREE_LONG, RISK_FREE_SHORT, refresh_series
+from app.services.macro import refresh_series
+from app.services.market import ALL_SERIES, MARKET_SYMBOLS
 from app.services.peers import refresh_watchlist_item
 from app.services.refresh import classify
 from app.services.retention import cleanup
@@ -39,9 +40,10 @@ from app.worker.schedule import Daily, TradingDays, Weekly
 
 
 def daily_symbols(session: Session) -> list[str]:
-    """Tickers del job de precios: el benchmark y la lista de interés."""
-    symbols = [cd.BENCHMARK]
-    symbols += [i.symbol for i in watchlist_instruments(session) if i.symbol != cd.BENCHMARK]
+    """Tickers del job de precios: el benchmark, los índices y ETFs sectoriales del dashboard
+    y la lista de interés."""
+    symbols = list(dict.fromkeys([cd.BENCHMARK, *MARKET_SYMBOLS]))
+    symbols += [i.symbol for i in watchlist_instruments(session) if i.symbol not in symbols]
     return symbols
 
 
@@ -90,7 +92,7 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
 
     # La API también las refresca al abrir Riesgo o Valoración; si ya se hizo después del
     # horario, basta.
-    for series in (RISK_FREE_SHORT, RISK_FREE_LONG):
+    for series in ALL_SERIES:
         if cd.risk_free_checked_since(session, ctx.slot, series):
             stats["fresh"] += 1
             continue

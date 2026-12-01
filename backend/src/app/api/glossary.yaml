@@ -1452,6 +1452,101 @@ sections:
           un dividendo hay que tener la acción antes de la fecha ex-dividendo.
         keys: [events]
 
+  # --- Macro y mercado --------------------------------------------------------------------
+  - key: macro
+    label: Macro y mercado
+    where: [Mercado]
+    intro: >-
+      Indicadores del dashboard de inicio. Las series salen de FRED (Reserva Federal de St.
+      Louis) y se actualizan cada día hábil; los índices y sectores, de los precios de sus ETFs.
+    entries:
+      - id: fondos-federales
+        term: Tasa de fondos federales
+        aliases: [Fed funds, tasa de la Fed, DFF]
+        summary: >-
+          Tasa a la que los bancos se prestan de un día para otro; la Reserva Federal la fija en
+          un rango. Es el ancla de todas las demás tasas.
+        keys: [DFF]
+
+      - id: treasuries
+        term: Treasury a 2 y 10 años
+        aliases: [bonos del tesoro, DGS2, DGS10]
+        summary: >-
+          Rendimiento de los bonos del gobierno de EUA. El de 2 años sigue lo que se espera de
+          la Fed; el de 10 es la referencia para hipotecas y para el costo de capital (el DCF
+          lo usa como tasa libre de riesgo).
+        keys: [DGS2, DGS10]
+
+      - id: pendiente-curva
+        term: Pendiente 10A − 2A
+        aliases: [curva invertida, spread 10-2, T10Y2Y]
+        summary: "Diferencia entre el Treasury a 10 años y el de 2 años."
+        reading: >-
+          Negativa = curva invertida: el mercado espera recortes de tasas. Antecedió a casi
+          todas las recesiones desde 1980, con un rezago de 6 a 24 meses.
+        keys: [T10Y2Y]
+
+      - id: curva-rendimientos
+        term: Curva de rendimientos
+        aliases: [yield curve, estructura de tasas]
+        summary: >-
+          Rendimiento de los Treasuries por plazo, de 1 mes a 30 años, hoy contra hace un año.
+        reading: >-
+          Normal: sube con el plazo. Invertida: los plazos cortos pagan más que los largos.
+        keys: [yield_curve]
+
+      - id: inflacion-cpi
+        term: Inflación (CPI)
+        aliases: [IPC, inflación anual, CPIAUCSL]
+        formula: "CPI del mes / CPI del mismo mes un año antes − 1"
+        summary: "Cambio anual del índice de precios al consumidor."
+        reading: "La meta de la Fed es 2 % (medida con el PCE, que suele salir un poco debajo)."
+        keys: [CPIAUCSL]
+
+      - id: desempleo
+        term: Tasa de desempleo
+        aliases: [UNRATE, empleo]
+        summary: "Porcentaje de la fuerza laboral sin empleo que busca uno (mensual)."
+        keys: [UNRATE]
+
+      - id: pib-real
+        term: PIB real
+        aliases: [GDP, crecimiento económico, GDPC1]
+        formula: "(PIB del trimestre / PIB del trimestre anterior)^4 − 1"
+        summary: "Crecimiento de la economía descontando la inflación, llevado a tasa anual."
+        reading: "Dos trimestres seguidos negativos es la definición informal de recesión."
+        keys: [GDPC1]
+
+      - id: vix
+        term: VIX
+        aliases: [índice del miedo, volatilidad implícita, VIXCLS]
+        summary: >-
+          Volatilidad que esperan las opciones del S&P 500 para los próximos 30 días, en %
+          anualizado.
+        reading: "Debajo de 15, calma; arriba de 30, miedo."
+        keys: [VIXCLS]
+
+      - id: spread-high-yield
+        term: Spread high yield
+        aliases: [bonos basura, riesgo de crédito, BAMLH0A0HYM2]
+        summary: >-
+          Rendimiento extra que pagan los bonos corporativos de baja calificación sobre los
+          Treasuries.
+        reading: >-
+          Sube cuando el mercado teme impagos; por arriba de 5 % suele acompañar a caídas
+          fuertes de las acciones.
+        na: ["FRED solo publica los últimos 3 años (licencia de ICE)"]
+        keys: [BAMLH0A0HYM2]
+
+      - id: dolar-amplio
+        term: Índice dólar amplio
+        aliases: [dólar, DTWEXBGS]
+        summary: >-
+          Valor del dólar contra una canasta amplia de monedas de sus socios comerciales,
+          ponderada por comercio.
+        reading: "Un dólar fuerte abarata importaciones y reduce las ventas en el extranjero de las empresas de EUA."
+        keys: [DTWEXBGS]
+
   # --- Pares y comparador -----------------------------------------------------------------
   - key: pares
     label: Pares y comparador

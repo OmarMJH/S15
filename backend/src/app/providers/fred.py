@@ -1,6 +1,6 @@
 """FRED: series macro y tasa libre de riesgo (PLAN.md 1.14, D14).
 
-Límite de 120 peticiones/min con API key gratuita; aquí se usa 1/s (PLAN.md 3.8).
+Límite de 120 peticiones/min con API key gratuita; aquí se usan 1.5/s (90/min, PLAN.md 3.8).
 Las observaciones faltantes llegan como "." y se descartan.
 """
 
@@ -23,7 +23,7 @@ class FredProvider(HttpProvider):
     name = "fred"
 
     def __init__(self, *, api_key: str | None, limiter: RateLimiter | None = None, **kwargs: Any):
-        super().__init__(limiter=limiter or RateLimiter(rate=1, burst=2), **kwargs)
+        super().__init__(limiter=limiter or RateLimiter(rate=1.5, burst=3), **kwargs)
         self.api_key = api_key
 
     def _params(self, **extra: Any) -> dict[str, Any]:

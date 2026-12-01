@@ -1143,6 +1143,105 @@
         }
       }
     },
+    "/api/market": {
+      "get": {
+        "tags": [
+          "mercado"
+        ],
+        "summary": "Dashboard de mercado (módulo L)",
+        "operationId": "market_api_market_get",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1A",
+                "5A",
+                "20A"
+              ],
+              "type": "string",
+              "default": "5A",
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/market/series/{series_id}": {
+      "post": {
+        "tags": [
+          "mercado"
+        ],
+        "summary": "Carga una serie",
+        "description": "Descarga una serie del dashboard (solo las de la lista: no es un proxy de FRED).",
+        "operationId": "load_series_api_market_series__series_id__post",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Series Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MacroPointOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Load Series Api Market Series  Series Id  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/data-status": {
       "get": {
         "tags": [
@@ -2734,6 +2833,36 @@
           "benchmark"
         ],
         "title": "CumulativeOut"
+      },
+      "CurvePointOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "years": {
+            "type": "number",
+            "title": "Years"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "years",
+          "value"
+        ],
+        "title": "CurvePointOut"
       },
       "DataStatusOut": {
         "properties": {
@@ -4442,6 +4571,220 @@
         ],
         "title": "LoadOut"
       },
+      "MacroOut": {
+        "properties": {
+          "series_id": {
+            "type": "string",
+            "title": "Series Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "index"
+            ],
+            "title": "Unit"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroPointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroPointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year_ago": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroPointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/MacroPointOut"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "series_id",
+          "label",
+          "group",
+          "unit",
+          "note",
+          "last",
+          "previous",
+          "year_ago",
+          "history"
+        ],
+        "title": "MacroOut"
+      },
+      "MacroPointOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "value"
+        ],
+        "title": "MacroPointOut"
+      },
+      "MarketOut": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "Último cierre del S&P 500 (SPY)"
+          },
+          "indices": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteOut"
+            },
+            "type": "array",
+            "title": "Indices"
+          },
+          "sectors": {
+            "items": {
+              "$ref": "#/components/schemas/SectorOut"
+            },
+            "type": "array",
+            "title": "Sectors"
+          },
+          "macro": {
+            "items": {
+              "$ref": "#/components/schemas/MacroOut"
+            },
+            "type": "array",
+            "title": "Macro"
+          },
+          "macro_range": {
+            "type": "string",
+            "enum": [
+              "1A",
+              "5A",
+              "20A"
+            ],
+            "title": "Macro Range"
+          },
+          "yield_curve": {
+            "$ref": "#/components/schemas/YieldCurveOut"
+          },
+          "gainers": {
+            "items": {
+              "$ref": "#/components/schemas/MoverOut"
+            },
+            "type": "array",
+            "title": "Gainers"
+          },
+          "losers": {
+            "items": {
+              "$ref": "#/components/schemas/MoverOut"
+            },
+            "type": "array",
+            "title": "Losers"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/WatchEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "pending_symbols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending Symbols",
+            "description": "Índices o ETFs sin precios: cargar con /compare/load"
+          },
+          "pending_series": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending Series",
+            "description": "Series de FRED sin datos: cargar con /market/series"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "indices",
+          "sectors",
+          "macro",
+          "macro_range",
+          "yield_curve",
+          "gainers",
+          "losers",
+          "events",
+          "pending_symbols",
+          "pending_series",
+          "warnings"
+        ],
+        "title": "MarketOut"
+      },
       "MetricOut": {
         "properties": {
           "value": {
@@ -4502,6 +4845,55 @@
           "months"
         ],
         "title": "MonthlyRow"
+      },
+      "MoverOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "change_1d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change 1D"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "price",
+          "change_1d"
+        ],
+        "title": "MoverOut"
       },
       "MultipleOut": {
         "properties": {
@@ -5629,6 +6021,73 @@
         ],
         "title": "ProviderStatus"
       },
+      "QuoteOut": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "returns": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Returns",
+            "description": "Rendimiento total: 1D, 1S, 1M, 3M, YTD, 1A"
+          },
+          "spark": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Spark"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "price",
+          "as_of",
+          "returns",
+          "spark"
+        ],
+        "title": "QuoteOut"
+      },
       "Range52wOut": {
         "properties": {
           "high": {
@@ -6708,6 +7167,78 @@
         ],
         "title": "SearchResult"
       },
+      "SectorOut": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "returns": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Returns",
+            "description": "Rendimiento total: 1D, 1S, 1M, 3M, YTD, 1A"
+          },
+          "spark": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Spark"
+          },
+          "sector": {
+            "type": "string",
+            "title": "Sector"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "price",
+          "as_of",
+          "returns",
+          "spark",
+          "sector"
+        ],
+        "title": "SectorOut"
+      },
       "SensitivityOut": {
         "properties": {
           "waccs": {
@@ -7520,6 +8051,52 @@
         ],
         "title": "ValuationOut"
       },
+      "WatchEventOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "earnings",
+              "ex_dividend",
+              "dividend_payment"
+            ],
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "date",
+          "type",
+          "label",
+          "detail"
+        ],
+        "title": "WatchEventOut"
+      },
       "WatchlistAdd": {
         "properties": {
           "ticker": {
@@ -7805,6 +8382,56 @@
         },
         "type": "object",
         "title": "WatchlistPatch"
+      },
+      "YieldCurveOut": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "year_ago_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Ago Date"
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/CurvePointOut"
+            },
+            "type": "array",
+            "title": "Today"
+          },
+          "year_ago": {
+            "items": {
+              "$ref": "#/components/schemas/CurvePointOut"
+            },
+            "type": "array",
+            "title": "Year Ago"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "year_ago_date",
+          "today",
+          "year_ago"
+        ],
+        "title": "YieldCurveOut"
       }
     }
   }

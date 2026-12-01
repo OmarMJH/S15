@@ -8,6 +8,7 @@ import { Segmented } from '../ui'
 import { cx } from '../../lib/cx'
 
 const NAV = [
+  { to: '/', label: 'Mercado' },
   { to: '/lista', label: 'Lista' },
   { to: '/comparar', label: 'Comparar' },
   { to: '/glosario', label: 'Glosario' },
@@ -65,6 +66,7 @@ export function AppShell() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to === '/'}
                 className={({ isActive }) =>
                   cx(
                     'rounded px-2 py-1',

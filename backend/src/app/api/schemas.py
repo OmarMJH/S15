@@ -954,3 +954,85 @@ class NewsOut(BaseModel):
     items: list[NewsItemOut]
     sources: list[SourceInfo]
     warnings: list[str]
+
+
+# --- Dashboard de mercado (2.7) ------------------------------------------------------------
+
+
+class QuoteOut(BaseModel):
+    symbol: str
+    name: str
+    price: float | None
+    as_of: date | None
+    returns: dict[str, float | None] = Field(
+        description="Rendimiento total: 1D, 1S, 1M, 3M, YTD, 1A"
+    )
+    spark: list[float]
+
+
+class SectorOut(QuoteOut):
+    sector: str
+
+
+class MacroPointOut(BaseModel):
+    date: date
+    value: float
+
+
+class MacroOut(BaseModel):
+    series_id: str
+    label: str
+    group: str
+    unit: Literal["percent", "index"]
+    note: str | None
+    last: MacroPointOut | None
+    previous: MacroPointOut | None
+    year_ago: MacroPointOut | None
+    history: list[MacroPointOut]
+
+
+class CurvePointOut(BaseModel):
+    label: str
+    years: float
+    value: float | None
+
+
+class YieldCurveOut(BaseModel):
+    as_of: date | None
+    year_ago_date: date | None
+    today: list[CurvePointOut]
+    year_ago: list[CurvePointOut]
+
+
+class MoverOut(BaseModel):
+    ticker: str
+    name: str | None
+    price: float | None
+    change_1d: float | None
+
+
+class WatchEventOut(BaseModel):
+    ticker: str
+    date: date
+    type: Literal["earnings", "ex_dividend", "dividend_payment"]
+    label: str
+    detail: str | None
+
+
+class MarketOut(BaseModel):
+    as_of: date | None = Field(description="Último cierre del S&P 500 (SPY)")
+    indices: list[QuoteOut]
+    sectors: list[SectorOut]
+    macro: list[MacroOut]
+    macro_range: Literal["1A", "5A", "20A"]
+    yield_curve: YieldCurveOut
+    gainers: list[MoverOut]
+    losers: list[MoverOut]
+    events: list[WatchEventOut]
+    pending_symbols: list[str] = Field(
+        description="Índices o ETFs sin precios: cargar con /compare/load"
+    )
+    pending_series: list[str] = Field(
+        description="Series de FRED sin datos: cargar con /market/series"
+    )
+    warnings: list[str]

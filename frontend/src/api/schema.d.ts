@@ -350,6 +350,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard de mercado (módulo L) */
+        get: operations["market_api_market_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/series/{series_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carga una serie
+         * @description Descarga una serie del dashboard (solo las de la lista: no es un proxy de FRED).
+         */
+        post: operations["load_series_api_market_series__series_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-status": {
         parameters: {
             query?: never;
@@ -840,6 +877,15 @@ export interface components {
             ticker: (number | null)[];
             /** Benchmark */
             benchmark: (number | null)[];
+        };
+        /** CurvePointOut */
+        CurvePointOut: {
+            /** Label */
+            label: string;
+            /** Years */
+            years: number;
+            /** Value */
+            value: number | null;
         };
         /** DataStatusOut */
         DataStatusOut: {
@@ -1435,6 +1481,75 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** MacroOut */
+        MacroOut: {
+            /** Series Id */
+            series_id: string;
+            /** Label */
+            label: string;
+            /** Group */
+            group: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "percent" | "index";
+            /** Note */
+            note: string | null;
+            last: components["schemas"]["MacroPointOut"] | null;
+            previous: components["schemas"]["MacroPointOut"] | null;
+            year_ago: components["schemas"]["MacroPointOut"] | null;
+            /** History */
+            history: components["schemas"]["MacroPointOut"][];
+        };
+        /** MacroPointOut */
+        MacroPointOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+        };
+        /** MarketOut */
+        MarketOut: {
+            /**
+             * As Of
+             * @description Último cierre del S&P 500 (SPY)
+             */
+            as_of: string | null;
+            /** Indices */
+            indices: components["schemas"]["QuoteOut"][];
+            /** Sectors */
+            sectors: components["schemas"]["SectorOut"][];
+            /** Macro */
+            macro: components["schemas"]["MacroOut"][];
+            /**
+             * Macro Range
+             * @enum {string}
+             */
+            macro_range: "1A" | "5A" | "20A";
+            yield_curve: components["schemas"]["YieldCurveOut"];
+            /** Gainers */
+            gainers: components["schemas"]["MoverOut"][];
+            /** Losers */
+            losers: components["schemas"]["MoverOut"][];
+            /** Events */
+            events: components["schemas"]["WatchEventOut"][];
+            /**
+             * Pending Symbols
+             * @description Índices o ETFs sin precios: cargar con /compare/load
+             */
+            pending_symbols: string[];
+            /**
+             * Pending Series
+             * @description Series de FRED sin datos: cargar con /market/series
+             */
+            pending_series: string[];
+            /** Warnings */
+            warnings: string[];
+        };
         /** MetricOut */
         MetricOut: {
             /** Value */
@@ -1448,6 +1563,17 @@ export interface components {
             year: number;
             /** Months */
             months: (number | null)[];
+        };
+        /** MoverOut */
+        MoverOut: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name: string | null;
+            /** Price */
+            price: number | null;
+            /** Change 1D */
+            change_1d: number | null;
         };
         /** MultipleOut */
         MultipleOut: {
@@ -1783,6 +1909,26 @@ export interface components {
             /** Last Call At */
             last_call_at: string | null;
         };
+        /** QuoteOut */
+        QuoteOut: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number | null;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Returns
+             * @description Rendimiento total: 1D, 1S, 1M, 3M, YTD, 1A
+             */
+            returns: {
+                [key: string]: number | null;
+            };
+            /** Spark */
+            spark: number[];
+        };
         /** Range52wOut */
         Range52wOut: {
             /** High */
@@ -2113,6 +2259,28 @@ export interface components {
             /** Cik */
             cik: number | null;
         };
+        /** SectorOut */
+        SectorOut: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number | null;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Returns
+             * @description Rendimiento total: 1D, 1S, 1M, 3M, YTD, 1A
+             */
+            returns: {
+                [key: string]: number | null;
+            };
+            /** Spark */
+            spark: number[];
+            /** Sector */
+            sector: string;
+        };
         /** SensitivityOut */
         SensitivityOut: {
             /** Waccs */
@@ -2346,6 +2514,25 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** WatchEventOut */
+        WatchEventOut: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "earnings" | "ex_dividend" | "dividend_payment";
+            /** Label */
+            label: string;
+            /** Detail */
+            detail: string | null;
+        };
         /** WatchlistAdd */
         WatchlistAdd: {
             /** Ticker */
@@ -2451,6 +2638,17 @@ export interface components {
              * @description Reemplaza las etiquetas
              */
             tags?: number[] | null;
+        };
+        /** YieldCurveOut */
+        YieldCurveOut: {
+            /** As Of */
+            as_of: string | null;
+            /** Year Ago Date */
+            year_ago_date: string | null;
+            /** Today */
+            today: components["schemas"]["CurvePointOut"][];
+            /** Year Ago */
+            year_ago: components["schemas"]["CurvePointOut"][];
         };
     };
     responses: never;
@@ -3181,6 +3379,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    market_api_market_get: {
+        parameters: {
+            query?: {
+                range?: "1A" | "5A" | "20A";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    load_series_api_market_series__series_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MacroPointOut"] | null;
                 };
             };
             /** @description Validation Error */

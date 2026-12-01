@@ -33,6 +33,8 @@ import {
   type Jobs,
   type Analysts,
   type Compare,
+  type MacroRange,
+  type Market,
   type CompanyEvents,
   type CompanyNews,
   type Ownership,
@@ -405,4 +407,15 @@ export function useCompanyEvents(ticker: string) {
 
 export function useCompanyNews(ticker: string) {
   return useQuery(companyQuery<CompanyNews>(ticker, 'news'))
+}
+
+// --- Dashboard de mercado (2.7) -----------------------------------------------------------
+
+export function useMarket(range: MacroRange) {
+  return useQuery({
+    queryKey: ['market', range],
+    queryFn: ({ signal }) => getJson<Market>('/market', { range }, signal),
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+  })
 }

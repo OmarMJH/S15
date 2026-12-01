@@ -5,23 +5,28 @@ import { sendJson, type LoadResult } from '../api/client'
 const CONCURRENCY = 2
 
 export interface TickerLoader {
-  /** Tickers que se están descargando ahora. */
+  /** Elementos que se están descargando ahora. */
   active: string[]
-  /** Tickers que no se pudieron cargar, con el motivo. */
+  /** Elementos que no se pudieron cargar, con el motivo. */
   failed: Record<string, string>
   /** Cuántos se intentaron (para la barra de progreso). */
   attempted: number
 }
 
 /**
- * Descarga, de dos en dos, los datos de los tickers pendientes (`POST /compare/load/{t}`) y
- * llama a `onLoaded` después de cada uno para volver a pedir la tabla. Cada ticker se intenta
- * una sola vez mientras el componente esté montado, aunque la API lo siga listando.
+ * Descarga, de dos en dos, los elementos pendientes con `load` (que devuelve un motivo si
+ * falló) y llama a `onLoaded` después de cada uno para volver a pedir la vista. Cada elemento
+ * se intenta una sola vez mientras el componente esté montado, aunque la API lo siga listando.
  */
-export function useTickerLoader(pending: readonly string[], onLoaded: () => void): TickerLoader {
+export function useSequentialLoader(
+  pending: readonly string[],
+  onLoaded: () => void,
+  load: (item: string) => Promise<string | null>,
+): TickerLoader {
   const tried = useRef(new Set<string>())
   const mounted = useRef(true)
   const onLoadedRef = useRef(onLoaded)
+  const loadRef = useRef(load)
   const [active, setActive] = useState<string[]>([])
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [attempted, setAttempted] = useState(0)
@@ -29,7 +34,8 @@ export function useTickerLoader(pending: readonly string[], onLoaded: () => void
 
   useEffect(() => {
     onLoadedRef.current = onLoaded
-  }, [onLoaded])
+    loadRef.current = load
+  }, [onLoaded, load])
 
   useEffect(() => {
     mounted.current = true
@@ -45,20 +51,16 @@ export function useTickerLoader(pending: readonly string[], onLoaded: () => void
     setAttempted(tried.current.size)
     const worker = async () => {
       for (let t = queue.shift(); t !== undefined && mounted.current; t = queue.shift()) {
-        const ticker = t
-        setActive((list) => [...list, ticker])
+        const item = t
+        setActive((list) => [...list, item])
+        let problem: string | null
         try {
-          const out = await sendJson<LoadResult>(
-            'POST',
-            `/compare/load/${encodeURIComponent(ticker)}`,
-          )
-          if (!out.ok) {
-            setFailed((f) => ({ ...f, [ticker]: out.error ?? 'sin datos' }))
-          }
+          problem = await loadRef.current(item)
         } catch (err) {
-          setFailed((f) => ({ ...f, [ticker]: err instanceof Error ? err.message : 'error' }))
+          problem = err instanceof Error ? err.message : 'error'
         }
-        setActive((list) => list.filter((x) => x !== ticker))
+        if (problem) setFailed((f) => ({ ...f, [item]: problem }))
+        setActive((list) => list.filter((x) => x !== item))
         onLoadedRef.current()
       }
     }
@@ -66,4 +68,14 @@ export function useTickerLoader(pending: readonly string[], onLoaded: () => void
   }, [key])
 
   return { active, failed, attempted }
+}
+
+async function loadTicker(ticker: string): Promise<string | null> {
+  const out = await sendJson<LoadResult>('POST', `/compare/load/${encodeURIComponent(ticker)}`)
+  return out.ok ? null : (out.error ?? 'sin datos')
+}
+
+/** Precios, fundamentales y snapshot de cada ticker pendiente (`POST /compare/load/{t}`). */
+export function useTickerLoader(pending: readonly string[], onLoaded: () => void): TickerLoader {
+  return useSequentialLoader(pending, onLoaded, loadTicker)
 }

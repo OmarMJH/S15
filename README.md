@@ -39,7 +39,7 @@ Abre `.env` con cualquier editor y completa estas variables:
 |----------|--------------|----------------|-------------------|
 | `POSTGRES_PASSWORD` | **Sí, cámbiala** | Contraseña de la base de datos. Pon la misma en `DATABASE_URL`, que solo se usa en desarrollo | — |
 | `SEC_USER_AGENT` | **Muy recomendable** | La SEC exige identificarse con nombre y correo, ej. `Ana Pérez ana@correo.com`. Habilita la búsqueda de empresas y los estados financieros | La búsqueda no encuentra empresas y la ficha solo muestra precio, gráfica y riesgo |
-| `FRED_API_KEY` | Opcional, gratis ([pedirla](https://fred.stlouisfed.org/docs/api/api_key.html)) | Tasa libre de riesgo para Sharpe, alfa y el CAPM del DCF | Se usa 0 % en riesgo y 4 % en valoración, con un aviso en pantalla |
+| `FRED_API_KEY` | Recomendable, gratis ([pedirla](https://fred.stlouisfed.org/docs/api/api_key.html)) | Tasa libre de riesgo para Sharpe, alfa y el CAPM del DCF, y la macro del dashboard | Se usa 0 % en riesgo y 4 % en valoración, con un aviso en pantalla, y el dashboard queda sin macro |
 | `BACKUP_COPY_DIR` | Opcional | Carpeta de Windows (ruta de WSL, ej. `/mnt/c/Users/<usuario>/Documents/S15-DATA`) donde se copia el respaldo semanal | Los respaldos quedan solo dentro de Docker |
 | `FINNHUB_API_KEY` | Recomendable, gratis ([pedirla](https://finnhub.io/register)) | Industria de cada empresa (sector más preciso) y sus pares | El sector sale del código SIC y la pestaña Pares queda vacía |
 | `ALPACA_*`, `TIINGO_API_KEY` | Todavía no | Respaldo de precios si yfinance falla | Nada cambia por ahora |
@@ -86,6 +86,10 @@ La primera vez tarda unos minutos porque construye la imagen (compila el fronten
 ## Qué ofrece
 
 Las capturas muestran NVIDIA (NVDA) al cierre del 30 nov 2026, en tema oscuro. La app también tiene tema claro y un modo automático que sigue al sistema.
+
+### Mercado (inicio)
+
+La página de inicio es un dashboard: índices (S&P 500, Nasdaq 100, Dow Jones, Russell 2000), un mapa de calor de los 11 sectores por periodo, las que más suben y bajan de tu lista con sus próximos reportes y dividendos, y la macro de FRED (tasas, inflación, desempleo, PIB, VIX, spread high yield, dólar) con la curva de rendimientos de hoy contra hace un año. La primera vez descarga lo que falte (unos segundos); después lo actualiza el job de precios.
 
 ### Ficha de empresa
 
@@ -202,7 +206,7 @@ Los tickers de la lista se actualizan solos (horarios de Nueva York):
 | Job | Cuándo | Qué hace |
 |-----|--------|----------|
 | `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts` |
-| `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y de SPY, tasa libre de riesgo y snapshot de la lista |
+| `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista, de los índices y de los 11 ETFs sectoriales, las 17 series de FRED del dashboard y snapshot de la lista |
 | `analistas_eventos` | Diario, 06:00 | Analistas, calendario, insiders, noticias, precio objetivo, estimados y short interest; industria, pares e institucionales cada 7 días |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
 

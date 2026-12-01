@@ -242,7 +242,8 @@ def test_serie_macro_inicial_y_luego_incremental(db_session: Session) -> None:
     refresh_series(db_session, chain, "DTB3")
     refresh_series(db_session, chain, "DTB3")
 
-    assert provider.calls == [None, date(2024, 1, 3)]
+    # La incremental vuelve a pedir 90 días: FRED revisa datos recientes (PIB, CPI).
+    assert provider.calls == [None, date(2024, 1, 2) - timedelta(days=90)]
     assert db_session.get(MacroSeries, "DTB3") is not None
     total = db_session.scalar(
         select(func.count())

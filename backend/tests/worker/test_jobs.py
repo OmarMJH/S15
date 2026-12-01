@@ -25,6 +25,15 @@ from tests.worker.helpers import FRIDAY_SLOT, THURSDAY, THURSDAY_SLOT, WEDNESDAY
 pytestmark = pytest.mark.db
 
 
+@pytest.fixture(autouse=True)
+def solo_lo_basico(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sin los índices, ETFs y series del dashboard: estas pruebas cuentan cada llamada."""
+    from app.worker import jobs
+
+    monkeypatch.setattr(jobs, "MARKET_SYMBOLS", [])
+    monkeypatch.setattr(jobs, "ALL_SERIES", ["DTB3", "DGS10"])
+
+
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     """Reloj compartido por el worker y `data_freshness`."""
@@ -370,3 +379,21 @@ def test_analistas_y_eventos_de_la_lista(db_session: Session, clock: Clock) -> N
     assert third.status == "success"
     assert third.stats["not_configured"] == 1
     assert fakes.yahoo.calls["holders"] == 2
+
+
+def test_el_job_de_precios_cubre_el_dashboard(
+    db_session: Session, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.market import ALL_SERIES, MARKET_SYMBOLS
+    from app.worker import jobs
+
+    monkeypatch.setattr(jobs, "MARKET_SYMBOLS", MARKET_SYMBOLS)
+    monkeypatch.setattr(jobs, "ALL_SERIES", ALL_SERIES)
+    fakes = Fakes()
+
+    (run,) = run_pending(db_session, fakes.providers(), [PRICES_AND_MACRO], clock)
+
+    assert run.status == "success"
+    assert sorted(s for s, _ in fakes.prices.calls) == sorted(MARKET_SYMBOLS)  # SPY incluido
+    assert [s for s, _ in fakes.macro.calls] == ALL_SERIES
+    assert len(ALL_SERIES) == 17  # DFF diaria; FEDFUNDS (mensual) no hace falta

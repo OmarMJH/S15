@@ -11,6 +11,7 @@ import type {
   Financials,
   Glossary,
   Jobs,
+  Market,
   Ownership,
   Peers,
   Performance,
@@ -877,5 +878,98 @@ export const companyNews: CompanyNews = {
     },
   ],
   sources: [],
+  warnings: [],
+}
+
+// --- Dashboard de mercado (2.7) -----------------------------------------------------------
+
+const returns = (base: number) => ({
+  '1D': base / 10,
+  '1S': base / 5,
+  '1M': base,
+  '3M': base * 2,
+  YTD: base * 3,
+  '1A': base * 4,
+})
+
+export const market: Market = {
+  as_of: '2025-03-03',
+  indices: [
+    {
+      symbol: 'SPY',
+      name: 'S&P 500',
+      price: 580,
+      as_of: '2025-03-03',
+      returns: returns(0.01),
+      spark: [1, 2, 3],
+    },
+  ],
+  sectors: [
+    {
+      symbol: 'XLK',
+      name: 'Tecnología',
+      sector: 'Tecnología',
+      price: 230,
+      as_of: '2025-03-03',
+      returns: returns(0.02),
+      spark: [],
+    },
+    {
+      symbol: 'XLE',
+      name: 'Energía',
+      sector: 'Energía',
+      price: 90,
+      as_of: '2025-03-03',
+      returns: returns(-0.03),
+      spark: [],
+    },
+  ],
+  macro: [
+    {
+      series_id: 'T10Y2Y',
+      label: 'Pendiente 10A − 2A',
+      group: 'tasas',
+      unit: 'percent',
+      note: 'Debajo de 0 la curva está invertida.',
+      last: { date: '2025-03-03', value: 0.25 },
+      previous: { date: '2025-02-03', value: 0.1 },
+      year_ago: { date: '2024-03-01', value: -0.4 },
+      history: [
+        { date: '2025-02-03', value: 0.1 },
+        { date: '2025-03-03', value: 0.25 },
+      ],
+    },
+    {
+      series_id: 'VIXCLS',
+      label: 'VIX (volatilidad esperada)',
+      group: 'riesgo',
+      unit: 'index',
+      note: null,
+      last: { date: '2025-03-03', value: 22 },
+      previous: { date: '2025-02-03', value: 20 },
+      year_ago: null,
+      history: [{ date: '2025-03-03', value: 22 }],
+    },
+  ],
+  macro_range: '5A',
+  yield_curve: {
+    as_of: '2025-03-03',
+    year_ago_date: '2024-03-03',
+    today: [{ label: '10A', years: 10, value: 4.2 }],
+    year_ago: [{ label: '10A', years: 10, value: 4.3 }],
+  },
+  gainers: [{ ticker: 'DEMO', name: 'Demo Corp', price: 101, change_1d: 0.021 }],
+  losers: [],
+  events: [
+    {
+      ticker: 'DEMO',
+      date: '2025-04-30',
+      type: 'earnings',
+      label: 'Reporte de resultados',
+      detail: 'T1 2025',
+    },
+  ],
+  pending_symbols: ['QQQ'],
+  pending_series: ['DGS2'],
   warnings: [],
 }
