@@ -23,11 +23,14 @@ from app.providers.schemas import (
     CompanySubmissions,
     EarningsEventIn,
     EarningsSurpriseIn,
+    EstimateIn,
     InsiderTransactionIn,
     MacroSeriesData,
     NewsIn,
+    OwnershipIn,
     PriceHistory,
     ProfileIn,
+    QuoteInfoIn,
     RecommendationIn,
     TickerEntry,
 )
@@ -92,6 +95,17 @@ class NewsProvider(NamedProvider, Protocol):
     ) -> list[NewsIn]: ...
 
 
+class EstimatesProvider(NamedProvider, Protocol):
+    def get_quote_info(self, symbol: str, *, instrument_id: int | None = None) -> QuoteInfoIn: ...
+    def get_estimates(
+        self, symbol: str, *, instrument_id: int | None = None
+    ) -> list[EstimateIn]: ...
+
+
+class OwnershipProvider(NamedProvider, Protocol):
+    def get_ownership(self, symbol: str, *, instrument_id: int | None = None) -> OwnershipIn: ...
+
+
 def _empty[P: NamedProvider](dataset: str) -> Callable[[], ProviderChain[P]]:
     return lambda: ProviderChain(dataset, [])
 
@@ -109,6 +123,8 @@ class Providers:
     events: ProviderChain[EventsProvider] = field(default_factory=_empty("eventos"))
     insiders: ProviderChain[InsiderProvider] = field(default_factory=_empty("insiders"))
     news: ProviderChain[NewsProvider] = field(default_factory=_empty("noticias"))
+    estimates: ProviderChain[EstimatesProvider] = field(default_factory=_empty("estimados"))
+    ownership: ProviderChain[OwnershipProvider] = field(default_factory=_empty("propiedad"))
 
 
 def load_priorities(path: Path | None = None) -> dict[str, list[str]]:
@@ -170,6 +186,8 @@ def build_providers(
         events=ProviderChain("eventos", chain("eventos")),
         insiders=ProviderChain("insiders", chain("insiders")),
         news=ProviderChain("noticias", chain("noticias")),
+        estimates=ProviderChain("estimados", chain("estimados")),
+        ownership=ProviderChain("propiedad", chain("propiedad")),
     )
 
 

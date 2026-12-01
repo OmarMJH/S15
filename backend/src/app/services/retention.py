@@ -7,6 +7,7 @@
   `renormalize` siempre tiene con qué reprocesar. El parámetro `start` (carga incremental) no
   distingue grupos.
 - `api_calls`: 90 días. `metrics_snapshot`: 1 año. Solicitudes manuales terminadas: 90 días.
+- `news`: 90 días desde su publicación.
 """
 
 from datetime import datetime, timedelta
@@ -15,13 +16,14 @@ from typing import cast
 from sqlalchemy import CursorResult, delete, text
 from sqlalchemy.orm import Session
 
-from app.db.models import ApiCall, JobRequest, MetricsSnapshot
+from app.db.models import ApiCall, JobRequest, MetricsSnapshot, News
 
 RAW_RETENTION = timedelta(days=30)
 RAW_BATCH = timedelta(hours=1)
 API_CALLS_RETENTION = timedelta(days=90)
 SNAPSHOT_RETENTION = timedelta(days=365)
 REQUESTS_RETENTION = timedelta(days=90)
+NEWS_RETENTION = timedelta(days=90)
 
 _DELETE_RAW = text(
     """
@@ -69,6 +71,9 @@ def cleanup(session: Session, now: datetime) -> dict[str, int]:
                     JobRequest.done_at < now - REQUESTS_RETENTION,
                 )
             )
+        ),
+        "news": _count(
+            session.execute(delete(News).where(News.published_at < now - NEWS_RETENTION))
         ),
     }
     session.commit()

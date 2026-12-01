@@ -12,6 +12,7 @@ from app import __version__
 from app.api import (
     companies,
     data_status,
+    events,
     glossary,
     health,
     jobs,
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         companies.router,
         valuation.router,
         peers.router,
+        events.router,
         data_status.router,
         glossary.router,
         watchlist.router,

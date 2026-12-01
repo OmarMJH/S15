@@ -240,6 +240,199 @@ class Score(Base):
     loaded_at: Mapped[datetime] = _loaded_at()
 
 
+# --- Analistas, eventos y flujos (fase 2, entregable 2.6) --------------------------------
+
+
+def _instrument_pk() -> Mapped[int]:
+    return mapped_column(ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True)
+
+
+class AnalystRecommendation(Base):
+    """Conteo mensual de recomendaciones (Finnhub). `period` = primer día del mes."""
+
+    __tablename__ = "analyst_recommendations"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    period: Mapped[date] = mapped_column(Date, primary_key=True)
+    strong_buy: Mapped[int] = mapped_column(Integer, nullable=False)
+    buy: Mapped[int] = mapped_column(Integer, nullable=False)
+    hold: Mapped[int] = mapped_column(Integer, nullable=False)
+    sell: Mapped[int] = mapped_column(Integer, nullable=False)
+    strong_sell: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class PriceTarget(Base):
+    """Precio objetivo del consenso, uno por día de consulta (la historia se acumula)."""
+
+    __tablename__ = "price_targets"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    low: Mapped[float | None] = mapped_column(Double)
+    mean: Mapped[float | None] = mapped_column(Double)
+    median: Mapped[float | None] = mapped_column(Double)
+    high: Mapped[float | None] = mapped_column(Double)
+    analysts: Mapped[int | None] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class Estimate(Base):
+    """Estimados de EPS e ingresos por periodo (`0q`, `+1q`, `0y`, `+1y`), uno por día.
+
+    `trend`: EPS promedio hoy y hace 7/30/60/90 días; `revisions`: revisiones al alza y a la
+    baja en 7 y 30 días.
+    """
+
+    __tablename__ = "estimates"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    period: Mapped[str] = mapped_column(String(4), primary_key=True)
+    eps_avg: Mapped[float | None] = mapped_column(Double)
+    eps_low: Mapped[float | None] = mapped_column(Double)
+    eps_high: Mapped[float | None] = mapped_column(Double)
+    eps_year_ago: Mapped[float | None] = mapped_column(Double)
+    eps_growth: Mapped[float | None] = mapped_column(Double)
+    eps_analysts: Mapped[int | None] = mapped_column(Integer)
+    revenue_avg: Mapped[float | None] = mapped_column(Double)
+    revenue_low: Mapped[float | None] = mapped_column(Double)
+    revenue_high: Mapped[float | None] = mapped_column(Double)
+    revenue_growth: Mapped[float | None] = mapped_column(Double)
+    revenue_analysts: Mapped[int | None] = mapped_column(Integer)
+    trend: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    revisions: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class Earnings(Base):
+    """EPS real contra estimado por trimestre (Finnhub da 4; la historia se acumula)."""
+
+    __tablename__ = "earnings"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    period_end: Mapped[date] = mapped_column(Date, primary_key=True)
+    fiscal_year: Mapped[int | None] = mapped_column(Integer)
+    fiscal_quarter: Mapped[int | None] = mapped_column(SmallInteger)
+    report_date: Mapped[date | None] = mapped_column(Date)
+    eps_actual: Mapped[float | None] = mapped_column(Double)
+    eps_estimate: Mapped[float | None] = mapped_column(Double)
+    surprise_pct: Mapped[float | None] = mapped_column(Double)  # en %, como lo da Finnhub
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class CalendarEvent(Base):
+    """Eventos con fecha: `earnings`, `ex_dividend` y `dividend_payment`."""
+
+    __tablename__ = "calendar_events"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    type: Mapped[str] = mapped_column(String(24), primary_key=True)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class InsiderTransaction(Base):
+    """Línea de un Formulario 4. `code`: P compra, S venta, M ejercicio, A otorgamiento…"""
+
+    __tablename__ = "insider_transactions"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    provider_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    filing_date: Mapped[date] = mapped_column(Date, nullable=False)
+    transaction_date: Mapped[date | None] = mapped_column(Date)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    code: Mapped[str] = mapped_column(String(8), nullable=False)
+    shares: Mapped[float] = mapped_column(Double, nullable=False)
+    price: Mapped[float | None] = mapped_column(Double)
+    value: Mapped[float | None] = mapped_column(Double)
+    shares_after: Mapped[float | None] = mapped_column(Double)
+    derivative: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class InsiderRoster(Base):
+    """Cargo de cada insider (yfinance): completa las transacciones de Finnhub, que no lo traen."""
+
+    __tablename__ = "insider_roster"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    name: Mapped[str] = mapped_column(String(255), primary_key=True)  # en mayúsculas
+    position: Mapped[str | None] = mapped_column(String(255))
+    shares: Mapped[float | None] = mapped_column(Double)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class InstitutionalHolding(Base):
+    """Principales tenedores institucionales (13F, ~45 días de rezago)."""
+
+    __tablename__ = "institutional_holdings"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    report_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    holder: Mapped[str] = mapped_column(String(255), primary_key=True)
+    shares: Mapped[float | None] = mapped_column(Double)
+    value: Mapped[float | None] = mapped_column(Double)
+    pct_outstanding: Mapped[float | None] = mapped_column(Double)
+    change: Mapped[float | None] = mapped_column(Double)  # cambio % de acciones en el trimestre
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class OwnershipSummary(Base):
+    """% en manos de insiders e instituciones y número de instituciones, uno por consulta."""
+
+    __tablename__ = "ownership_summary"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    insiders_pct: Mapped[float | None] = mapped_column(Double)
+    institutions_pct: Mapped[float | None] = mapped_column(Double)
+    institutions_float_pct: Mapped[float | None] = mapped_column(Double)
+    institutions_count: Mapped[int | None] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class ShortInterest(Base):
+    """Short interest quincenal (FINRA vía yfinance); la historia se acumula."""
+
+    __tablename__ = "short_interest"
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    settlement_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    short_shares: Mapped[float | None] = mapped_column(Double)
+    pct_float: Mapped[float | None] = mapped_column(Double)
+    days_to_cover: Mapped[float | None] = mapped_column(Double)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class News(Base):
+    """Noticias de cada ticker (se conservan 90 días). Llave: ticker + URL, porque una misma
+    nota puede ser de varias empresas de la lista."""
+
+    __tablename__ = "news"
+    __table_args__ = (Index("ix_news_instrument_published", "instrument_id", "published_at"),)
+
+    instrument_id: Mapped[int] = _instrument_pk()
+    url: Mapped[str] = mapped_column(Text, primary_key=True)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    headline: Mapped[str] = mapped_column(Text, nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text)
+    publisher: Mapped[str | None] = mapped_column(String(255))
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()
+
+
 # --- Macro -------------------------------------------------------------------------------
 
 

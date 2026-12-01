@@ -1336,6 +1336,122 @@ sections:
         na: ["ETFs y fondos", "sin industria de Finnhub ni SIC de la SEC"]
         keys: [sector]
 
+  # --- Analistas, insiders y eventos -----------------------------------------------------
+  - key: analistas
+    label: Analistas, insiders y eventos
+    where: [Ficha · Analistas e insiders, Ficha · Resumen]
+    intro: >-
+      Qué esperan los analistas, qué hacen los directivos con sus acciones y qué viene en el
+      calendario. Recomendaciones, sorpresas, calendario, insiders y noticias salen de
+      Finnhub; precio objetivo, estimados, institucionales y short interest, de Yahoo Finance.
+      Se actualizan una vez al día (institucionales cada semana).
+    entries:
+      - id: precio-objetivo
+        term: Precio objetivo
+        aliases: [price target, target]
+        summary: >-
+          Precio al que los analistas creen que llegará la acción en unos 12 meses: mínimo,
+          promedio, mediana y máximo del consenso.
+        reading: >-
+          Un promedio muy arriba del precio indica optimismo, pero los objetivos suelen
+          perseguir al precio: suben después de una subida. Importa más el rango (qué tanto
+          discrepan) y su tendencia que el número.
+        na: ["sin cobertura de analistas (ETFs, empresas pequeñas)"]
+        keys: [price_target]
+
+      - id: recomendaciones
+        term: Recomendaciones de analistas
+        aliases: [ratings, compra, venta, mantener]
+        summary: >-
+          Cuántos analistas recomiendan compra fuerte, compra, mantener, venta o venta fuerte,
+          mes a mes.
+        reading: >-
+          Las recomendaciones de venta son raras; un aumento de "mantener" a costa de "compra"
+          ya es una señal de enfriamiento.
+        keys: [recommendations]
+
+      - id: sorpresa-eps
+        term: Sorpresa de EPS
+        aliases: [earnings surprise, beat, miss]
+        summary: >-
+          Diferencia entre la utilidad por acción reportada y la que esperaba el consenso.
+        formula: "(EPS real − EPS estimado) / |EPS estimado|"
+        details: >-
+          Finnhub da los últimos 4 trimestres; la historia se acumula con cada consulta. El EPS
+          es el que sigue el consenso (normalmente ajustado), así que puede no coincidir con el
+          EPS diluido GAAP de los estados financieros.
+        reading: >-
+          Superar el estimado es lo normal (las empresas guían a la baja); lo raro, y lo que
+          mueve el precio, es quedar debajo.
+        keys: [eps_surprise]
+
+      - id: estimados
+        term: Estimados del consenso
+        aliases: [estimates, revisiones, forward EPS]
+        summary: >-
+          EPS e ingresos que esperan los analistas para el trimestre y el año fiscal actuales y
+          siguientes, con su rango y cuántos analistas los cubren.
+        details: >-
+          «Hace 90 días» es el promedio de entonces: si hoy es mayor, los analistas han ido
+          subiendo sus números. Las revisiones cuentan cuántos subieron (▲) o bajaron (▼) su
+          estimado en los últimos 30 días.
+        reading: >-
+          Las revisiones al alza suelen anticipar sorpresas positivas; un rango muy amplio dice
+          que nadie está seguro.
+        keys: [estimates]
+
+      - id: insiders
+        term: Insiders (Formulario 4)
+        aliases: [directivos, consejeros, Form 4, compras de insiders]
+        summary: >-
+          Compras, ventas y otros movimientos de acciones de directivos, consejeros y
+          accionistas de más del 10 %, que deben reportar a la SEC en 2 días hábiles.
+        details: >-
+          Las barras por mes solo cuentan compras (P) y ventas (S) en mercado, sin derivados. El
+          resto son otorgamientos, ejercicio de opciones, retención de impuestos o regalos, que
+          no reflejan una opinión sobre el precio. El cargo sale de la lista de insiders de
+          Yahoo Finance cuando el nombre coincide.
+        reading: >-
+          Las ventas son frecuentes (planes 10b5-1, impuestos, diversificación); las compras en
+          mercado, sobre todo de varios directivos a la vez, son la señal más clara.
+        keys: [insiders]
+
+      - id: institucionales
+        term: Tenedores institucionales
+        aliases: [13F, fondos, institucionales]
+        summary: >-
+          Qué parte de las acciones tienen fondos e instituciones, y quiénes son los
+          principales, según sus reportes 13F trimestrales.
+        details: >-
+          Los 13F llegan hasta 45 días después del cierre del trimestre. El cambio es la
+          variación de acciones del tenedor contra su reporte anterior.
+        keys: [institutional]
+
+      - id: short-interest
+        term: Short interest
+        aliases: [ventas en corto, short, días para cubrir, days to cover]
+        summary: >-
+          Acciones vendidas en corto pendientes de recomprar, como % del float y en días para
+          cubrir (acciones en corto / volumen diario promedio).
+        details: >-
+          FINRA lo publica cada quincena. Yahoo Finance da el último dato y el del mes anterior;
+          la historia se acumula con cada consulta.
+        reading: >-
+          Arriba de 10 % del float o de 5 días para cubrir es alto: hay mucha apuesta en contra,
+          pero también riesgo de un "short squeeze" si el precio sube.
+        keys: [short_interest]
+
+      - id: eventos
+        term: Próximos eventos
+        aliases: [calendario, earnings, ex-dividendo, fecha de pago]
+        summary: >-
+          Próxima fecha de reporte de resultados, ex-dividendo y pago de dividendo.
+        details: >-
+          El reporte sale del calendario de Finnhub, con la hora (antes de la apertura o después
+          del cierre) y el EPS estimado. Las fechas de dividendo, de Yahoo Finance. Para cobrar
+          un dividendo hay que tener la acción antes de la fecha ex-dividendo.
+        keys: [events]
+
   # --- Pares y comparador -----------------------------------------------------------------
   - key: pares
     label: Pares y comparador

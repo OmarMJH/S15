@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import ApiCall, Instrument, JobRequest, MetricsSnapshot, RawResponse
+from app.db.models import ApiCall, Instrument, JobRequest, MetricsSnapshot, News, RawResponse
 from app.db.upsert import upsert
 from app.services.retention import cleanup
 
@@ -59,6 +59,20 @@ def test_limpieza(db_session: Session) -> None:
                 done_at=NOW - timedelta(days=100),
             ),
             JobRequest(job="actualizar", params={}, requested_at=NOW - timedelta(days=100)),
+            News(
+                instrument_id=a,
+                url="https://x/vieja",
+                published_at=NOW - timedelta(days=91),
+                headline="vieja",
+                source="finnhub",
+            ),
+            News(
+                instrument_id=a,
+                url="https://x/reciente",
+                published_at=NOW - timedelta(days=5),
+                headline="reciente",
+                source="finnhub",
+            ),
         ]
     )
     db_session.commit()
@@ -67,7 +81,14 @@ def test_limpieza(db_session: Session) -> None:
 
     stats = cleanup(db_session, NOW)
 
-    assert stats == {"raw_responses": 2, "api_calls": 1, "metrics_snapshot": 1, "job_requests": 1}
+    assert stats == {
+        "raw_responses": 2,
+        "api_calls": 1,
+        "metrics_snapshot": 1,
+        "job_requests": 1,
+        "news": 1,
+    }
+    assert db_session.scalars(select(News.headline)).all() == ["reciente"]
     kept = set(db_session.scalars(select(RawResponse.id)))
     assert kept == expected
     assert not kept & gone

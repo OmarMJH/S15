@@ -1,4 +1,7 @@
 import type {
+  Analysts,
+  CompanyEvents,
+  CompanyNews,
   CompareGroup,
   CompareMetric,
   CompareRow,
@@ -8,6 +11,7 @@ import type {
   Financials,
   Glossary,
   Jobs,
+  Ownership,
   Peers,
   Performance,
   PriceSeries,
@@ -724,4 +728,154 @@ export const performance: Performance = {
     { ticker: 'OTRO', values: [100, 99] },
   ],
   missing: [],
+}
+
+// --- Analistas, insiders y eventos (2.6) ---------------------------------------------------
+
+export const analysts: Analysts = {
+  ticker: 'DEMO',
+  available: true,
+  note: null,
+  price: 100,
+  recommendations: [
+    { period: '2025-02-01', strong_buy: 5, buy: 10, hold: 8, sell: 1, strong_sell: 0 },
+    { period: '2025-03-01', strong_buy: 6, buy: 11, hold: 7, sell: 1, strong_sell: 0 },
+  ],
+  price_target: {
+    as_of: '2025-03-03',
+    low: 90,
+    mean: 120,
+    median: 118,
+    high: 150,
+    analysts: 20,
+    upside_mean: 0.2,
+  },
+  surprises: [
+    {
+      period_end: '2024-12-31',
+      fiscal_year: 2024,
+      fiscal_quarter: 4,
+      report_date: '2025-02-01',
+      eps_actual: 1.2,
+      eps_estimate: 1.25,
+      surprise_pct: -0.04,
+    },
+  ],
+  estimates_as_of: '2025-03-03',
+  estimates: [
+    {
+      period: '0q',
+      label: 'Trimestre actual',
+      eps_avg: 1.3,
+      eps_low: 1.2,
+      eps_high: 1.4,
+      eps_year_ago: 1.1,
+      eps_growth: 0.18,
+      eps_analysts: 15,
+      revenue_avg: 2.3e9,
+      revenue_low: null,
+      revenue_high: null,
+      revenue_growth: null,
+      revenue_analysts: null,
+      trend: { current: 1.3, '90d': 1.2 },
+      revisions: { up_30d: 4, down_30d: 1 },
+    },
+  ],
+  sources: [],
+  warnings: [],
+}
+
+export const ownership: Ownership = {
+  ticker: 'DEMO',
+  available: true,
+  note: null,
+  insiders: [
+    {
+      filing_date: '2025-02-20',
+      transaction_date: '2025-02-18',
+      name: 'Pérez Ana',
+      title: 'Chief Financial Officer',
+      code: 'S',
+      code_label: 'Venta en mercado',
+      shares: -1000,
+      price: 150,
+      value: 150_000,
+      shares_after: 9000,
+      derivative: false,
+    },
+    {
+      filing_date: '2025-01-05',
+      transaction_date: '2025-01-03',
+      name: 'Pérez Ana',
+      title: 'Chief Financial Officer',
+      code: 'M',
+      code_label: 'Ejercicio de opciones',
+      shares: 2000,
+      price: 20,
+      value: 40_000,
+      shares_after: 10000,
+      derivative: true,
+    },
+  ],
+  insider_months: [
+    { month: '2025-01-01', bought: 0, sold: 0, net: 0 },
+    { month: '2025-02-01', bought: 0, sold: 150_000, net: -150_000 },
+  ],
+  summary: {
+    as_of: '2025-03-03',
+    insiders_pct: 0.02,
+    institutions_pct: 0.65,
+    institutions_float_pct: 0.66,
+    institutions_count: 1500,
+  },
+  holders: [
+    {
+      holder: 'Vanguard',
+      report_date: '2024-12-31',
+      shares: 8e6,
+      value: 9e8,
+      pct_outstanding: 0.08,
+      change: 0.01,
+    },
+  ],
+  short_interest: [
+    { settlement_date: '2025-01-15', short_shares: 1.5e6, pct_float: null, days_to_cover: null },
+    { settlement_date: '2025-02-14', short_shares: 2e6, pct_float: 0.021, days_to_cover: 1.8 },
+  ],
+  sources: [],
+  warnings: [],
+}
+
+export const companyEvents: CompanyEvents = {
+  ticker: 'DEMO',
+  upcoming: [
+    {
+      date: '2025-04-30',
+      type: 'earnings',
+      label: 'Reporte de resultados',
+      detail: 'T1 2025 · antes de la apertura · EPS estimado $1.30',
+    },
+  ],
+  recent: [{ date: '2025-02-01', type: 'earnings', label: 'Reporte de resultados', detail: null }],
+  dividends_by_year: [
+    { year: 2023, dps: 0.9, payments: 4, growth: null, partial: false },
+    { year: 2024, dps: 1.0, payments: 4, growth: 0.111, partial: false },
+  ],
+  sources: [],
+  warnings: [],
+}
+
+export const companyNews: CompanyNews = {
+  ticker: 'DEMO',
+  items: [
+    {
+      published_at: '2025-03-01T14:00:00Z',
+      headline: 'Demo sube <b>fuerte</b>',
+      summary: 'Resumen',
+      publisher: 'Reuters',
+      url: 'https://example.com/n/1',
+    },
+  ],
+  sources: [],
+  warnings: [],
 }

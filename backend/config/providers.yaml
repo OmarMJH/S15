@@ -10,5 +10,6 @@ analistas:      [finnhub]            # recomendaciones y sorpresas de EPS
 eventos:        [finnhub]            # calendario de reportes
 insiders:       [finnhub]
 noticias:       [finnhub]
-# Precio objetivo, estimados, institucionales, short interest y fechas de dividendo solo
-# salen de yfinance (en Finnhub son de pago): no tienen cadena.
+estimados:      [yfinance]           # precio objetivo, estimados, short interest, dividendos
+propiedad:      [yfinance]           # institucionales y cargos de insiders
+# En Finnhub, precio objetivo, estimados, institucionales y short interest son de pago.

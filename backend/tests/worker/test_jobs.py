@@ -323,8 +323,10 @@ def test_mantenimiento_respalda_y_avisa_si_falla(
     assert failed.stats["raw_responses"] == 0
 
 
-def test_perfil_y_pares_de_la_lista_cada_7_dias(db_session: Session, clock: Clock) -> None:
-    fakes = _with_demo(db_session, clock, "SPY")  # SPY es ETF: no tiene perfil ni pares
+def test_analistas_y_eventos_de_la_lista(db_session: Session, clock: Clock) -> None:
+    from app.worker.jobs import analysts_and_events
+
+    fakes = _with_demo(db_session, clock, "SPY")  # SPY es ETF: no tiene perfil ni analistas
     assert fakes.finnhub.profile_calls == ["DEMO"]  # al agregarlo a la lista
     fakes.finnhub.profile_calls.clear()
 
@@ -334,20 +336,37 @@ def test_perfil_y_pares_de_la_lista_cada_7_dias(db_session: Session, clock: Cloc
     assert first.status == "success"
     assert first.stats == {
         "fresh": 0,
-        "updated": 1,  # los pares de DEMO (el perfil ya estaba)
+        "updated": 1,
         "failed": 0,
         "not_configured": 0,
-        "snapshots": 1,
+        "snapshots": 0,  # el perfil ya estaba: el sector no cambió
     }
     assert (fakes.finnhub.profile_calls, fakes.finnhub.peer_calls) == ([], ["DEMO"])
+    daily = {"recommendation": 1, "earnings": 1, "calendar": 1, "insiders": 1, "news": 1}
+    assert fakes.finnhub.calls == daily
+    assert fakes.yahoo.calls == {"info": 1, "estimates": 1, "holders": 1}
+    assert fakes.finnhub.insider_since == [date(2023, 3, 5)]  # 2 años la primera vez
 
+    # Dos horas después (ej. «Actualizar ahora»): todo al día.
+    again = analysts_and_events(
+        db_session,
+        fakes.providers(),
+        JobContext(now=clock.now + timedelta(hours=2), slot=clock.now),
+    )
+    assert (again.stats["fresh"], again.stats["updated"]) == (1, 0)
+
+    # Al día siguiente: lo diario se vuelve a pedir; pares (7 días) e institucionales no.
     clock.now = datetime(2025, 3, 5, 12, 0, tzinfo=UTC)
     (second,) = run_pending(db_session, fakes.providers(), [ANALYSTS_AND_EVENTS], clock)
-    assert (second.stats["fresh"], second.stats["updated"]) == (1, 0)
+    assert second.stats["updated"] == 1
+    assert fakes.finnhub.calls == dict.fromkeys(daily, 2)
+    assert fakes.yahoo.calls == {"info": 2, "estimates": 2, "holders": 1}
     assert fakes.finnhub.peer_calls == ["DEMO"]
+    assert fakes.finnhub.insider_since[-1] == date(2025, 1, 21)  # último filing − 30 días
 
-    clock.now = datetime(2025, 3, 12, 12, 0, tzinfo=UTC)  # 8 días después
+    clock.now = datetime(2025, 3, 12, 12, 0, tzinfo=UTC)  # 8 días después, sin key de Finnhub
     fakes.finnhub.configured = False
     (third,) = run_pending(db_session, fakes.providers(), [ANALYSTS_AND_EVENTS], clock)
     assert third.status == "success"
     assert third.stats["not_configured"] == 1
+    assert fakes.yahoo.calls["holders"] == 2

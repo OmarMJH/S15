@@ -165,3 +165,71 @@ def test_sin_metadato_el_tipo_queda_sin_definir() -> None:
     history = provider(Broken(yf_frame([bar(50.0)]))).get_history("IAU")
 
     assert (history.instrument_type, history.name) == (None, None)
+
+
+def test_info_precio_objetivo_short_y_dividendo() -> None:
+    from app.providers.yfinance_provider import parse_quote_info
+
+    info = {
+        "targetLowPrice": 250.0,
+        "targetMeanPrice": 347.36,
+        "targetMedianPrice": 356.5,
+        "targetHighPrice": 425.0,
+        "numberOfAnalystOpinions": 38,
+        "sharesShort": 143471087,
+        "shortPercentOfFloat": 0.0099,
+        "shortRatio": 3.04,
+        "dateShortInterest": 1794528000,  # 2026-11-13
+        "sharesShortPriorMonth": 131591865,
+        "sharesShortPreviousMonthDate": 1792022400,  # 2026-10-15
+        "exDividendDate": 1794441600,  # 2026-11-12
+        "lastDividendValue": 0.27,
+    }
+
+    parsed = parse_quote_info(info)
+
+    assert parsed.price_target is not None
+    assert (parsed.price_target.mean, parsed.price_target.analysts) == (347.36, 38)
+    current, prior = parsed.short_interest
+    assert (current.settlement_date, current.pct_float) == (date(2026, 11, 13), 0.0099)
+    assert (prior.settlement_date, prior.short_shares) == (date(2026, 10, 15), 131591865)
+    assert (parsed.ex_dividend, parsed.dividend_payment) == (date(2026, 11, 12), None)
+    assert parse_quote_info({}).price_target is None
+
+
+def test_estimados_y_propiedad() -> None:
+    from app.providers.yfinance_provider import parse_estimates, parse_ownership
+
+    idx = pd.Index(["0q", "+1q", "0y", "+1y"], name="period")
+    earnings = pd.DataFrame(
+        {"avg": [2.9, 2.1, 9.4, None], "low": [2.8, 1.8, 8.2, None],
+         "numberOfAnalysts": [25, 23, 40, None], "growth": [0.03, 0.07, 0.05, None]},
+        index=idx,
+    )  # fmt: skip
+    trend = pd.DataFrame({"current": [2.9], "90daysAgo": [2.8]}, index=pd.Index(["0q"]))
+    revisions = pd.DataFrame({"upLast7days": [10], "downLast7Days": [4]}, index=pd.Index(["0q"]))
+
+    estimates = parse_estimates(earnings, pd.DataFrame(), trend, revisions)
+
+    assert [e.period for e in estimates] == ["0q", "+1q", "0y"]  # +1y sin datos
+    assert (estimates[0].eps_avg, estimates[0].eps_analysts) == (2.9, 25)
+    assert estimates[0].trend["90d"] == 2.8
+    assert estimates[0].revisions == {"up_7d": 10, "down_7d": 4}
+
+    major = pd.DataFrame(
+        {"Value": [0.017, 0.665, 0.676, 7794.0]},
+        index=pd.Index(["insidersPercentHeld", "institutionsPercentHeld",
+                        "institutionsFloatPercentHeld", "institutionsCount"]),
+    )  # fmt: skip
+    institutions = pd.DataFrame(
+        [{"Date Reported": pd.Timestamp("2026-09-30"), "Holder": "Blackrock Inc.",
+          "pctHeld": 0.0796, "Shares": 1.157e9, "Value": 4.096e11, "pctChange": -0.0051}]
+    )  # fmt: skip
+    roster = pd.DataFrame([{"Name": "COOK TIMOTHY D", "Position": "Officer and Director"}])
+
+    own = parse_ownership(major, institutions, roster)
+
+    assert (own.institutions_pct, own.institutions_count) == (0.665, 7794)
+    assert own.holders[0].report_date == date(2026, 9, 30)
+    assert own.roster[0].position == "Officer and Director"
+    assert parse_ownership(pd.DataFrame(), pd.DataFrame(), pd.DataFrame()).holders == []

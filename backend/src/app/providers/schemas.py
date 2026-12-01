@@ -180,3 +180,73 @@ class NewsIn(_Model):
     headline: str
     summary: str | None = None
     publisher: str | None = None
+
+
+class PriceTargetIn(_Model):
+    low: float | None
+    mean: float | None
+    median: float | None
+    high: float | None
+    analysts: int | None
+
+
+class ShortInterestIn(_Model):
+    settlement_date: date
+    short_shares: float | None
+    pct_float: float | None  # fracción (0.0099 = 0.99 %)
+    days_to_cover: float | None
+
+
+class QuoteInfoIn(_Model):
+    """Lo que sale de una sola consulta de `info` en yfinance."""
+
+    price_target: PriceTargetIn | None = None
+    short_interest: list[ShortInterestIn] = []  # el último dato y el del mes anterior
+    ex_dividend: date | None = None
+    dividend_payment: date | None = None
+    last_dividend: float | None = None
+
+
+EstimatePeriod = Literal["0q", "+1q", "0y", "+1y"]
+
+
+class EstimateIn(_Model):
+    period: EstimatePeriod
+    eps_avg: float | None = None
+    eps_low: float | None = None
+    eps_high: float | None = None
+    eps_year_ago: float | None = None
+    eps_growth: float | None = None
+    eps_analysts: int | None = None
+    revenue_avg: float | None = None
+    revenue_low: float | None = None
+    revenue_high: float | None = None
+    revenue_growth: float | None = None
+    revenue_analysts: int | None = None
+    # EPS promedio hoy y hace 7, 30, 60 y 90 días; revisiones al alza/baja en 7 y 30 días.
+    trend: dict[str, float | None] = {}
+    revisions: dict[str, int | None] = {}
+
+
+class HolderIn(_Model):
+    holder: str
+    report_date: date
+    shares: float | None
+    value: float | None
+    pct_held: float | None
+    pct_change: float | None
+
+
+class RosterIn(_Model):
+    name: str
+    position: str | None
+    shares: float | None = None
+
+
+class OwnershipIn(_Model):
+    insiders_pct: float | None = None
+    institutions_pct: float | None = None
+    institutions_float_pct: float | None = None
+    institutions_count: int | None = None
+    holders: list[HolderIn] = []
+    roster: list[RosterIn] = []

@@ -55,7 +55,7 @@ describe('ficha de empresa', () => {
     expect(screen.getByText('28 sep')).toBeInTheDocument() // cierre fiscal 0928
   })
 
-  it('las pestañas habilitadas enlazan a su ruta y las pendientes están deshabilitadas', async () => {
+  it('cada pestaña enlaza a su ruta', async () => {
     renderRoute('/empresa/DEMO/resumen')
     const nav = await screen.findByRole('navigation', { name: 'Pestañas de la ficha' })
 
@@ -71,7 +71,10 @@ describe('ficha de empresa', () => {
       'href',
       '/empresa/DEMO/pares',
     )
-    expect(within(nav).getByText(/Analistas/)).toHaveAttribute('aria-disabled', 'true')
+    expect(within(nav).getByRole('link', { name: 'Analistas e insiders' })).toHaveAttribute(
+      'href',
+      '/empresa/DEMO/analistas',
+    )
   })
 
   it('la ruta de empresa sin pestaña redirige al resumen', async () => {

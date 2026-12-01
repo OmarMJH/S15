@@ -170,7 +170,18 @@ Responde «¿cómo se compara con su industria?». Los pares son los de Finnhub 
 
 La primera vez se descargan los datos de cada par (unos segundos cada uno) y la tabla se llena conforme llegan; después salen de la caché.
 
-La pestaña **Analistas e insiders** aparece deshabilitada: llega con el entregable 2.6 (ver PLAN.md 4.4).
+#### Analistas e insiders
+
+Responde «¿qué esperan los analistas y qué hacen los directivos?»:
+
+- **Precio objetivo** (mínimo, promedio, mediana y máximo contra el precio) y **recomendaciones** por mes.
+- **Sorpresas de EPS** de los últimos trimestres y **estimados** del trimestre y año fiscal, con su tendencia de 90 días y las revisiones al alza o a la baja.
+- **Próximos eventos:** reporte de resultados (con la hora y el EPS estimado), ex-dividendo y pago. También aparecen en el Resumen.
+- **Insiders:** compras y ventas en mercado por mes y la tabla de Formularios 4 con el cargo de cada persona.
+- **Institucionales** (principales tenedores 13F), **short interest** y **dividendo por acción** por año.
+- **Noticias** de los últimos 30 días.
+
+Las fuentes son Finnhub y Yahoo Finance; los ETF no tienen esta pestaña.
 
 ### Comparador
 
@@ -192,7 +203,7 @@ Los tickers de la lista se actualizan solos (horarios de Nueva York):
 |-----|--------|----------|
 | `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts` |
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y de SPY, tasa libre de riesgo y snapshot de la lista |
-| `analistas_eventos` | Diario, 06:00 | Industria y pares de la lista desde Finnhub (cada 7 días) |
+| `analistas_eventos` | Diario, 06:00 | Analistas, calendario, insiders, noticias, precio objetivo, estimados y short interest; industria, pares e institucionales cada 7 días |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
 
 «Actualizar ahora», en la lista, deja una solicitud que el worker toma en menos de un minuto. El historial de ejecuciones queda en la tabla `job_runs`.

@@ -795,7 +795,7 @@ Sin preguntas abiertas en esta sección.
 
 Los múltiplos de valoración (P/E, EV/EBITDA…) no se guardan por periodo porque dependen del precio de cada día. Se calculan al vuelo: precio del día ÷ métrica TTM vigente en esa fecha. Su último valor queda en el snapshot.
 
-#### Analistas, eventos y flujos *(fase 2)*
+#### Analistas, eventos y flujos *(fase 2, hecho en 2.6)*
 
 | Tabla | Llave | Columnas principales |
 |-------|-------|----------------------|
@@ -807,9 +807,11 @@ Los múltiplos de valoración (P/E, EV/EBITDA…) no se guardan por periodo porq
 | `insider_transactions` | `instrument_id` + id del proveedor | `filing_date`, `transaction_date`, `name`, `title`, `code`, `shares`, `price`, `value`, `shares_after` |
 | `institutional_holdings` | `instrument_id` + `report_date` + `holder` | `shares`, `value`, `pct_outstanding`, `change` |
 | `short_interest` | `instrument_id` + `settlement_date` | `short_shares`, `pct_float`, `days_to_cover` |
-| `news` | `url` | `instrument_id`, `published_at`, `headline`, `summary`, `publisher` |
+| `news` | `instrument_id` + `url` | `published_at`, `headline`, `summary`, `publisher` |
+| `insider_roster` | `instrument_id` + `name` | `position`, `shares` (cargo de cada insider, de yfinance) |
+| `ownership_summary` | `instrument_id` + `as_of` | `insiders_pct`, `institutions_pct`, `institutions_float_pct`, `institutions_count` |
 
-Todas llevan además `source` y `loaded_at`.
+Todas llevan además `source` y `loaded_at`. Cambios al construirlo (2.6): `news` lleva el instrumento en la llave porque una nota puede ser de varias empresas de la lista; `estimates` guarda también el rango de ingresos, el crecimiento, `trend` (EPS de hace 7/30/60/90 días) y `revisions`; `earnings` guarda año y trimestre fiscal; el cargo del insider vive en `insider_roster` y se empata al leer.
 
 #### Macro
 
@@ -1065,6 +1067,7 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 2.6 | Hecho (2026-12-01) | Pestaña Analistas e insiders: precio objetivo (rango con el precio y el promedio), recomendaciones por mes, sorpresas de EPS, estimados con su tendencia y revisiones, próximos eventos y último año, insiders (barras de compras y ventas en mercado por mes y tabla con cargo), institucionales, short interest, dividendo por acción por año y noticias. Próximos eventos también en el Resumen. El job `analistas_eventos` refresca todo cada día (institucionales cada semana). Revisado con AAPL y NVDA reales en claro, oscuro y a 390 px. |
 | 2.5 | Hecho (2026-12-01) | Adaptador de Finnhub (perfil, pares, analistas, calendario, insiders y noticias; la 2.5 usa los dos primeros). Pestaña Pares con tabla por categoría coloreada por percentil, mediana de los pares, puntaje por categoría, dispersión y rendimiento en base 100 con el ETF sectorial; lista de pares editable. Comparador `/comparar` (hasta 5 tickers). Valoración por comparables (mediana y cuartiles de P/E, EV/EBITDA y P/FCF de los pares) en Valoración y en el football field. Sector por la industria de Finnhub. Revisado con NVDA y sus 10 pares reales en claro, oscuro y a 390 px. |
 | 2.4 | Hecho (2026-11-27) | Pestaña Valoración: DCF por etapas con formulario y recálculo en vivo, flujos proyectados, sensibilidad WACC × g, DCF inverso, múltiplos históricos, Graham, DDM, football field y escenarios guardados. El DCF coincide con el cálculo a mano (±1e-6). Revisado con 8 empresas reales en claro, oscuro y a 390 px. Comparables queda para 2.5 (requiere pares). |
 | 2.2 | Hecho (2026-11-27) | Screener en `/lista`: presets, filtros por rango, señal, sector, zona Z y etiquetas, columnas configurables, CSV, filtros guardados y mapa por sector. Revisado con 12 tickers reales en claro, oscuro y a 390 px. |
@@ -1100,6 +1103,14 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **Job `analistas_eventos` (diario, 06:00):** industria y pares de la lista cada 7 días; bajo demanda, cada 30. Un fallo del proveedor no se reintenta sino hasta 1 hora después. Sin key no hay aviso en cada ficha (la industria es opcional).
 - **Logs sin keys:** `httpx2` registra en INFO la URL completa (con `api_key` o `token`); se sube a WARNING.
 - **Deuda cero:** una empresa que nunca reportó ninguna etiqueta de deuda (ALAB, MPWR) tiene deuda total 0, no "sin dato"; así tiene EV, ROIC y deuda/capital.
+- **Fuentes de la 2.6:** Finnhub (API oficial) para recomendaciones, sorpresas, calendario, insiders y noticias; yfinance para lo que en Finnhub es de pago. De yfinance salen 4 peticiones por ticker: `info` (precio objetivo, short interest y fechas de dividendo, 2), estimados (1) e institucionales con el roster de insiders (1, semanal).
+- **Historia que se acumula:** Finnhub solo da 4 trimestres de sorpresas y yfinance solo el último short interest (y el del mes anterior), así que `earnings` y `short_interest` crecen con cada consulta; `price_targets` y `estimates` guardan una fila por día.
+- **Fecha de reporte:** la sorpresa (Finnhub `/stock/earnings`) no trae fecha; se toma del calendario del mismo trimestre fiscal, se carguen en el orden que sea.
+- **Calendario:** se pide por ticker (35 días atrás y 120 adelante) y reemplaza esa ventana, para que una fecha movida no quede duplicada. Ex-dividendo y pago salen de `info` de yfinance; coinciden con el historial de precios (AAPL 12-nov-2026).
+- **Insiders:** la primera vez se piden 2 años; después, desde el último filing menos 30 días. Un Formulario 4 repite líneas idénticas: se guarda una. El cargo se empata por apellido y algún nombre de pila, sin iniciales ni sufijos (Finnhub escribe "Kress Colette" y Yahoo "KRESS COLETTE M."). Las barras por mes solo cuentan compras (P) y ventas (S) en mercado, sin derivados.
+- **Frescura de la 2.6:** 24 h bajo demanda (noticias 6 h, institucionales 7 días); el job usa 20 h para que un horario un poco más temprano que el de ayer no se salte la carga. Cada pestaña revisa solo los datasets que muestra. Los ETF no tienen analistas ni insiders.
+- **Noticias:** se muestran 12 y un botón para ver todas (hasta 60 de 30 días); se borran a los 90 días. Los titulares se pintan como texto, nunca como HTML.
+- **Refresco común:** `services/refresh.py` concentra la regla de frescura, el reintento tras 1 hora y el trato de "sin datos" y "sin key", para perfil, pares y los seis datasets de la 2.6.
 - **Pendiente de la normalización:** AMD y MRVL reparten la D&A en `OtherDepreciationAndAmortization` + `AmortizationOfIntangibleAssets`, así que no tienen EBITDA. Sumarlas cambia el EBITDA de otras empresas: se revisa con la muestra de validación (5.3) antes de tocar el mapa.
 - **Renormalización automática:** `company_profiles.normalization_version` guarda una huella de `concepts.yaml`, `predecessors.yaml` y `NORMALIZATION_CODE_VERSION`. Si no coincide, la ficha y el snapshot vuelven a normalizar con las respuestas guardadas; así un cambio del mapa no requiere `make renormalize`.
 

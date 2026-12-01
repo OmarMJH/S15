@@ -17,7 +17,7 @@ const TABS: { slug: string | null; label: string }[] = [
   { slug: 'valoracion', label: 'Valoración' },
   { slug: 'riesgo', label: 'Riesgo' },
   { slug: 'pares', label: 'Pares' },
-  { slug: null, label: 'Analistas e insiders' },
+  { slug: 'analistas', label: 'Analistas e insiders' },
 ]
 
 export function CompanyLayout() {

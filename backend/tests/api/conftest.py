@@ -19,12 +19,24 @@ from app.providers.schemas import (
     CompanyFacts,
     CompanySubmissions,
     CorporateActionIn,
+    EarningsEventIn,
+    EarningsSurpriseIn,
+    EstimateIn,
     FilingRef,
+    HolderIn,
+    InsiderTransactionIn,
     MacroObservationIn,
     MacroSeriesData,
+    NewsIn,
+    OwnershipIn,
     PriceBar,
     PriceHistory,
+    PriceTargetIn,
     ProfileIn,
+    QuoteInfoIn,
+    RecommendationIn,
+    RosterIn,
+    ShortInterestIn,
     TickerEntry,
 )
 from tests.normalization.factsbuilder import Facts
@@ -250,6 +262,8 @@ class FakeFinnhub:
         self.peer_calls: list[str] = []
         self.industries = {"DEMO": "Media", "OTRO": "Retail"}
         self.peers = {"DEMO": ["OTRO", "FRGN", "NOEXISTE"]}
+        self.calls: dict[str, int] = {}
+        self.insider_since: list[date] = []
 
     def _check(self) -> None:
         if not self.configured:
@@ -267,6 +281,229 @@ class FakeFinnhub:
         self.peer_calls.append(symbol)
         return list(self.peers.get(symbol, []))
 
+    # --- 2.6: solo DEMO tiene datos ---
+
+    def _count(self, endpoint: str) -> None:
+        self._check()
+        self.calls[endpoint] = self.calls.get(endpoint, 0) + 1
+
+    def get_recommendations(
+        self, symbol: str, *, instrument_id: int | None = None
+    ) -> list[RecommendationIn]:
+        self._count("recommendation")
+        if symbol != "DEMO":
+            return []
+        return [
+            RecommendationIn(
+                period=date(2025, 2, 1), strong_buy=5, buy=10, hold=8, sell=1, strong_sell=0
+            ),
+            RecommendationIn(
+                period=date(2025, 3, 1), strong_buy=6, buy=11, hold=7, sell=1, strong_sell=0
+            ),
+        ]
+
+    def get_earnings_surprises(
+        self, symbol: str, *, instrument_id: int | None = None
+    ) -> list[EarningsSurpriseIn]:
+        self._count("earnings")
+        if symbol != "DEMO":
+            return []
+        return [
+            EarningsSurpriseIn(
+                period_end=date(2024, 9, 30),
+                fiscal_year=2024,
+                fiscal_quarter=3,
+                eps_actual=1.10,
+                eps_estimate=1.00,
+                surprise_pct=10.0,
+            ),
+            EarningsSurpriseIn(
+                period_end=date(2024, 12, 31),
+                fiscal_year=2024,
+                fiscal_quarter=4,
+                eps_actual=1.20,
+                eps_estimate=1.25,
+                surprise_pct=-4.0,
+            ),
+        ]
+
+    def get_earnings_calendar(
+        self, symbol: str, start: date, end: date, *, instrument_id: int | None = None
+    ) -> list[EarningsEventIn]:
+        self._count("calendar")
+        if symbol != "DEMO":
+            return []
+        return [
+            EarningsEventIn(
+                date=date(2025, 2, 1),
+                hour="amc",
+                fiscal_year=2024,
+                fiscal_quarter=4,
+                eps_estimate=1.25,
+                eps_actual=1.20,
+            ),
+            EarningsEventIn(
+                date=date(2025, 4, 30),
+                hour="bmo",
+                fiscal_year=2025,
+                fiscal_quarter=1,
+                eps_estimate=1.30,
+            ),
+        ]
+
+    def get_insider_transactions(
+        self, symbol: str, since: date, *, instrument_id: int | None = None
+    ) -> list[InsiderTransactionIn]:
+        self._count("insiders")
+        self.insider_since.append(since)
+        if symbol != "DEMO":
+            return []
+        return [
+            InsiderTransactionIn(
+                id="1:a",
+                name="Pérez Ana",
+                filing_date=date(2025, 2, 20),
+                transaction_date=date(2025, 2, 18),
+                code="S",
+                shares=-1000,
+                price=150.0,
+                shares_after=9000,
+            ),
+            InsiderTransactionIn(
+                id="2:b",
+                name="Ruiz Luis",
+                filing_date=date(2025, 1, 10),
+                transaction_date=date(2025, 1, 8),
+                code="P",
+                shares=500,
+                price=100.0,
+                shares_after=2500,
+            ),
+            InsiderTransactionIn(  # línea repetida del mismo Formulario 4
+                id="1:a",
+                name="Pérez Ana",
+                filing_date=date(2025, 2, 20),
+                transaction_date=date(2025, 2, 18),
+                code="S",
+                shares=-1000,
+                price=150.0,
+                shares_after=9000,
+            ),
+            InsiderTransactionIn(
+                id="3:c",
+                name="Pérez Ana",
+                filing_date=date(2025, 1, 5),
+                transaction_date=date(2025, 1, 3),
+                code="M",
+                shares=2000,
+                price=20.0,
+                shares_after=10000,
+                derivative=True,
+            ),
+        ]
+
+    def get_company_news(
+        self, symbol: str, start: date, end: date, *, instrument_id: int | None = None
+    ) -> list[NewsIn]:
+        self._count("news")
+        if symbol != "DEMO":
+            return []
+        return [
+            NewsIn(
+                url="https://n/1",
+                published_at=datetime(2025, 3, 1, 14, tzinfo=UTC),
+                headline="Demo sube",
+                publisher="Reuters",
+                summary="Resumen",
+            ),
+            NewsIn(
+                url="https://n/2",
+                published_at=datetime(2025, 2, 20, 9, tzinfo=UTC),
+                headline="Demo reporta",
+                publisher=None,
+            ),
+        ]
+
+
+class FakeYahooAnalysis:
+    """Precio objetivo, estimados, short interest, dividendos e institucionales de DEMO."""
+
+    name = "yfinance"
+
+    def __init__(self) -> None:
+        self.calls: dict[str, int] = {}
+
+    def _count(self, endpoint: str, symbol: str) -> None:
+        self.calls[endpoint] = self.calls.get(endpoint, 0) + 1
+        if symbol != "DEMO":
+            raise EmptyData(self.name, f"sin datos de {symbol}")
+
+    def get_quote_info(self, symbol: str, *, instrument_id: int | None = None) -> QuoteInfoIn:
+        self._count("info", symbol)
+        return QuoteInfoIn(
+            price_target=PriceTargetIn(low=90.0, mean=120.0, median=118.0, high=150.0, analysts=20),
+            short_interest=[
+                ShortInterestIn(
+                    settlement_date=date(2025, 2, 14),
+                    short_shares=2e6,
+                    pct_float=0.021,
+                    days_to_cover=1.8,
+                ),
+                ShortInterestIn(
+                    settlement_date=date(2025, 1, 15),
+                    short_shares=1.5e6,
+                    pct_float=None,
+                    days_to_cover=None,
+                ),
+            ],
+            ex_dividend=date(2025, 5, 5),
+            dividend_payment=date(2025, 5, 15),
+            last_dividend=0.25,
+        )
+
+    def get_estimates(self, symbol: str, *, instrument_id: int | None = None) -> list[EstimateIn]:
+        self._count("estimates", symbol)
+        return [
+            EstimateIn(period="+1y", eps_avg=5.5, eps_analysts=18, revenue_avg=2.3e9),
+            EstimateIn(
+                period="0q",
+                eps_avg=1.3,
+                eps_low=1.2,
+                eps_high=1.4,
+                eps_analysts=15,
+                trend={"current": 1.3, "7d": 1.3, "30d": 1.28, "60d": 1.25, "90d": 1.2},
+                revisions={"up_7d": 2, "up_30d": 4, "down_7d": 0, "down_30d": 1},
+            ),
+        ]
+
+    def get_ownership(self, symbol: str, *, instrument_id: int | None = None) -> OwnershipIn:
+        self._count("holders", symbol)
+        return OwnershipIn(
+            insiders_pct=0.02,
+            institutions_pct=0.65,
+            institutions_float_pct=0.66,
+            institutions_count=1500,
+            holders=[
+                HolderIn(
+                    holder="Vanguard",
+                    report_date=date(2024, 12, 31),
+                    shares=8e6,
+                    value=9e8,
+                    pct_held=0.08,
+                    pct_change=0.01,
+                ),
+                HolderIn(
+                    holder="BlackRock",
+                    report_date=date(2024, 12, 31),
+                    shares=7e6,
+                    value=8e8,
+                    pct_held=0.07,
+                    pct_change=-0.02,
+                ),
+            ],
+            roster=[RosterIn(name="PÉREZ ANA", position="Chief Financial Officer")],
+        )
+
 
 class Fakes:
     def __init__(self) -> None:
@@ -274,6 +511,7 @@ class Fakes:
         self.sec = FakeSec()
         self.macro = FakeMacro()
         self.finnhub = FakeFinnhub()
+        self.yahoo = FakeYahooAnalysis()
         self.now = NOW
 
     def providers(self) -> Providers:
@@ -283,6 +521,12 @@ class Fakes:
             macro=ProviderChain("macro", [self.macro]),
             profile=ProviderChain("perfil", [self.finnhub]),
             peers=ProviderChain("pares", [self.finnhub]),
+            analysts=ProviderChain("analistas", [self.finnhub]),
+            events=ProviderChain("eventos", [self.finnhub]),
+            insiders=ProviderChain("insiders", [self.finnhub]),
+            news=ProviderChain("noticias", [self.finnhub]),
+            estimates=ProviderChain("estimados", [self.yahoo]),
+            ownership=ProviderChain("propiedad", [self.yahoo]),
         )
 
     def advance(self, days: int) -> None:

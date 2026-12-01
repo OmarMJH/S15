@@ -793,3 +793,164 @@ class PerformanceOut(BaseModel):
     dates: list[date]
     series: list[PerformanceSeriesOut]
     missing: list[str]
+
+
+# --- Analistas, insiders, eventos y noticias (2.6) ----------------------------------------
+
+
+class RecommendationOut(BaseModel):
+    period: date
+    strong_buy: int
+    buy: int
+    hold: int
+    sell: int
+    strong_sell: int
+
+
+class PriceTargetOut(BaseModel):
+    as_of: date
+    low: float | None
+    mean: float | None
+    median: float | None
+    high: float | None
+    analysts: int | None
+    upside_mean: float | None = Field(description="Promedio / precio − 1")
+
+
+class SurpriseOut(BaseModel):
+    period_end: date
+    fiscal_year: int | None
+    fiscal_quarter: int | None
+    report_date: date | None
+    eps_actual: float | None
+    eps_estimate: float | None
+    surprise_pct: float | None = Field(description="En fracción (0.036 = +3.6 %)")
+
+
+class EstimateOut(BaseModel):
+    period: Literal["0q", "+1q", "0y", "+1y"]
+    label: str
+    eps_avg: float | None
+    eps_low: float | None
+    eps_high: float | None
+    eps_year_ago: float | None
+    eps_growth: float | None
+    eps_analysts: int | None
+    revenue_avg: float | None
+    revenue_low: float | None
+    revenue_high: float | None
+    revenue_growth: float | None
+    revenue_analysts: int | None
+    trend: dict[str, float | None] = Field(description="EPS promedio: current, 7d, 30d, 60d, 90d")
+    revisions: dict[str, int | None] = Field(description="up_7d, up_30d, down_7d, down_30d")
+
+
+class AnalystsOut(BaseModel):
+    ticker: str
+    available: bool
+    note: str | None
+    price: float | None
+    recommendations: list[RecommendationOut]
+    price_target: PriceTargetOut | None
+    surprises: list[SurpriseOut]
+    estimates_as_of: date | None
+    estimates: list[EstimateOut]
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+class InsiderTradeOut(BaseModel):
+    filing_date: date
+    transaction_date: date | None
+    name: str
+    title: str | None
+    code: str
+    code_label: str
+    shares: float = Field(description="Cambio en acciones (negativo = vende o entrega)")
+    price: float | None
+    value: float | None
+    shares_after: float | None
+    derivative: bool
+
+
+class InsiderMonthOut(BaseModel):
+    month: date
+    bought: float = Field(description="Valor comprado en mercado (código P)")
+    sold: float = Field(description="Valor vendido en mercado (código S)")
+    net: float
+
+
+class OwnershipSummaryOut(BaseModel):
+    as_of: date
+    insiders_pct: float | None
+    institutions_pct: float | None
+    institutions_float_pct: float | None
+    institutions_count: int | None
+
+
+class HolderOut(BaseModel):
+    holder: str
+    report_date: date
+    shares: float | None
+    value: float | None
+    pct_outstanding: float | None
+    change: float | None
+
+
+class ShortInterestOut(BaseModel):
+    settlement_date: date
+    short_shares: float | None
+    pct_float: float | None
+    days_to_cover: float | None
+
+
+class OwnershipOut(BaseModel):
+    ticker: str
+    available: bool
+    note: str | None
+    insiders: list[InsiderTradeOut]
+    insider_months: list[InsiderMonthOut]
+    summary: OwnershipSummaryOut | None
+    holders: list[HolderOut]
+    short_interest: list[ShortInterestOut]
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+class EventOut(BaseModel):
+    date: date
+    type: Literal["earnings", "ex_dividend", "dividend_payment", "split", "dividend"]
+    label: str
+    detail: str | None
+
+
+class DividendYearOut(BaseModel):
+    year: int
+    dps: float
+    payments: int
+    growth: float | None
+    partial: bool = Field(description="Año en curso: aún pueden faltar pagos")
+
+
+class EventsOut(BaseModel):
+    ticker: str
+    upcoming: list[EventOut]
+    recent: list[EventOut]
+    dividends_by_year: list[DividendYearOut]
+    sources: list[SourceInfo]
+    warnings: list[str]
+
+
+class NewsItemOut(BaseModel):
+    published_at: datetime
+    headline: str
+    summary: str | None
+    publisher: str | None
+    url: str
+
+
+class NewsOut(BaseModel):
+    ticker: str
+    items: list[NewsItemOut]
+    sources: list[SourceInfo]
+    warnings: list[str]

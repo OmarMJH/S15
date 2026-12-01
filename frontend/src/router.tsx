@@ -3,6 +3,7 @@ import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from './components/layout/AppShell'
 import { CompanyLayout } from './routes/Company'
 import { ChartTab } from './routes/company/ChartTab'
+import { AnalystsTab } from './routes/company/AnalystsTab'
 import { FinancialsTab } from './routes/company/FinancialsTab'
 import { PeersTab } from './routes/company/PeersTab'
 import { RatiosTab } from './routes/company/RatiosTab'
@@ -34,6 +35,7 @@ export const routes: RouteObject[] = [
           { path: 'valoracion', element: <ValuationTab /> },
           { path: 'riesgo', element: <RiskTab /> },
           { path: 'pares', element: <PeersTab /> },
+          { path: 'analistas', element: <AnalystsTab /> },
           { path: '*', element: <Navigate to="resumen" replace /> },
         ],
       },

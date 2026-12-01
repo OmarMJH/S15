@@ -31,7 +31,11 @@ import {
   type WatchlistItem,
   type WatchlistPatch,
   type Jobs,
+  type Analysts,
   type Compare,
+  type CompanyEvents,
+  type CompanyNews,
+  type Ownership,
   type Peers,
   type Performance,
   type PerformanceRange,
@@ -374,4 +378,31 @@ export function usePerformance(tickers: string[], range: PerformanceRange, enabl
     staleTime: STALE,
     placeholderData: keepPreviousData,
   })
+}
+
+// --- Analistas, insiders, eventos y noticias (2.6) ----------------------------------------
+
+function companyQuery<T>(ticker: string, path: string) {
+  return {
+    queryKey: [path, ticker],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getJson<T>(`/companies/${encodeURIComponent(ticker)}/${path}`, undefined, signal),
+    staleTime: STALE,
+  }
+}
+
+export function useAnalysts(ticker: string) {
+  return useQuery(companyQuery<Analysts>(ticker, 'analysts'))
+}
+
+export function useOwnership(ticker: string) {
+  return useQuery(companyQuery<Ownership>(ticker, 'ownership'))
+}
+
+export function useCompanyEvents(ticker: string) {
+  return useQuery(companyQuery<CompanyEvents>(ticker, 'events'))
+}
+
+export function useCompanyNews(ticker: string) {
+  return useQuery(companyQuery<CompanyNews>(ticker, 'news'))
 }

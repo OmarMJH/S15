@@ -282,6 +282,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/analysts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analistas (módulo J) */
+        get: operations["analysts_api_companies__ticker__analysts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insiders e institucionales */
+        get: operations["ownership_api_companies__ticker__ownership_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eventos (módulo K) */
+        get: operations["events_api_companies__ticker__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Noticias de los últimos 30 días */
+        get: operations["news_api_companies__ticker__news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-status": {
         parameters: {
             query?: never;
@@ -529,6 +597,30 @@ export interface components {
              * @description Por año fiscal, al precio del cierre del año
              */
             history: components["schemas"]["ScorePoint"][];
+        };
+        /** AnalystsOut */
+        AnalystsOut: {
+            /** Ticker */
+            ticker: string;
+            /** Available */
+            available: boolean;
+            /** Note */
+            note: string | null;
+            /** Price */
+            price: number | null;
+            /** Recommendations */
+            recommendations: components["schemas"]["RecommendationOut"][];
+            price_target: components["schemas"]["PriceTargetOut"] | null;
+            /** Surprises */
+            surprises: components["schemas"]["SurpriseOut"][];
+            /** Estimates As Of */
+            estimates_as_of: string | null;
+            /** Estimates */
+            estimates: components["schemas"]["EstimateOut"][];
+            /** Sources */
+            sources: components["schemas"]["SourceInfo"][];
+            /** Warnings */
+            warnings: string[];
         };
         /** Bar */
         Bar: {
@@ -868,6 +960,22 @@ export interface components {
              */
             ranges: components["schemas"]["RangeOut"][];
         };
+        /** DividendYearOut */
+        DividendYearOut: {
+            /** Year */
+            year: number;
+            /** Dps */
+            dps: number;
+            /** Payments */
+            payments: number;
+            /** Growth */
+            growth: number | null;
+            /**
+             * Partial
+             * @description Año en curso: aún pueden faltar pagos
+             */
+            partial: boolean;
+        };
         /** DrawdownOut */
         DrawdownOut: {
             /** Value */
@@ -888,6 +996,84 @@ export interface components {
             duration_days: number;
             /** Recovery Days */
             recovery_days: number | null;
+        };
+        /** EstimateOut */
+        EstimateOut: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "0q" | "+1q" | "0y" | "+1y";
+            /** Label */
+            label: string;
+            /** Eps Avg */
+            eps_avg: number | null;
+            /** Eps Low */
+            eps_low: number | null;
+            /** Eps High */
+            eps_high: number | null;
+            /** Eps Year Ago */
+            eps_year_ago: number | null;
+            /** Eps Growth */
+            eps_growth: number | null;
+            /** Eps Analysts */
+            eps_analysts: number | null;
+            /** Revenue Avg */
+            revenue_avg: number | null;
+            /** Revenue Low */
+            revenue_low: number | null;
+            /** Revenue High */
+            revenue_high: number | null;
+            /** Revenue Growth */
+            revenue_growth: number | null;
+            /** Revenue Analysts */
+            revenue_analysts: number | null;
+            /**
+             * Trend
+             * @description EPS promedio: current, 7d, 30d, 60d, 90d
+             */
+            trend: {
+                [key: string]: number | null;
+            };
+            /**
+             * Revisions
+             * @description up_7d, up_30d, down_7d, down_30d
+             */
+            revisions: {
+                [key: string]: number | null;
+            };
+        };
+        /** EventOut */
+        EventOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "earnings" | "ex_dividend" | "dividend_payment" | "split" | "dividend";
+            /** Label */
+            label: string;
+            /** Detail */
+            detail: string | null;
+        };
+        /** EventsOut */
+        EventsOut: {
+            /** Ticker */
+            ticker: string;
+            /** Upcoming */
+            upcoming: components["schemas"]["EventOut"][];
+            /** Recent */
+            recent: components["schemas"]["EventOut"][];
+            /** Dividends By Year */
+            dividends_by_year: components["schemas"]["DividendYearOut"][];
+            /** Sources */
+            sources: components["schemas"]["SourceInfo"][];
+            /** Warnings */
+            warnings: string[];
         };
         /** FcfPoint */
         FcfPoint: {
@@ -1079,6 +1265,24 @@ export interface components {
             /** Value */
             value: number | null;
         };
+        /** HolderOut */
+        HolderOut: {
+            /** Holder */
+            holder: string;
+            /**
+             * Report Date
+             * Format: date
+             */
+            report_date: string;
+            /** Shares */
+            shares: number | null;
+            /** Value */
+            value: number | null;
+            /** Pct Outstanding */
+            pct_outstanding: number | null;
+            /** Change */
+            change: number | null;
+        };
         /**
          * InFilter
          * @description Sector, zona de Altman o etiqueta (id) dentro de la lista de valores.
@@ -1096,6 +1300,57 @@ export interface components {
             field: "sector" | "altman_zone" | "tags";
             /** Values */
             values: string[];
+        };
+        /** InsiderMonthOut */
+        InsiderMonthOut: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Bought
+             * @description Valor comprado en mercado (código P)
+             */
+            bought: number;
+            /**
+             * Sold
+             * @description Valor vendido en mercado (código S)
+             */
+            sold: number;
+            /** Net */
+            net: number;
+        };
+        /** InsiderTradeOut */
+        InsiderTradeOut: {
+            /**
+             * Filing Date
+             * Format: date
+             */
+            filing_date: string;
+            /** Transaction Date */
+            transaction_date: string | null;
+            /** Name */
+            name: string;
+            /** Title */
+            title: string | null;
+            /** Code */
+            code: string;
+            /** Code Label */
+            code_label: string;
+            /**
+             * Shares
+             * @description Cambio en acciones (negativo = vende o entrega)
+             */
+            shares: number;
+            /** Price */
+            price: number | null;
+            /** Value */
+            value: number | null;
+            /** Shares After */
+            shares_after: number | null;
+            /** Derivative */
+            derivative: boolean;
         };
         /** IssueOut */
         IssueOut: {
@@ -1217,6 +1472,71 @@ export interface components {
              * @description Precio si volviera a la mediana
              */
             implied_price: number | null;
+        };
+        /** NewsItemOut */
+        NewsItemOut: {
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Headline */
+            headline: string;
+            /** Summary */
+            summary: string | null;
+            /** Publisher */
+            publisher: string | null;
+            /** Url */
+            url: string;
+        };
+        /** NewsOut */
+        NewsOut: {
+            /** Ticker */
+            ticker: string;
+            /** Items */
+            items: components["schemas"]["NewsItemOut"][];
+            /** Sources */
+            sources: components["schemas"]["SourceInfo"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** OwnershipOut */
+        OwnershipOut: {
+            /** Ticker */
+            ticker: string;
+            /** Available */
+            available: boolean;
+            /** Note */
+            note: string | null;
+            /** Insiders */
+            insiders: components["schemas"]["InsiderTradeOut"][];
+            /** Insider Months */
+            insider_months: components["schemas"]["InsiderMonthOut"][];
+            summary: components["schemas"]["OwnershipSummaryOut"] | null;
+            /** Holders */
+            holders: components["schemas"]["HolderOut"][];
+            /** Short Interest */
+            short_interest: components["schemas"]["ShortInterestOut"][];
+            /** Sources */
+            sources: components["schemas"]["SourceInfo"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** OwnershipSummaryOut */
+        OwnershipSummaryOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Insiders Pct */
+            insiders_pct: number | null;
+            /** Institutions Pct */
+            institutions_pct: number | null;
+            /** Institutions Float Pct */
+            institutions_float_pct: number | null;
+            /** Institutions Count */
+            institutions_count: number | null;
         };
         /** PeersIn */
         PeersIn: {
@@ -1410,6 +1730,29 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** PriceTargetOut */
+        PriceTargetOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Low */
+            low: number | null;
+            /** Mean */
+            mean: number | null;
+            /** Median */
+            median: number | null;
+            /** High */
+            high: number | null;
+            /** Analysts */
+            analysts: number | null;
+            /**
+             * Upside Mean
+             * @description Promedio / precio − 1
+             */
+            upside_mean: number | null;
+        };
         /** ProjectionOut */
         ProjectionOut: {
             /** Year */
@@ -1534,6 +1877,24 @@ export interface components {
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** RecommendationOut */
+        RecommendationOut: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Strong Buy */
+            strong_buy: number;
+            /** Buy */
+            buy: number;
+            /** Hold */
+            hold: number;
+            /** Sell */
+            sell: number;
+            /** Strong Sell */
+            strong_sell: number;
         };
         /** RefreshRequestOut */
         RefreshRequestOut: {
@@ -1771,6 +2132,20 @@ export interface components {
             /** Values */
             values: (number | null)[];
         };
+        /** ShortInterestOut */
+        ShortInterestOut: {
+            /**
+             * Settlement Date
+             * Format: date
+             */
+            settlement_date: string;
+            /** Short Shares */
+            short_shares: number | null;
+            /** Pct Float */
+            pct_float: number | null;
+            /** Days To Cover */
+            days_to_cover: number | null;
+        };
         /** SignalOut */
         SignalOut: {
             /** Indicator */
@@ -1835,6 +2210,29 @@ export interface components {
             values: (number | null)[];
             /** Derived */
             derived: boolean[];
+        };
+        /** SurpriseOut */
+        SurpriseOut: {
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Fiscal Year */
+            fiscal_year: number | null;
+            /** Fiscal Quarter */
+            fiscal_quarter: number | null;
+            /** Report Date */
+            report_date: string | null;
+            /** Eps Actual */
+            eps_actual: number | null;
+            /** Eps Estimate */
+            eps_estimate: number | null;
+            /**
+             * Surprise Pct
+             * @description En fracción (0.036 = +3.6 %)
+             */
+            surprise_pct: number | null;
         };
         /** TagIn */
         TagIn: {
@@ -2659,6 +3057,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PerformanceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analysts_api_companies__ticker__analysts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalystsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ownership_api_companies__ticker__ownership_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnershipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_api_companies__ticker__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_api_companies__ticker__news_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOut"];
                 };
             };
             /** @description Validation Error */

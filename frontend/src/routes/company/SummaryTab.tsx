@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { PriceRange } from '../../api/client'
-import { usePrices, useSummary } from '../../api/hooks'
+import { useCompanyEvents, usePrices, useSummary } from '../../api/hooks'
 import { PriceChart } from '../../components/charts/PriceChart'
 import { RANGES, type PaneKey } from '../../components/charts/priceChartConfig'
 import { GlossaryLink } from '../../components/glossary'
@@ -11,6 +11,7 @@ import { Sources } from '../../components/values'
 import type { Format } from '../../lib/format'
 import { useChartColors } from '../../lib/theme-context'
 import { useTicker } from '../useTicker'
+import { EventsCard } from './AnalystsTab'
 
 const NO_INDICATORS: string[] = []
 const NO_OVERLAYS: string[] = []
@@ -37,6 +38,7 @@ export function SummaryTab() {
   const [range, setRange] = useState<PriceRange>('1A')
   const summary = useSummary(ticker)
   const prices = usePrices(ticker, range, 'D', NO_INDICATORS)
+  const events = useCompanyEvents(ticker)
   const colors = useChartColors()
 
   if (summary.isPending)
@@ -107,6 +109,7 @@ export function SummaryTab() {
           <p className="text-sm text-ink-2">Sin historia suficiente para calcular señales.</p>
         )}
       </Card>
+      {events.data && events.data.upcoming.length > 0 && <EventsCard data={events.data} compact />}
       <Card title="Empresa">
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <Item label="Industria" value={s.industry} />

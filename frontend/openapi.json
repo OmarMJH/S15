@@ -975,6 +975,174 @@
         }
       }
     },
+    "/api/companies/{ticker}/analysts": {
+      "get": {
+        "tags": [
+          "analistas y eventos"
+        ],
+        "summary": "Analistas (módulo J)",
+        "operationId": "analysts_api_companies__ticker__analysts_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalystsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/ownership": {
+      "get": {
+        "tags": [
+          "analistas y eventos"
+        ],
+        "summary": "Insiders e institucionales",
+        "operationId": "ownership_api_companies__ticker__ownership_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnershipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/events": {
+      "get": {
+        "tags": [
+          "analistas y eventos"
+        ],
+        "summary": "Eventos (módulo K)",
+        "operationId": "events_api_companies__ticker__events_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/news": {
+      "get": {
+        "tags": [
+          "analistas y eventos"
+        ],
+        "summary": "Noticias de los últimos 30 días",
+        "operationId": "news_api_companies__ticker__news_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/data-status": {
       "get": {
         "tags": [
@@ -1685,6 +1853,112 @@
           "history"
         ],
         "title": "AltmanOut"
+      },
+      "AnalystsOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "recommendations": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendationOut"
+            },
+            "type": "array",
+            "title": "Recommendations"
+          },
+          "price_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceTargetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "surprises": {
+            "items": {
+              "$ref": "#/components/schemas/SurpriseOut"
+            },
+            "type": "array",
+            "title": "Surprises"
+          },
+          "estimates_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimates As Of"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/EstimateOut"
+            },
+            "type": "array",
+            "title": "Estimates"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "available",
+          "note",
+          "price",
+          "recommendations",
+          "price_target",
+          "surprises",
+          "estimates_as_of",
+          "estimates",
+          "sources",
+          "warnings"
+        ],
+        "title": "AnalystsOut"
       },
       "Bar": {
         "properties": {
@@ -2835,6 +3109,47 @@
         ],
         "title": "DcfOut"
       },
+      "DividendYearOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "dps": {
+            "type": "number",
+            "title": "Dps"
+          },
+          "payments": {
+            "type": "integer",
+            "title": "Payments"
+          },
+          "growth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Growth"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial",
+            "description": "Año en curso: aún pueden faltar pagos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "dps",
+          "payments",
+          "growth",
+          "partial"
+        ],
+        "title": "DividendYearOut"
+      },
       "DrawdownOut": {
         "properties": {
           "value": {
@@ -2889,6 +3204,290 @@
           "recovery_days"
         ],
         "title": "DrawdownOut"
+      },
+      "EstimateOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "0q",
+              "+1q",
+              "0y",
+              "+1y"
+            ],
+            "title": "Period"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "eps_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Avg"
+          },
+          "eps_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Low"
+          },
+          "eps_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps High"
+          },
+          "eps_year_ago": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Year Ago"
+          },
+          "eps_growth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Growth"
+          },
+          "eps_analysts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Analysts"
+          },
+          "revenue_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Avg"
+          },
+          "revenue_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Low"
+          },
+          "revenue_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue High"
+          },
+          "revenue_growth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Growth"
+          },
+          "revenue_analysts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Analysts"
+          },
+          "trend": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Trend",
+            "description": "EPS promedio: current, 7d, 30d, 60d, 90d"
+          },
+          "revisions": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Revisions",
+            "description": "up_7d, up_30d, down_7d, down_30d"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "label",
+          "eps_avg",
+          "eps_low",
+          "eps_high",
+          "eps_year_ago",
+          "eps_growth",
+          "eps_analysts",
+          "revenue_avg",
+          "revenue_low",
+          "revenue_high",
+          "revenue_growth",
+          "revenue_analysts",
+          "trend",
+          "revisions"
+        ],
+        "title": "EstimateOut"
+      },
+      "EventOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "earnings",
+              "ex_dividend",
+              "dividend_payment",
+              "split",
+              "dividend"
+            ],
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "type",
+          "label",
+          "detail"
+        ],
+        "title": "EventOut"
+      },
+      "EventsOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Upcoming"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Recent"
+          },
+          "dividends_by_year": {
+            "items": {
+              "$ref": "#/components/schemas/DividendYearOut"
+            },
+            "type": "array",
+            "title": "Dividends By Year"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "upcoming",
+          "recent",
+          "dividends_by_year",
+          "sources",
+          "warnings"
+        ],
+        "title": "EventsOut"
       },
       "FcfPoint": {
         "properties": {
@@ -3382,6 +3981,73 @@
         ],
         "title": "HistoryPoint"
       },
+      "HolderOut": {
+        "properties": {
+          "holder": {
+            "type": "string",
+            "title": "Holder"
+          },
+          "report_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Report Date"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "pct_outstanding": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct Outstanding"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holder",
+          "report_date",
+          "shares",
+          "value",
+          "pct_outstanding",
+          "change"
+        ],
+        "title": "HolderOut"
+      },
       "InFilter": {
         "properties": {
           "kind": {
@@ -3415,6 +4081,138 @@
         ],
         "title": "InFilter",
         "description": "Sector, zona de Altman o etiqueta (id) dentro de la lista de valores."
+      },
+      "InsiderMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "bought": {
+            "type": "number",
+            "title": "Bought",
+            "description": "Valor comprado en mercado (código P)"
+          },
+          "sold": {
+            "type": "number",
+            "title": "Sold",
+            "description": "Valor vendido en mercado (código S)"
+          },
+          "net": {
+            "type": "number",
+            "title": "Net"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "bought",
+          "sold",
+          "net"
+        ],
+        "title": "InsiderMonthOut"
+      },
+      "InsiderTradeOut": {
+        "properties": {
+          "filing_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Filing Date"
+          },
+          "transaction_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Date"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "code_label": {
+            "type": "string",
+            "title": "Code Label"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares",
+            "description": "Cambio en acciones (negativo = vende o entrega)"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "shares_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares After"
+          },
+          "derivative": {
+            "type": "boolean",
+            "title": "Derivative"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filing_date",
+          "transaction_date",
+          "name",
+          "title",
+          "code",
+          "code_label",
+          "shares",
+          "price",
+          "value",
+          "shares_after",
+          "derivative"
+        ],
+        "title": "InsiderTradeOut"
       },
       "IssueOut": {
         "properties": {
@@ -3800,6 +4598,242 @@
           "implied_price"
         ],
         "title": "MultipleOut"
+      },
+      "NewsItemOut": {
+        "properties": {
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "published_at",
+          "headline",
+          "summary",
+          "publisher",
+          "url"
+        ],
+        "title": "NewsItemOut"
+      },
+      "NewsOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NewsItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "items",
+          "sources",
+          "warnings"
+        ],
+        "title": "NewsOut"
+      },
+      "OwnershipOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "insiders": {
+            "items": {
+              "$ref": "#/components/schemas/InsiderTradeOut"
+            },
+            "type": "array",
+            "title": "Insiders"
+          },
+          "insider_months": {
+            "items": {
+              "$ref": "#/components/schemas/InsiderMonthOut"
+            },
+            "type": "array",
+            "title": "Insider Months"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnershipSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/HolderOut"
+            },
+            "type": "array",
+            "title": "Holders"
+          },
+          "short_interest": {
+            "items": {
+              "$ref": "#/components/schemas/ShortInterestOut"
+            },
+            "type": "array",
+            "title": "Short Interest"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "available",
+          "note",
+          "insiders",
+          "insider_months",
+          "summary",
+          "holders",
+          "short_interest",
+          "sources",
+          "warnings"
+        ],
+        "title": "OwnershipOut"
+      },
+      "OwnershipSummaryOut": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "insiders_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insiders Pct"
+          },
+          "institutions_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institutions Pct"
+          },
+          "institutions_float_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institutions Float Pct"
+          },
+          "institutions_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institutions Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "insiders_pct",
+          "institutions_pct",
+          "institutions_float_pct",
+          "institutions_count"
+        ],
+        "title": "OwnershipSummaryOut"
       },
       "PeersIn": {
         "properties": {
@@ -4417,6 +5451,93 @@
         ],
         "title": "PriceSeriesOut"
       },
+      "PriceTargetOut": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "analysts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysts"
+          },
+          "upside_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upside Mean",
+            "description": "Promedio / precio − 1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "low",
+          "mean",
+          "median",
+          "high",
+          "analysts",
+          "upside_mean"
+        ],
+        "title": "PriceTargetOut"
+      },
       "ProjectionOut": {
         "properties": {
           "year": {
@@ -4823,6 +5944,45 @@
           "warnings"
         ],
         "title": "RatiosOut"
+      },
+      "RecommendationOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "format": "date",
+            "title": "Period"
+          },
+          "strong_buy": {
+            "type": "integer",
+            "title": "Strong Buy"
+          },
+          "buy": {
+            "type": "integer",
+            "title": "Buy"
+          },
+          "hold": {
+            "type": "integer",
+            "title": "Hold"
+          },
+          "sell": {
+            "type": "integer",
+            "title": "Sell"
+          },
+          "strong_sell": {
+            "type": "integer",
+            "title": "Strong Sell"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "strong_buy",
+          "buy",
+          "hold",
+          "sell",
+          "strong_sell"
+        ],
+        "title": "RecommendationOut"
       },
       "RefreshRequestOut": {
         "properties": {
@@ -5623,6 +6783,56 @@
         ],
         "title": "SeriesOut"
       },
+      "ShortInterestOut": {
+        "properties": {
+          "settlement_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Settlement Date"
+          },
+          "short_shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Shares"
+          },
+          "pct_float": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct Float"
+          },
+          "days_to_cover": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Cover"
+          }
+        },
+        "type": "object",
+        "required": [
+          "settlement_date",
+          "short_shares",
+          "pct_float",
+          "days_to_cover"
+        ],
+        "title": "ShortInterestOut"
+      },
       "SignalOut": {
         "properties": {
           "indicator": {
@@ -5830,6 +7040,94 @@
           "derived"
         ],
         "title": "StatementRow"
+      },
+      "SurpriseOut": {
+        "properties": {
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "fiscal_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Year"
+          },
+          "fiscal_quarter": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Quarter"
+          },
+          "report_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Date"
+          },
+          "eps_actual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Actual"
+          },
+          "eps_estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Estimate"
+          },
+          "surprise_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surprise Pct",
+            "description": "En fracción (0.036 = +3.6 %)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_end",
+          "fiscal_year",
+          "fiscal_quarter",
+          "report_date",
+          "eps_actual",
+          "eps_estimate",
+          "surprise_pct"
+        ],
+        "title": "SurpriseOut"
       },
       "TagIn": {
         "properties": {

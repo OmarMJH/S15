@@ -4,8 +4,9 @@
   `companyfacts` solo se descarga si hay filing nuevo.
 - `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista y del benchmark, tasas libres
   de riesgo (DTB3 y DGS10) y snapshot de la lista.
-- `analistas_eventos` (diario, 06:00): industria y pares de la lista (Finnhub, cada 7 días).
-  La entrada 2.6 agrega recomendaciones, sorpresas, calendario, insiders y noticias.
+- `analistas_eventos` (diario, 06:00): industria y pares (cada 7 días), recomendaciones,
+  sorpresas, calendario, insiders y noticias (Finnhub), precio objetivo, estimados y short
+  interest (yfinance) e institucionales (semanal).
 - `mantenimiento` (domingos, 03:00): limpieza de datos vencidos y respaldo con `pg_dump`
   (se conservan los últimos 8, con copia en una carpeta de Windows).
 
@@ -24,10 +25,12 @@ from app.db.models import Instrument
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
 from app.services import company_data as cd
+from app.services import events
 from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
 from app.services.macro import RISK_FREE_LONG, RISK_FREE_SHORT, refresh_series
-from app.services.peers import refresh_watchlist as refresh_profiles_and_peers
+from app.services.peers import refresh_watchlist_item
+from app.services.refresh import classify
 from app.services.retention import cleanup
 from app.services.snapshot import refresh_snapshots
 from app.services.watchlist import watchlist_instruments
@@ -158,9 +161,31 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
 
 
 def analysts_and_events(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
-    """Perfil (industria → sector) y pares de la lista; snapshot de los que cambiaron."""
-    instruments = watchlist_instruments(session)
-    stats, errors, changed = refresh_profiles_and_peers(session, providers, instruments, ctx.now)
+    """Perfil y pares (cada 7 días), analistas, calendario, insiders, noticias, estimados
+    (diario) y propiedad (semanal) de las acciones de la lista. Los ETF no aplican."""
+    stats = {"fresh": 0, "updated": 0, "failed": 0, "not_configured": 0, "snapshots": 0}
+    errors: list[str] = []
+    changed: list[Instrument] = []
+    for inst in watchlist_instruments(session):
+        if inst.type == "etf":
+            continue
+        profile = refresh_watchlist_item(session, providers, inst, ctx.now)
+        outcomes = [
+            *profile,
+            *events.refresh(session, providers, inst, ctx.now, ages=events.WATCHLIST).values(),
+        ]
+        status = classify(outcomes)
+        if status == "failed":
+            stats["failed"] += 1
+            errors.append(f"{inst.symbol}: {next(o.warning for o in outcomes if o.warning)}")
+        elif status == "not_configured":
+            stats["not_configured"] += 1
+        elif status == "updated":
+            stats["updated"] += 1
+        else:
+            stats["fresh"] += 1
+        if profile[0].status == "updated":  # la industria nueva puede cambiar el sector
+            changed.append(inst)
     stats["snapshots"] = refresh_snapshots(session, changed) if changed else 0
     session.commit()
     return _outcome(stats, errors, ("fresh", "updated"))
