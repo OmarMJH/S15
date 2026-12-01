@@ -1059,14 +1059,14 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 - Durante 2 semanas de uso, cada vez que se abre WSL la lista de interés queda al día sin intervención, con una sola ejecución por job aunque se hayan perdido varios horarios (WSL se abre a mano, 6.3).
 - Los módulos F a L están visibles y probados.
 
-### 4.4.1 Estado de la fase 2 (2026-11-27)
+### 4.4.1 Estado de la fase 2 (2026-12-01)
 
 | # | Estado | Notas |
 |---|--------|-------|
 | 2.4 | Hecho (2026-11-27) | Pestaña Valoración: DCF por etapas con formulario y recálculo en vivo, flujos proyectados, sensibilidad WACC × g, DCF inverso, múltiplos históricos, Graham, DDM, football field y escenarios guardados. El DCF coincide con el cálculo a mano (±1e-6). Revisado con 8 empresas reales en claro, oscuro y a 390 px. Comparables queda para 2.5 (requiere pares). |
 | 2.2 | Hecho (2026-11-27) | Screener en `/lista`: presets, filtros por rango, señal, sector, zona Z y etiquetas, columnas configurables, CSV, filtros guardados y mapa por sector. Revisado con 12 tickers reales en claro, oscuro y a 390 px. |
 | 2.3 | Hecho (2026-11-27) | Sección «Scores de calidad» arriba de los ratios: F-Score con checklist y barras por año, Z de Altman con barra de zonas, componentes y serie por año. Ambos entran al snapshot y al screener. Revisado con datos reales: AAPL F = 9 y Z = 13.2; JPM N/A por financiera; XOM y MCD con 8 criterios evaluables (no reportan costo de ventas). |
-| 2.1 | Hecho (2026-11-27) | Vista `/lista` con notas y etiquetas, botón en la ficha, snapshot diario y jobs `filings` (diario, 07:00), `precios_macro` (días hábiles, 18:30) y `mantenimiento` (domingos, 03:00). «Actualizar ahora» probado con un worker real: 4 consultas a la SEC para 4 acciones y ninguna repetición de horarios. Falta el respaldo automático en `mantenimiento` (ver decisiones). |
+| 2.1 | Hecho (2026-11-27) | Vista `/lista` con notas y etiquetas, botón en la ficha, snapshot diario y jobs `filings` (diario, 07:00), `precios_macro` (días hábiles, 18:30) y `mantenimiento` (domingos, 03:00). «Actualizar ahora» probado con un worker real: 4 consultas a la SEC para 4 acciones y ninguna repetición de horarios. Respaldo automático en `mantenimiento` desde el 2026-12-01 (ver decisiones). |
 
 **Decisiones de implementación de la fase 2:**
 - **Sector a partir del SIC** (`normalization/sectors.py`): la SEC no publica sector, así que cada rango SIC se asigna a uno de los 11 sectores de los ETFs SPDR. Es aproximado (Alphabet queda en Tecnología, Visa en Industrial); con Finnhub (2.5) se puede usar la industria del proveedor.
@@ -1085,7 +1085,11 @@ Queda pendiente la 0.5 (API keys). No bloquea las entregas 2.1–2.4: sin FRED, 
 - **Valoración, cálculos:** el DCF descuenta al cierre de cada año y converge en línea recta al g terminal. El recálculo (`POST /valuation/dcf`) solo lee datos guardados. El DCF no aplica a financieras (sí el DDM, los múltiplos y Graham). Football field: DCF con WACC ±1 punto y g ±0.5; DDM con g ±0.5; múltiplos del cuartil 25 al 75 de 10 años; Graham y rango de 52 semanas como referencia.
 - **DGS10** se descarga en el job de precios (junto a DTB3) y al abrir Valoración.
 - **Orden de los entregables:** la 2.3 se hizo antes que la 2.2 porque el screener filtra por F-Score y zona Z.
-- **Respaldo automático pendiente:** la imagen no trae `pg_dump` 18 (Debian trae el 17, que no respalda un servidor 18). Requiere el repositorio de PGDG en el Dockerfile y montar `BACKUP_COPY_DIR`; mientras tanto, `make backup`.
+- **Respaldo automático (2026-12-01):** la imagen instala `postgresql-client-18` del repositorio de PGDG (Debian trae el 17, que no respalda un servidor 18). El job `mantenimiento` escribe en el volumen `backups` del worker y copia a `BACKUP_COPY_DIR` (carpeta de Windows montada en el worker). El volumen evita el choque de usuarios: el contenedor corre con uid 1000 y la carpeta `backups/` del repo es del usuario de WSL; `/mnt/c` acepta cualquiera. Un fallo del respaldo o de la copia deja el job como parcial.
+- **ETF y fondos detectados por el proveedor de precios (2026-12-01):** el historial de yfinance trae `instrumentType`; ETF y MUTUALFUND → `etf`. Al crear un instrumento solo se sabe de los benchmarks, así que VOO o IAU entraban como acción (IAU, SLV y USO presentan 10-K con SIC 6221 y caían en Financiero). Si una acción resulta ser ETF se borran su perfil y sus fundamentales; si después vuelve a reportarse como acción, se descargan de nuevo.
+- **EBIT de respaldo:** sin utilidad de operación reportada (XOM), EBIT = utilidad antes de impuestos + intereses en EV/EBIT, earnings yield, retorno sobre capital, ROIC, cobertura de intereses y EBITDA (como ya hacía Altman). El margen operativo solo usa la utilidad de operación reportada.
+- **Activo fijo con arrendamientos:** `ppe_net` toma como respaldo `PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAsset…`, que AMZN usa en sus 10-Q desde 2020.
+- **Renormalización automática:** `company_profiles.normalization_version` guarda una huella de `concepts.yaml`, `predecessors.yaml` y `NORMALIZATION_CODE_VERSION`. Si no coincide, la ficha y el snapshot vuelven a normalizar con las respuestas guardadas; así un cambio del mapa no requiere `make renormalize`.
 
 ### 4.5 Fase 3 — Portafolio, alertas y backtesting
 
@@ -1264,6 +1268,7 @@ El job diario necesita que los contenedores estén corriendo a las 18:30 de Nuev
 - Lo crítico son los datos del usuario (lista, filtros, escenarios y, en fase 3, portafolio). Los datos de mercado se pueden volver a descargar.
 - La restauración (`pg_restore`) queda documentada en el README y se prueba una vez al cerrar la fase 1.
 - **Copia fuera de WSL:** cada respaldo se copia también a una carpeta de Windows (`BACKUP_COPY_DIR`, montada como volumen en el `worker`). Si esa carpeta se sincroniza con un servicio en la nube, como OneDrive, los respaldos quedan también fuera de la computadora.
+- **Dónde quedan (2026-12-01):** el automático en el volumen `backups` del worker y en `BACKUP_COPY_DIR` (`C:\Users\<usuario>\Documents\Project\S15-DATA`); el manual (`make backup`) en `backups/` del repo. En los dos lugares automáticos se conservan los últimos 8.
 
 ### 6.6 Actualizar la aplicación
 

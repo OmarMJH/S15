@@ -23,7 +23,7 @@ from app.db.models import CompanyProfile, Instrument, MetricsSnapshot
 from app.db.upsert import upsert
 from app.normalization.sectors import sector_for_sic
 from app.services import company_data as cd
-from app.services.fundamentals import FOREIGN_FILERS
+from app.services.fundamentals import FOREIGN_FILERS, renormalize_if_stale
 from app.services.macro import RISK_FREE_SHORT
 from app.services.ratios import RATIO_KEYS, current_ratios, dps_ttm
 from app.services.readers import (
@@ -42,7 +42,7 @@ from app.services.scores import (
 )
 
 # Sube cuando cambia el contenido: la API recalcula al vuelo las fotos de una versión anterior.
-SNAPSHOT_VERSION = 2
+SNAPSHOT_VERSION = 3
 # Sesiones desde el cruce de la SMA 50 sobre la SMA 200 para considerarlo reciente.
 RECENT_CROSS_SESSIONS = 20
 RETURN_PERIODS = {
@@ -197,6 +197,8 @@ def compute_snapshot(
     na: dict[str, str] = {}
     dps = dps_ttm(load_dividends(session, inst.id), last_ts)
     note = _fundamentals_note(session, inst)
+    if note is None:
+        renormalize_if_stale(session, inst)  # solo con respuestas guardadas
     ttm = load_financials(session, inst.id, "TTM") if note is None else None
     period_end: date | None = None
     zone: str | None = None

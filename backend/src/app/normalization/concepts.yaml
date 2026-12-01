@@ -101,7 +101,10 @@ current_assets:
   tags: [AssetsCurrent]
 ppe_net:
   type: instant
-  tags: [PropertyPlantAndEquipmentNet]
+  # AMZN presenta el activo fijo junto con los activos por arrendamiento financiero desde 2020.
+  tags:
+    - PropertyPlantAndEquipmentNet
+    - PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization
 goodwill:
   type: instant
   tags: [Goodwill]

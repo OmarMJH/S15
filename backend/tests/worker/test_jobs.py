@@ -1,6 +1,7 @@
 """Job de precios y macro con proveedores falsos: cuenta exactamente qué se pide."""
 
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -258,3 +259,54 @@ def test_solicitud_cortada_se_cierra(db_session: Session, clock: Clock) -> None:
 def test_mantenimiento_no_entra_en_actualizar_ahora() -> None:
     assert [job.name for job in JOBS if job.manual] == ["filings", "precios_macro"]
     assert MAINTENANCE.schedule.describe() == "cada domingo, 03:00 (Nueva York)"
+
+
+class _BackupSettings:
+    def __init__(self, backup_dir: object) -> None:
+        self.database_url = "postgresql+psycopg://u:p@db:5432/s15"
+        self.backup_dir = backup_dir
+        self.backup_copy_dir = None
+        self.backup_keep = 8
+
+
+def test_mantenimiento_respalda_y_avisa_si_falla(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from app.services.backup import BackupError, BackupResult
+    from app.worker import jobs
+
+    ctx = JobContext(now=FRIDAY_SLOT, slot=FRIDAY_SLOT)
+    monkeypatch.setattr(jobs, "get_settings", lambda: _BackupSettings(None))
+    skipped = jobs.maintenance(db_session, Fakes().providers(), ctx)
+    assert (skipped.status, skipped.stats["backup"]) == ("success", "sin configurar")
+
+    monkeypatch.setattr(jobs, "get_settings", lambda: _BackupSettings(tmp_path))
+    monkeypatch.setattr(
+        jobs,
+        "run_backup",
+        lambda **kw: BackupResult("s15-x.dump", 2_500_000, True, None, 1),
+    )
+    ok = jobs.maintenance(db_session, Fakes().providers(), ctx)
+    assert ok.status == "success"
+    assert (ok.stats["backup"], ok.stats["backup_mb"], ok.stats["backups_removed"]) == (
+        "s15-x.dump",
+        2.5,
+        1,
+    )
+
+    monkeypatch.setattr(
+        jobs,
+        "run_backup",
+        lambda **kw: BackupResult("s15-x.dump", 1, False, "FileNotFoundError: no existe", 0),
+    )
+    copy_failed = jobs.maintenance(db_session, Fakes().providers(), ctx)
+    assert copy_failed.status == "partial"
+    assert copy_failed.error == "Copia del respaldo: FileNotFoundError: no existe"
+
+    def fail(**kw: object) -> BackupResult:
+        raise BackupError("pg_dump no está instalado")
+
+    monkeypatch.setattr(jobs, "run_backup", fail)
+    failed = jobs.maintenance(db_session, Fakes().providers(), ctx)
+    assert (failed.status, failed.error) == ("partial", "Respaldo: pg_dump no está instalado")
+    assert failed.stats["raw_responses"] == 0

@@ -33,6 +33,9 @@ class PriceHistory(_Model):
     symbol: str
     bars: list[PriceBar]
     actions: list[CorporateActionIn] = []
+    # Tipo que reporta el proveedor (`None` si no lo dice): corrige la clasificación inicial.
+    instrument_type: Literal["stock", "etf"] | None = None
+    name: str | None = None
 
 
 # --- SEC ---------------------------------------------------------------------------------

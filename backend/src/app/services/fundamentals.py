@@ -7,9 +7,13 @@
 4. Normaliza → `xbrl_facts`, `financials`, `fundamental_metrics` (FY y TTM) y `scores` (FY).
 
 `renormalize` repite el paso 4 con las respuestas crudas guardadas, sin llamar a la SEC.
+`renormalize_if_stale` lo hace solo cuando cambió el mapa de conceptos o el cálculo (cada
+perfil guarda la versión con la que se normalizó), así que actualizar la app no requiere
+`make renormalize`.
 """
 
 import gzip
+import hashlib
 import json
 import logging
 from collections import defaultdict
@@ -21,13 +25,15 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.analytics.ratios import cagr_metrics, fundamental_metrics
 from app.db.models import (
     CompanyProfile,
     CorporateAction,
+    DataFreshness,
+    DataIssue,
     Financial,
     FundamentalMetric,
     Instrument,
@@ -36,7 +42,12 @@ from app.db.models import (
     XbrlFact,
 )
 from app.db.upsert import upsert
-from app.normalization.xbrl import FinancialRow, merge_company_facts, normalize
+from app.normalization.xbrl import (
+    CONCEPTS_FILE,
+    FinancialRow,
+    merge_company_facts,
+    normalize,
+)
 from app.providers.base import AllProvidersFailed, ChainResult, ProviderChain
 from app.providers.registry import FundamentalsProvider
 from app.providers.schemas import CompanyFacts, CompanySubmissions
@@ -55,6 +66,9 @@ PREDECESSORS_FILE = Path(__file__).resolve().parents[1] / "normalization" / "pre
 # Un 8-K12B más viejo que esto ya no deja huecos en la ventana de 5 años de la ficha.
 SUCCESSOR_LOOKBACK = timedelta(days=3 * 365)
 RAW_SCAN_LIMIT = 10
+# Sube con cada cambio de la normalización o de las métricas que se guardan (no hace falta
+# cuando solo cambian los YAML: su contenido ya entra en la versión).
+NORMALIZATION_CODE_VERSION = 2
 
 Status = Literal["updated", "unchanged", "foreign", "no_cik"]
 
@@ -343,6 +357,10 @@ def _store_normalized(
         ),
     )
 
+    profile = session.get(CompanyProfile, instrument.id)
+    if profile is not None:
+        profile.normalization_version = normalization_version()
+
     # Cada normalización revisa el historial completo: los avisos anteriores se reemplazan.
     freshness.resolve_issues(session, instrument.id, DATASET)
     freshness.record_issues(session, instrument.id, DATASET, issues)
@@ -354,6 +372,26 @@ def _store_normalized(
         rows=len(result.rows),
         metrics=len(metric_rows),
         issues=issues,
+    )
+
+
+def purge_fundamentals(session: Session, instrument_id: int) -> None:
+    """Borra perfil y fundamentales de un instrumento que resultó ser ETF o fondo.
+
+    Ej. IAU (fideicomiso de oro) presenta 10-K, pero sus "estados financieros" no describen un
+    negocio. Todo se puede volver a descargar si el tipo cambia de nuevo.
+    """
+    for model in (XbrlFact, Financial, FundamentalMetric, Score, CompanyProfile):
+        session.execute(delete(model).where(model.instrument_id == instrument_id))
+    session.execute(
+        delete(DataFreshness).where(
+            DataFreshness.instrument_id == instrument_id, DataFreshness.dataset == DATASET
+        )
+    )
+    session.execute(
+        delete(DataIssue).where(
+            DataIssue.instrument_id == instrument_id, DataIssue.dataset == DATASET
+        )
     )
 
 
@@ -423,3 +461,44 @@ def renormalize(
         filer_type=profile.filer_type,
         source=profile.source,
     )
+
+
+@lru_cache
+def normalization_version() -> str:
+    """Huella del código de normalización y de los mapas `concepts.yaml` y `predecessors.yaml`."""
+    digest = hashlib.sha256(f"v{NORMALIZATION_CODE_VERSION}".encode())
+    for path in (CONCEPTS_FILE, PREDECESSORS_FILE):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def renormalize_if_stale(
+    session: Session,
+    instrument: Instrument,
+    chain: ProviderChain[FundamentalsProvider] | None = None,
+) -> bool:
+    """Repite la normalización si se hizo con otra versión. Devuelve `True` si la repitió.
+
+    Sin `chain` solo usa respuestas guardadas (para el snapshot, que no llama a proveedores);
+    con `chain`, si falta la respuesta cruda la vuelve a descargar.
+    """
+    if instrument.type == "etf":
+        return False
+    profile = session.get(CompanyProfile, instrument.id)
+    if profile is None or profile.filer_type in FOREIGN_FILERS:
+        return False
+    if profile.normalization_version == normalization_version():
+        return False
+    if not session.scalar(select(exists().where(Financial.instrument_id == instrument.id))):
+        return False
+    try:
+        renormalize(session, instrument, chain)
+    except NoRawData:
+        if chain is None:
+            log.warning(
+                "sin respuesta cruda para renormalizar", extra={"symbol": instrument.symbol}
+            )
+            return False
+        refresh_fundamentals(session, chain, instrument, force=True)
+    log.info("fundamentales renormalizados", extra={"symbol": instrument.symbol})
+    return True

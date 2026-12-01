@@ -82,6 +82,9 @@ class CompanyProfile(Base):
     website: Mapped[str | None] = mapped_column(String(255))
     fiscal_year_end: Mapped[str | None] = mapped_column(String(4))  # MMDD, como lo da la SEC
     filer_type: Mapped[str | None] = mapped_column(String(8))  # 10-K / 20-F / 40-F
+    # Versión de la normalización con la que se calcularon sus fundamentales (ver
+    # `services.fundamentals.normalization_version`).
+    normalization_version: Mapped[str | None] = mapped_column(String(16))
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     updated_at: Mapped[datetime] = _loaded_at()
 

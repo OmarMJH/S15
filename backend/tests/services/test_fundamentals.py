@@ -1,6 +1,7 @@
 import gzip
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
@@ -23,8 +24,11 @@ from app.services.freshness import get_freshness
 from app.services.fundamentals import (
     NoRawData,
     load_predecessors,
+    normalization_version,
+    purge_fundamentals,
     refresh_fundamentals,
     renormalize,
+    renormalize_if_stale,
 )
 from app.services.scores import is_financial_company
 from tests.normalization.factsbuilder import Facts
@@ -440,3 +444,82 @@ def test_avisos_de_la_normalizacion_anterior_se_resuelven(db_session: Session) -
         )
         == 1
     )
+
+
+# --- Versión de la normalización ---------------------------------------------------------
+
+
+def test_guarda_la_version_y_renormaliza_solo_si_cambia(db_session: Session) -> None:
+    inst = instrument(db_session)
+    sec = FakeSec(submissions())
+    refresh_fundamentals(db_session, ProviderChain("fundamentales", [sec]), inst)
+    profile = db_session.get(CompanyProfile, inst.id)
+    assert profile is not None
+    assert profile.normalization_version == normalization_version()
+    corrected = Facts()
+    corrected.add("Revenues", D(2024, 12, 31), 777, start=D(2024, 1, 1), form="10-K")
+    store_raw(db_session, inst, corrected, cik=1)
+
+    assert not renormalize_if_stale(db_session, inst)
+    assert fy_revenue(db_session, inst)[D(2024, 12, 31)] == 600
+
+    profile.normalization_version = "anterior"  # p. ej. cambió concepts.yaml
+    assert renormalize_if_stale(db_session, inst)
+    assert fy_revenue(db_session, inst) == {D(2024, 12, 31): 777}
+    assert profile.normalization_version == normalization_version()
+    assert sec.facts_calls == 1  # con la respuesta guardada, sin llamar a la SEC
+
+
+def test_sin_respuesta_cruda_descarga_solo_si_hay_cadena(db_session: Session) -> None:
+    inst = instrument(db_session)
+    sec = FakeSec(submissions())
+    chain = ProviderChain("fundamentales", [sec])
+    refresh_fundamentals(db_session, chain, inst)  # FakeSec no guarda respuestas crudas
+    profile = db_session.get(CompanyProfile, inst.id)
+    assert profile is not None
+    profile.normalization_version = None
+
+    assert not renormalize_if_stale(db_session, inst)  # snapshot: sin llamadas
+    assert renormalize_if_stale(db_session, inst, chain)
+    assert sec.facts_calls == 2
+    assert profile.normalization_version == normalization_version()
+
+
+def test_no_renormaliza_etf_ni_extranjeras_ni_sin_datos(db_session: Session) -> None:
+    inst = instrument(db_session)
+    assert not renormalize_if_stale(db_session, inst)  # sin perfil
+    refresh_fundamentals(
+        db_session, ProviderChain("fundamentales", [FakeSec(submissions(form="20-F"))]), inst
+    )
+    assert not renormalize_if_stale(db_session, inst)
+
+
+def test_la_version_cambia_con_el_mapa_de_conceptos(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    current = normalization_version()
+    concepts = tmp_path / "concepts.yaml"
+    concepts.write_text("revenue:\n  type: duration\n  tags: [Revenues]\n")
+    monkeypatch.setattr(fundamentals, "CONCEPTS_FILE", concepts)
+    normalization_version.cache_clear()
+    try:
+        assert normalization_version() != current
+    finally:
+        monkeypatch.undo()
+        normalization_version.cache_clear()
+    assert normalization_version() == current
+
+
+def test_borrar_fundamentales_de_un_etf(db_session: Session) -> None:
+    inst = instrument(db_session)
+    refresh_fundamentals(db_session, ProviderChain("fundamentales", [FakeSec(submissions())]), inst)
+
+    purge_fundamentals(db_session, inst.id)
+
+    for model in (Financial, FundamentalMetric, XbrlFact):
+        assert not db_session.scalar(
+            select(func.count()).select_from(model).where(model.instrument_id == inst.id)
+        )
+    db_session.expire_all()
+    assert db_session.get(CompanyProfile, inst.id) is None
+    assert get_freshness(db_session, inst.id, "fundamentals") is None

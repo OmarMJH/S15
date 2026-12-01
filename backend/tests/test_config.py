@@ -36,3 +36,20 @@ def test_lee_variables_del_entorno(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert settings.sec_user_agent == "Prueba prueba@example.com"
     assert settings.fred_api_key is None
     assert settings.jobs_timezone == "America/New_York"
+
+
+@pytest.mark.usefixtures("clean_settings_cache")
+def test_carpeta_de_respaldo_vacia_es_sin_configurar(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # docker-compose pasa BACKUP_COPY_DIR vacío cuando no hay carpeta de Windows.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@h:5432/d")
+    monkeypatch.setenv("BACKUP_DIR", "/backups")
+    monkeypatch.setenv("BACKUP_COPY_DIR", "")
+
+    settings = get_settings()
+
+    assert settings.backup_dir == Path("/backups")
+    assert settings.backup_copy_dir is None
+    assert settings.backup_keep == 8

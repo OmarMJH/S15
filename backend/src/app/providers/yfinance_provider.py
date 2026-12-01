@@ -6,6 +6,10 @@ un respaldo (Alpaca/Tiingo, cuando se implementen).
 
 Con `auto_adjust=False`, `Close` viene ajustado solo por splits y `Adj Close` por splits y
 dividendos, que es justo lo que guarda `prices_daily`.
+
+La misma respuesta trae `instrumentType` (EQUITY, ETF, MUTUALFUND…): con eso se corrige el
+tipo del instrumento sin otra llamada. Así VOO o un fideicomiso de oro como IAU (que sí
+presenta 10-K) se tratan como ETF.
 """
 
 import gzip
@@ -14,7 +18,7 @@ import math
 import time
 from collections.abc import Callable
 from datetime import date
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import pandas as pd
 
@@ -36,6 +40,12 @@ from app.providers.schemas import CorporateActionIn, PriceBar, PriceHistory
 log = logging.getLogger(__name__)
 
 REQUIRED_COLUMNS = ("Open", "High", "Low", "Close", "Adj Close", "Volume")
+# `instrumentType` de Yahoo → tipo interno. Los fondos mutuos tampoco tienen estados financieros.
+INSTRUMENT_TYPES: dict[str, Literal["stock", "etf"]] = {
+    "EQUITY": "stock",
+    "ETF": "etf",
+    "MUTUALFUND": "etf",
+}
 
 
 class _Ticker(Protocol):
@@ -90,7 +100,7 @@ class YFinanceProvider:
             max_wait=60.0,
             sleep=self.sleep,
         )
-        frame: pd.DataFrame = retrying(self._download, symbol, start)
+        frame, meta = retrying(self._download, symbol, start)
         self.recorder.raw_response(
             RawRecord(
                 provider=self.name,
@@ -103,9 +113,14 @@ class YFinanceProvider:
                 instrument_id=instrument_id,
             )
         )
-        return self._parse(symbol, frame)
+        history = self._parse(symbol, frame)
+        kind = INSTRUMENT_TYPES.get(str(meta.get("instrumentType") or "").upper())
+        name = meta.get("longName") or meta.get("shortName")
+        return history.model_copy(
+            update={"instrument_type": kind, "name": str(name) if name else None}
+        )
 
-    def _download(self, symbol: str, start: date | None) -> pd.DataFrame:
+    def _download(self, symbol: str, start: date | None) -> tuple[pd.DataFrame, dict[str, Any]]:
         self.limiter.acquire()
         kwargs: dict[str, Any] = {"interval": "1d", "auto_adjust": False, "actions": True}
         if start is None:
@@ -114,7 +129,8 @@ class YFinanceProvider:
             kwargs["start"] = start.isoformat()
         started = time.perf_counter()
         try:
-            frame = self.ticker_factory(symbol).history(**kwargs)
+            ticker = self.ticker_factory(symbol)
+            frame = ticker.history(**kwargs)
         except Exception as exc:
             error: ProviderError = (
                 RateLimited(self.name, "límite de peticiones")
@@ -131,7 +147,12 @@ class YFinanceProvider:
             self._record(started, 200, f"faltan columnas {missing}")
             raise InvalidResponse(self.name, f"faltan columnas {missing} para {symbol}")
         self._record(started, 200, None)
-        return frame
+        # Después de `history()` el metadato ya está en memoria: leerlo no hace otra petición.
+        try:
+            meta = getattr(ticker, "history_metadata", None)
+        except Exception:  # el tipo es opcional: nunca tumba la descarga
+            meta = None
+        return frame, meta if isinstance(meta, dict) else {}
 
     def _record(self, started: float, status: int | None, error: str | None) -> None:
         self.recorder.api_call(

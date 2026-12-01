@@ -320,6 +320,8 @@ sections:
           Como EV/EBITDA, pero descuenta la depreciación, que en empresas intensivas en activos
           es un costo real.
         formula: "Enterprise Value / EBIT TTM"
+        details: >-
+          Sin utilidad de operación reportada, EBIT = utilidad antes de impuestos + intereses.
         na: ["EBIT ≤ 0", "no aplica a financieras"]
         keys: [ev_ebit]
 
@@ -1386,7 +1388,10 @@ sections:
         summary: "Utilidad de la operación, antes de intereses e impuestos."
         details: >-
           Es la utilidad de operación que reporta la empresa. Las petroleras como XOM no la
-          reportan; para ellas solo se calcula el EBITDA.
+          reportan; para ellas, en los múltiplos y ratios que usan EBIT (EV/EBIT, earnings
+          yield, ROIC, retorno sobre capital, cobertura de intereses, EBITDA y Altman) se toma
+          utilidad antes de impuestos + gasto por intereses. El margen operativo no usa ese
+          respaldo.
         concept: operating_income
         keys: [operating_income]
 

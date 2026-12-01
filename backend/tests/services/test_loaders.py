@@ -5,8 +5,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    CompanyProfile,
     CorporateAction,
     DataIssue,
+    Financial,
     Instrument,
     MacroObservation,
     MacroSeries,
@@ -105,6 +107,55 @@ def test_carga_inicial_completa_y_luego_incremental(db_session: Session) -> None
     freshness = get_freshness(db_session, inst.id, "prices")
     assert freshness is not None
     assert (freshness.source, freshness.last_error) == ("fake", None)
+
+
+def test_el_proveedor_corrige_el_tipo_y_un_etf_pierde_sus_fundamentales(
+    db_session: Session,
+) -> None:
+    # IAU entra como acción (presenta 10-K) hasta que el proveedor de precios dice que es ETF.
+    inst = instrument(db_session, "IAU")
+    upsert(db_session, CompanyProfile, [{"instrument_id": inst.id, "sic": "6221", "source": "x"}])
+    upsert(
+        db_session,
+        Financial,
+        [
+            {
+                "instrument_id": inst.id,
+                "period_type": "FY",
+                "period_end": date(2024, 12, 31),
+                "concept": "revenue",
+                "fiscal_year": 2024,
+                "value": 1.0,
+                "source": "x",
+            }
+        ],
+    )
+    provider = FakePrices()
+    provider.full = PriceHistory(
+        symbol="IAU",
+        bars=bars(date(2024, 1, 1), 5),
+        instrument_type="etf",
+        name="iShares Gold Trust",
+    )
+
+    refresh_prices(db_session, ProviderChain("precios", [provider]), inst)
+
+    assert (inst.type, inst.name) == ("etf", "iShares Gold Trust")
+    assert count(db_session, Financial, inst.id) == 0
+    db_session.expire_all()
+    assert db_session.get(CompanyProfile, inst.id) is None
+
+
+def test_sin_tipo_reportado_no_cambia_nada(db_session: Session) -> None:
+    inst = instrument(db_session)
+    inst.name = "Test Inc"
+    provider = FakePrices()
+    provider.full = PriceHistory(symbol="TST", bars=bars(date(2024, 1, 1), 5), name="Otro")
+
+    refresh_prices(db_session, ProviderChain("precios", [provider]), inst)
+
+    db_session.refresh(inst)
+    assert (inst.type, inst.name) == ("stock", "Test Inc")
 
 
 def test_dividendo_nuevo_recarga_el_historial(db_session: Session) -> None:

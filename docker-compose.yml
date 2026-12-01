@@ -56,6 +56,16 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Respaldo semanal (PLAN.md 6.5): volumen `backups` + copia en la carpeta de Windows de
+      # BACKUP_COPY_DIR (ruta de WSL, ej. /mnt/c/Users/<usuario>/Documents/S15-DATA). Sin esa
+      # variable no hay copia (el volumen se monta dos veces y la copia se omite).
+      BACKUP_DIR: /backups
+      BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:+/backup-copy}
+    volumes:
+      - backups:/backups
+      - ${BACKUP_COPY_DIR:-backups}:/backup-copy
     depends_on:
       # Espera a que api haya aplicado las migraciones.
       api:
@@ -63,3 +73,4 @@ services:
 
 volumes:
   pgdata:
+  backups:

@@ -6,8 +6,9 @@ Si falta una obligatoria, la app no arranca y lo dice con un mensaje claro.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
-from pydantic import ValidationError
+from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,10 +31,20 @@ class Settings(BaseSettings):
     tiingo_api_key: str | None = None
 
     jobs_timezone: str = "America/New_York"
+    # Respaldo semanal del job `mantenimiento` (PLAN.md 6.5). Sin `backup_dir` no se respalda.
+    backup_dir: Path | None = None
+    backup_copy_dir: Path | None = None
+    backup_keep: int = 8
     frontend_dist: Path | None = None
     providers_config: Path | None = None
     log_level: str = "INFO"
     log_json: bool = True
+
+    @field_validator("backup_dir", "backup_copy_dir", "frontend_dist", mode="before")
+    @classmethod
+    def _empty_path_is_none(cls, value: Any) -> Any:
+        """Una variable vacía (`BACKUP_COPY_DIR=`) es "sin configurar", no la carpeta actual."""
+        return None if isinstance(value, str) and not value.strip() else value
 
 
 class ConfigError(RuntimeError):

@@ -30,11 +30,13 @@ En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas; e
 |-----|--------|----------|
 | `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts` |
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y de SPY, tasa libre de riesgo y snapshot de la lista |
-| `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) |
+| `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
 
 El **screener** de la misma vista filtra la lista por cualquier métrica, señal, sector, zona de Altman o etiqueta, con presets (Value, Quality, Growth, Dividendos, Magic Formula, Momentum), filtros guardados, columnas a elegir, exportación a CSV y un mapa por sector.
 
-«Actualizar ahora» deja una solicitud que el worker toma en menos de un minuto. El respaldo automático todavía no está en el job de mantenimiento: usa `make backup`.
+«Actualizar ahora» deja una solicitud que el worker toma en menos de un minuto.
+
+Los ETF y fondos (VOO, IAU, SLV…) se reconocen con el tipo que reporta el proveedor de precios: muestran precio, técnico y riesgo, pero no estados financieros, scores ni valoración, aunque presenten 10-K como los fideicomisos de oro o plata.
 
 ## Desarrollo
 
@@ -65,7 +67,7 @@ En `.env`: `SEC_USER_AGENT` ("Nombre correo@dominio") habilita los fundamentales
 
 - **Mapa de conceptos:** `backend/src/app/normalization/concepts.yaml` (tags XBRL → conceptos).
 - **CIKs anteriores:** `predecessors.yaml`, para empresas que cambiaron de CIK.
-- **Reprocesar:** después de cambiar cualquiera de los dos, `make renormalize` (o `make renormalize TICKERS="XOM MCD"`) vuelve a normalizar con las respuestas guardadas, sin llamar a la SEC.
+- **Reprocesar:** cada empresa guarda la versión de la normalización con la que se calculó (una huella de los dos YAML y de `NORMALIZATION_CODE_VERSION` en `services/fundamentals.py`). Si cambia, se vuelve a normalizar sola con las respuestas guardadas la próxima vez que se abre su ficha o se arma su snapshot, sin llamar a la SEC. Al cambiar el cálculo en Python hay que subir `NORMALIZATION_CODE_VERSION`. `make renormalize` (o `make renormalize TICKERS="XOM MCD"`) sigue disponible para forzarlo.
 - **Validación:** la tabla contra los 10-K está en [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Los fixtures de regresión se regeneran con `backend/scripts/build_sec_fixtures.py`.
 
 ### Glosario
@@ -82,7 +84,11 @@ docker/     scripts de inicialización de la base
 
 ## Respaldos
 
+El job `mantenimiento` respalda la base de uso diario cada domingo a las 03:00 con `pg_dump`. Guarda el archivo en el volumen `backups` del worker y una copia en la carpeta de Windows de `BACKUP_COPY_DIR` (ruta de WSL en `.env`, ej. `/mnt/c/Users/<usuario>/Documents/S15-DATA`). En cada lugar se conservan los últimos 8. Si el respaldo o la copia fallan, el job queda como parcial y lo dice en Estado de datos.
+
 ```bash
-make backup                                   # crea backups/s15-AAAAMMDD-HHMMSS.dump
+make backup                                   # respaldo manual en backups/s15-AAAAMMDD-HHMMSS.dump
 make restore FILE=backups/s15-....dump        # restaura sobre la base de uso diario
+make restore FILE=/mnt/c/Users/<usuario>/Documents/S15-DATA/s15-....dump   # desde la copia de Windows
+docker compose exec worker ls -l /backups     # respaldos automáticos dentro del volumen
 ```

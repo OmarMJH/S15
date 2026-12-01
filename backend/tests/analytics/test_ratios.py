@@ -194,6 +194,28 @@ def test_multiplos_de_valoracion_calculados_a_mano() -> None:
     assert value(v["shareholder_yield"]) == pytest.approx(0.05)
 
 
+def test_sin_utilidad_de_operacion_el_ebit_es_antes_de_impuestos_mas_intereses() -> None:
+    # Caso XOM: no reporta utilidad de operación. EBIT = 190 + 10 = 200, como si la reportara.
+    no_op = {k: v for k, v in CUR.items() if k != "operating_income"}
+
+    v = valuation_metrics(price=30.0, shares=100.0, ttm=no_op, balance=no_op, dps_ttm=0.0)
+    m = fundamental_metrics(no_op, PREV)
+
+    assert value(v["ev_ebit"]) == pytest.approx(16.0)
+    assert value(v["earnings_yield"]) == pytest.approx(200 / 3200)
+    assert value(m["interest_coverage"]) == pytest.approx(20.0)
+    assert value(m["ebitda_margin"]) == pytest.approx(0.25)
+    # El margen operativo solo usa la utilidad de operación reportada.
+    assert m["operating_margin"].na_reason == "faltan datos"
+    no_interest = {k: v for k, v in no_op.items() if k != "interest_expense"}
+    assert (
+        valuation_metrics(
+            price=30.0, shares=100.0, ttm=no_interest, balance=no_interest, dps_ttm=0.0
+        )["ev_ebit"].na_reason
+        == "faltan datos"
+    )
+
+
 def test_sin_dividendos_el_yield_es_cero() -> None:
     # Caso Amazon (PLAN.md 5.3)
     v = valuation_metrics(price=30.0, shares=100.0, ttm=CUR, balance=CUR, dps_ttm=0.0)
@@ -218,6 +240,8 @@ def test_retorno_sobre_capital_de_greenblatt() -> None:
         "capital invertido ≤ 0"
     )
     assert return_on_capital(values, financial_company=True).na_reason == "no aplica a financieras"
+    no_op = {**values, "operating_income": None, "pretax_income": 110.0, "interest_expense": 10.0}
+    assert return_on_capital(no_op).value == pytest.approx(120 / 600)
 
 
 def test_estabilidad_es_la_desviacion_estandar_muestral() -> None:

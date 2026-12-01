@@ -99,8 +99,15 @@ def _derived(values: Values, key: str) -> float | None:
         case "gross_profit":
             rev, cogs = values.get("revenue"), values.get("cost_of_revenue")
             return None if rev is None or cogs is None else rev - cogs
+        case "ebit":
+            # Sin utilidad de operación reportada (XOM): antes de impuestos + intereses.
+            ebit = values.get("operating_income")
+            if ebit is not None:
+                return ebit
+            pretax, interest = values.get("pretax_income"), values.get("interest_expense")
+            return None if pretax is None or interest is None else pretax + interest
         case "ebitda":
-            ebit, da = values.get("operating_income"), values.get("depreciation_amortization")
+            ebit, da = _derived(values, "ebit"), values.get("depreciation_amortization")
             return None if ebit is None or da is None else ebit + da
         case "fcf":
             cfo, capex = values.get("operating_cash_flow"), values.get("capex")
@@ -119,7 +126,7 @@ def _derived(values: Values, key: str) -> float | None:
 
 
 def derived(values: Values, key: str) -> float | None:
-    """Concepto reportado o derivado de sus componentes (EBITDA, FCF, deuda total…)."""
+    """Concepto reportado o derivado de sus componentes (EBIT, EBITDA, FCF, deuda total…)."""
     return _derived(values, key)
 
 
@@ -143,7 +150,7 @@ def fundamental_metrics(
     m: dict[str, Metric] = {}
     revenue = cur.get("revenue")
     net_income = cur.get("net_income")
-    ebit = cur.get("operating_income")
+    ebit = _derived(cur, "ebit")
     ebitda = _derived(cur, "ebitda")
     fcf = _derived(cur, "fcf")
     cfo = cur.get("operating_cash_flow")
@@ -162,7 +169,8 @@ def fundamental_metrics(
         if financial_company
         else ratio(_derived(cur, "gross_profit"), revenue, positive_den="ingresos ≤ 0")
     )
-    m["operating_margin"] = ratio(ebit, revenue, positive_den="ingresos ≤ 0")
+    # El margen operativo usa solo la utilidad de operación reportada (sin el respaldo del EBIT).
+    m["operating_margin"] = ratio(cur.get("operating_income"), revenue, positive_den="ingresos ≤ 0")
     m["ebitda_margin"] = (
         Metric.na(NA_FINANCIAL)
         if financial_company
@@ -321,9 +329,10 @@ def valuation_metrics(
             m[key] = Metric.na(NA_FINANCIAL)
     else:
         m["ev_ebitda"] = ratio(ev, _derived(ttm, "ebitda"), positive_den="EBITDA ≤ 0")
-        m["ev_ebit"] = ratio(ev, ttm.get("operating_income"), positive_den="EBIT ≤ 0")
+        ebit = _derived(ttm, "ebit")
+        m["ev_ebit"] = ratio(ev, ebit, positive_den="EBIT ≤ 0")
         m["ev_sales"] = ratio(ev, ttm.get("revenue"), positive_den="ingresos ≤ 0")
-        m["earnings_yield"] = ratio(ttm.get("operating_income"), ev, positive_den="EV ≤ 0")
+        m["earnings_yield"] = ratio(ebit, ev, positive_den="EV ≤ 0")
 
     m["fcf_yield"] = ratio(fcf, market_cap, positive_den="market cap ≤ 0")
     dividend_yield = (
@@ -354,7 +363,7 @@ def return_on_capital(values: Values, *, financial_company: bool = False) -> Met
         return Metric.na(NA_FINANCIAL)
     ca, cl, ppe = (values.get(k) for k in ("current_assets", "current_liabilities", "ppe_net"))
     capital = None if ca is None or cl is None or ppe is None else ca - cl + ppe
-    return ratio(values.get("operating_income"), capital, positive_den="capital invertido ≤ 0")
+    return ratio(_derived(values, "ebit"), capital, positive_den="capital invertido ≤ 0")
 
 
 def stability(series: list[float | None], *, min_points: int) -> Metric:

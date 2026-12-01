@@ -28,9 +28,12 @@ def bar(close: float, adj: float | None = None, volume: float = 1_000) -> dict[s
 
 
 class FakeTicker:
-    def __init__(self, result: pd.DataFrame | Exception) -> None:
+    def __init__(
+        self, result: pd.DataFrame | Exception, metadata: dict[str, Any] | None = None
+    ) -> None:
         self.result = result
         self.calls: list[dict[str, Any]] = []
+        self.history_metadata = metadata or {}
 
     def history(self, **kwargs: Any) -> pd.DataFrame:
         self.calls.append(kwargs)
@@ -110,3 +113,34 @@ def test_limite_de_peticiones_se_reintenta_y_luego_falla() -> None:
     with pytest.raises(RateLimited):
         provider(ticker).get_history("X")
     assert len(ticker.calls) == 3  # max_attempts
+
+
+@pytest.mark.parametrize(
+    ("instrument_type", "expected"),
+    [("ETF", "etf"), ("MUTUALFUND", "etf"), ("EQUITY", "stock"), ("INDEX", None), (None, None)],
+)
+def test_tipo_de_instrumento_del_metadato(
+    instrument_type: str | None, expected: str | None
+) -> None:
+    meta = {"instrumentType": instrument_type, "longName": "iShares Gold Trust"}
+    ticker = FakeTicker(yf_frame([bar(50.0)]), meta)
+
+    history = provider(ticker).get_history("IAU")
+
+    assert history.instrument_type == expected
+    assert history.name == "iShares Gold Trust"
+
+
+def test_sin_metadato_el_tipo_queda_sin_definir() -> None:
+    class Broken(FakeTicker):
+        @property
+        def history_metadata(self) -> dict[str, Any]:  # type: ignore[override]
+            raise RuntimeError("yfinance cambió")
+
+        @history_metadata.setter
+        def history_metadata(self, value: dict[str, Any]) -> None:
+            pass
+
+    history = provider(Broken(yf_frame([bar(50.0)]))).get_history("IAU")
+
+    assert (history.instrument_type, history.name) == (None, None)

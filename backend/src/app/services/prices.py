@@ -20,6 +20,7 @@ from app.providers.base import AllProvidersFailed, ChainResult, ProviderChain
 from app.providers.registry import PriceProvider
 from app.providers.schemas import PriceHistory
 from app.services import freshness
+from app.services.fundamentals import purge_fundamentals
 from app.services.quality import Issue, check_prices
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,27 @@ def _known_actions(session: Session, instrument_id: int, since: date) -> set[tup
         )
     )
     return {(d, t) for d, t in rows}
+
+
+def apply_instrument_type(session: Session, instrument: Instrument, history: PriceHistory) -> None:
+    """Corrige el tipo con lo que reporta el proveedor de precios.
+
+    Al crear un instrumento solo se conocen como ETF los benchmarks; VOO, IAU o SLV entran como
+    acción. Si resulta ser ETF, sus fundamentales (si los había) se borran: la ficha, la lista y
+    los jobs dejan de tratarlo como empresa.
+    """
+    if history.name and not instrument.name:
+        instrument.name = history.name
+    kind = history.instrument_type
+    if kind is None or kind == instrument.type:
+        return
+    log.info(
+        "tipo de instrumento corregido",
+        extra={"symbol": instrument.symbol, "from": instrument.type, "to": kind},
+    )
+    instrument.type = kind
+    if kind == "etf":
+        purge_fundamentals(session, instrument.id)
 
 
 def refresh_prices(
@@ -92,6 +114,7 @@ def refresh_prices(
         raise
 
     history = result.value
+    apply_instrument_type(session, instrument, history)
     upsert(
         session,
         PriceDaily,

@@ -784,3 +784,23 @@ def test_ebitda_sin_utilidad_de_operacion() -> None:
         70_000,
         "pretax_income+interest_expense+depreciation_amortization",
     )
+
+
+def test_activo_fijo_combinado_con_arrendamientos_como_respaldo() -> None:
+    # AMZN: desde 2020 sus 10-Q solo traen el activo fijo junto con el arrendamiento financiero.
+    combined = (
+        "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAsset"
+        "AfterAccumulatedDepreciationAndAmortization"
+    )
+    f = Facts()
+    f.add("Revenues", D(2024, 12, 31), 600, start=D(2024, 1, 1), form="10-K")
+    f.add("PropertyPlantAndEquipmentNet", D(2024, 12, 31), 250, form="10-K")
+    f.add(combined, D(2024, 12, 31), 250, form="10-K")
+    f.add("Revenues", D(2025, 3, 31), 160, start=D(2025, 1, 1))
+    f.add(combined, D(2025, 3, 31), 280)
+
+    result = normalize(f.build(), "1231")
+
+    assert values(result, "FY", "ppe_net") == {D(2024, 12, 31): 250}
+    assert row(result, "Q", D(2025, 3, 31), "ppe_net").value == 280
+    assert row(result, "Q", D(2025, 3, 31), "ppe_net").source_tag == combined

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.analytics.ratios import NA_FINANCIAL, Values, average, ratio
+from app.analytics.ratios import NA_FINANCIAL, Values, average, derived, ratio
 
 # --- Piotroski F-Score -------------------------------------------------------------------
 
@@ -221,15 +221,6 @@ def zone_for(model: Model, value: float) -> Zone:
     return "gris"
 
 
-def _ebit(values: Values) -> float | None:
-    """EBIT reportado o, si falta, utilidad antes de impuestos + intereses (como en XOM)."""
-    ebit = values.get("operating_income")
-    if ebit is not None:
-        return ebit
-    pretax, interest = values.get("pretax_income"), values.get("interest_expense")
-    return None if pretax is None or interest is None else pretax + interest
-
-
 def _liabilities(values: Values) -> float | None:
     total = values.get("total_liabilities")
     if total is not None:
@@ -265,7 +256,7 @@ def altman_z(
     components: dict[str, float | None] = {
         "x1": None if ca is None or cl is None else (ca - cl) / assets,
         "x2": ratio(values.get("retained_earnings"), assets).value,
-        "x3": ratio(_ebit(values), assets).value,
+        "x3": ratio(derived(values, "ebit"), assets).value,
         "x4": ratio(equity, liabilities, positive_den="pasivo total ≤ 0").value,
     }
     if model == "Z":

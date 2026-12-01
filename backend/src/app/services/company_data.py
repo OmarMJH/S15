@@ -19,7 +19,11 @@ from app.db.upsert import upsert
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
 from app.services import freshness
-from app.services.fundamentals import FOREIGN_FILERS, refresh_fundamentals
+from app.services.fundamentals import (
+    FOREIGN_FILERS,
+    refresh_fundamentals,
+    renormalize_if_stale,
+)
 from app.services.macro import RISK_FREE_SHORT, refresh_series
 from app.services.prices import last_price_date, refresh_prices
 
@@ -242,6 +246,12 @@ def ensure_fundamentals(
         except AllProvidersFailed as exc:
             session.commit()
             warnings.append(f"Fundamentales sin actualizar: {describe_failure(exc)}")
+    try:
+        if renormalize_if_stale(session, inst, providers.fundamentals):
+            session.commit()
+    except AllProvidersFailed as exc:
+        session.commit()
+        warnings.append(f"Fundamentales sin recalcular: {describe_failure(exc)}")
 
     profile = session.get(CompanyProfile, inst.id)
     if profile is not None and profile.filer_type in FOREIGN_FILERS:

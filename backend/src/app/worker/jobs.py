@@ -4,9 +4,8 @@
   `companyfacts` solo se descarga si hay filing nuevo.
 - `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista y del benchmark, tasas libres
   de riesgo (DTB3 y DGS10) y snapshot de la lista.
-- `mantenimiento` (domingos, 03:00): limpieza de datos vencidos. El respaldo automático
-  (`pg_dump`) sigue pendiente: la imagen no trae el cliente de Postgres 18; mientras tanto,
-  `make backup`.
+- `mantenimiento` (domingos, 03:00): limpieza de datos vencidos y respaldo con `pg_dump`
+  (se conservan los últimos 8, con copia en una carpeta de Windows).
 
 Los jobs de analistas, eventos, perfiles y pares llegan con Finnhub (entregables 2.5 y 2.6).
 Dentro de cada job, lo que ya está al día no se vuelve a pedir (PLAN.md 3.7).
@@ -19,10 +18,12 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.models import Instrument
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
 from app.services import company_data as cd
+from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
 from app.services.macro import RISK_FREE_LONG, RISK_FREE_SHORT, refresh_series
 from app.services.retention import cleanup
@@ -155,7 +156,31 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
 
 
 def maintenance(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
-    return JobOutcome("success", cleanup(session, ctx.now))
+    """Limpieza y respaldo. Si falla el respaldo (o su copia), el job queda parcial."""
+    stats: dict[str, object] = dict(cleanup(session, ctx.now))
+    settings = get_settings()
+    if settings.backup_dir is None:
+        stats["backup"] = "sin configurar"
+        return JobOutcome("success", stats)
+    try:
+        result = run_backup(
+            database_url=settings.database_url,
+            backup_dir=settings.backup_dir,
+            copy_dir=settings.backup_copy_dir,
+            keep=settings.backup_keep,
+            now=ctx.now,
+        )
+    except BackupError as exc:
+        return JobOutcome("partial", stats, f"Respaldo: {exc}")
+    stats.update(
+        backup=result.file,
+        backup_mb=round(result.size_bytes / 1e6, 1),
+        backup_copied=result.copied,
+        backups_removed=result.removed,
+    )
+    if result.copy_error:
+        return JobOutcome("partial", stats, f"Copia del respaldo: {result.copy_error}")
+    return JobOutcome("success", stats)
 
 
 FILINGS = Job("filings", Daily(time(7, 0)), filings, label="Filings de la SEC")
