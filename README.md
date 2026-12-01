@@ -78,6 +78,7 @@ La primera vez tarda unos minutos porque construye la imagen (compila el fronten
 | La búsqueda no encuentra nada o la SEC responde 403 | `SEC_USER_AGENT` vacío o sin correo |
 | El puerto 5432 u 8000 está ocupado | Otro Postgres u otra app usa ese puerto. Detenla o cambia el puerto en `docker-compose.yml` |
 | Faltan datos o se ven atrasados | La vista **Estado de datos** indica qué proveedor falló y cuándo |
+| El navegador muestra `Invalid host header` | Abriste la app con un nombre distinto de `localhost` o `127.0.0.1`. Ver [Seguridad](#seguridad) |
 
 ---
 
@@ -230,6 +231,16 @@ frontend/   React + TypeScript + Vite
 docker/     scripts de inicialización de la base
 docs/       validación contra los 10-K y capturas del README
 ```
+
+## Seguridad
+
+S15 es una app personal: no tiene usuarios ni contraseñas, así que quien llegue al puerto 8000 puede ver tu lista de interés, modificarla y lanzar actualizaciones. Por eso Docker Compose publica los puertos solo en `127.0.0.1`. **No la expongas a internet ni a tu red** (cambiar los puertos a `0.0.0.0`, un túnel o un proxy público) sin agregarle antes autenticación.
+
+- La API solo responde a `localhost` y `127.0.0.1`. Para abrirla con otro nombre, agrégalo a `ALLOWED_HOSTS` en `.env` (separados por coma).
+- Rechaza las peticiones que modifican datos enviadas desde otra página abierta en tu navegador.
+- Las API keys y la contraseña de la base van en `.env`, que no se sube a git.
+
+Para reportar una vulnerabilidad, usa **Report a vulnerability** en la pestaña **Security** del repositorio en lugar de abrir un issue público.
 
 ## Respaldos
 

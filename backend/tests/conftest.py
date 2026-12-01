@@ -34,6 +34,8 @@ def _test_database_url() -> str:
 TEST_DATABASE_URL = _test_database_url()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ.setdefault("LOG_JSON", "false")
+# El TestClient de Starlette manda `Host: testserver`.
+os.environ.setdefault("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
 
 
 @pytest.fixture(scope="session")

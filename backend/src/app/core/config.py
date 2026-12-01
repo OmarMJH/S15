@@ -6,10 +6,12 @@ Si falta una obligatoria, la app no arranca y lo dice con un mensaje claro.
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import ValidationError, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 
 class Settings(BaseSettings):
@@ -39,12 +41,22 @@ class Settings(BaseSettings):
     providers_config: Path | None = None
     log_level: str = "INFO"
     log_json: bool = True
+    # Hosts con los que se abre la app, separados por coma (ver app/core/security.py).
+    allowed_hosts: Annotated[list[str], NoDecode] = DEFAULT_ALLOWED_HOSTS
 
     @field_validator("backup_dir", "backup_copy_dir", "frontend_dist", mode="before")
     @classmethod
     def _empty_path_is_none(cls, value: Any) -> Any:
         """Una variable vacía (`BACKUP_COPY_DIR=`) es "sin configurar", no la carpeta actual."""
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("allowed_hosts", mode="before")
+    @classmethod
+    def _split_hosts(cls, value: Any) -> Any:
+        """`ALLOWED_HOSTS=localhost,mi-pc`; vacía, los de omisión."""
+        if isinstance(value, str):
+            return [h.strip() for h in value.split(",") if h.strip()] or list(DEFAULT_ALLOWED_HOSTS)
+        return value
 
 
 class ConfigError(RuntimeError):

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import type { WatchlistItem } from '../../api/client'
 import { divergingColor, readableOn } from '../../lib/color'
 import { formatChange, formatValue } from '../../lib/format'
+import { escapeHtml } from '../../lib/html'
 import { useChartColors, type ChartColors } from '../../lib/theme-context'
 import { EChart, type ChartClick } from '../charts/EChart'
 import { baseOption, type ChartOption } from '../charts/options'
@@ -67,7 +68,7 @@ function treemapOption(
         const d = p.data
         if (!d?.ticker) return ''
         const ret = d.ret == null ? 'N/A' : formatChange(d.ret)
-        return `<b>${d.ticker}</b> · ${d.company ?? ''}<br/>${d.sector ?? ''}<br/>Market cap ${formatValue(d.value ?? null, 'currency')}<br/>Rendimiento ${ret}`
+        return `<b>${escapeHtml(d.ticker)}</b> · ${escapeHtml(d.company ?? '')}<br/>${escapeHtml(d.sector ?? '')}<br/>Market cap ${formatValue(d.value ?? null, 'currency')}<br/>Rendimiento ${ret}`
       },
     },
     series: [

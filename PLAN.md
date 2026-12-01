@@ -746,12 +746,12 @@ Las APIs gratuitas fallan con frecuencia, así que el estado de los datos debe e
 | Stack | Python (FastAPI + PostgreSQL) en el backend; React + TypeScript + Vite en el frontend |
 | Despliegue inicial | Local con Docker Compose; la nube (VPS) queda como opción posterior |
 | Ubicación del proyecto | Sistema de archivos de Linux en WSL: `~/projects/S15` |
-| Repositorio | Privado en GitHub |
+| Repositorio | Público en GitHub (privado hasta la revisión de seguridad del 2026-12-01) |
 
 Sin preguntas abiertas en esta sección.
 
 **Acciones derivadas** (antes de empezar a programar):
-1. Mover la carpeta de `/mnt/c/Users/omarm/Documents/Project/S15` a `~/projects/S15`.
+1. Mover la carpeta del proyecto desde el disco de Windows (`/mnt/c/...`) a `~/projects/S15`.
 2. Inicializar git y crear el repositorio privado en GitHub.
 
 ---

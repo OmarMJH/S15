@@ -22,6 +22,7 @@ from app.api import (
 )
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.security import protect
 
 
 class SpaStaticFiles(StaticFiles):
@@ -61,6 +62,8 @@ def create_app() -> FastAPI:
         jobs.router,
     ):
         app.include_router(router, prefix="/api")
+
+    protect(app, settings.allowed_hosts)
 
     dist: Path | None = settings.frontend_dist
     if dist is not None and (dist / "index.html").is_file():
