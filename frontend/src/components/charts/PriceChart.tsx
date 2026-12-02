@@ -3,6 +3,7 @@ import {
   CandlestickSeries,
   ColorType,
   createChart,
+  createSeriesMarkers,
   CrosshairMode,
   HistogramSeries,
   LineSeries,
@@ -10,12 +11,15 @@ import {
   type IChartApi,
   type ISeriesApi,
   type MouseEventParams,
+  type SeriesMarker,
+  type SeriesMarkerShape,
   type SeriesType,
   type Time,
 } from 'lightweight-charts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import type { PriceSeries } from '../../api/client'
+import type { ChartEvent, FibonacciLevels, PriceLevel, PriceSeries } from '../../api/client'
+import { barDateFor } from '../../lib/chartEvents'
 import { abbreviate, formatDate, formatValue } from '../../lib/format'
 import type { ChartColors } from '../../lib/theme-context'
 import { OVERLAYS, PANES, type ChartType, type PaneKey } from './priceChartConfig'
@@ -42,18 +46,52 @@ interface Hover {
   volume: number | null
 }
 
+const NO_LEVELS: PriceLevel[] = []
+const NO_EVENTS: ChartEvent[] = []
+
+/** Forma, posición, color y letra de cada tipo de evento sobre las velas. */
+interface BarMarker {
+  position: 'aboveBar' | 'belowBar'
+  shape: SeriesMarkerShape
+  color: string
+  text: string
+}
+
+function markerFor(event: ChartEvent, colors: ChartColors): BarMarker {
+  switch (event.type) {
+    case 'earnings':
+      return { position: 'aboveBar', shape: 'circle', color: colors.series[2], text: 'R' }
+    case 'filing':
+      return { position: 'aboveBar', shape: 'square', color: colors.series[2], text: 'R' }
+    case 'dividend':
+      return { position: 'belowBar', shape: 'circle', color: colors.series[3], text: 'D' }
+    case 'split':
+      return { position: 'aboveBar', shape: 'square', color: colors.series[4], text: 'S' }
+    case 'insider_buy':
+      return { position: 'belowBar', shape: 'arrowUp', color: colors.up, text: 'I' }
+    case 'insider_sell':
+      return { position: 'aboveBar', shape: 'arrowDown', color: colors.down, text: 'I' }
+  }
+}
+
 export function PriceChart({
   data,
   overlays,
   panes,
   chartType,
   colors,
+  levels = NO_LEVELS,
+  fibonacci = null,
+  events = NO_EVENTS,
 }: {
   data: PriceSeries
   overlays: string[]
   panes: PaneKey[]
   chartType: ChartType
   colors: ChartColors
+  levels?: PriceLevel[]
+  fibonacci?: FibonacciLevels | null
+  events?: ChartEvent[]
 }) {
   const container = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<Hover | null>(null)
@@ -114,6 +152,38 @@ export function PriceChart({
             })
           : chart.addSeries(LineSeries, options)
       main.setData(data.bars.map((b) => ({ time: b.date, value: b.close })))
+    }
+
+    for (const level of levels) {
+      const support = level.kind === 'soporte'
+      main.createPriceLine({
+        price: level.price,
+        color: support ? colors.candleUp : colors.candleDown,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: `${support ? 'S' : 'R'} ×${String(level.touches)}`,
+      })
+    }
+    for (const fib of fibonacci?.levels ?? []) {
+      main.createPriceLine({
+        price: fib.price,
+        color: colors.muted,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dotted,
+        axisLabelVisible: false,
+        title: `Fib ${(fib.ratio * 100).toFixed(1)} %`,
+      })
+    }
+    if (events.length) {
+      const placed: { time: string; marker: BarMarker }[] = []
+      for (const event of events) {
+        const time = barDateFor(dates, event.date)
+        if (time) placed.push({ time, marker: markerFor(event, colors) })
+      }
+      placed.sort((a, b) => a.time.localeCompare(b.time))
+      const markers: SeriesMarker<Time>[] = placed.map((p) => ({ time: p.time, ...p.marker }))
+      createSeriesMarkers(main, markers)
     }
 
     for (const key of overlays) {
@@ -218,7 +288,7 @@ export function PriceChart({
       chart.unsubscribeCrosshairMove(onMove)
       chart.remove()
     }
-  }, [data, overlays, panes, chartType, colors, byDate])
+  }, [data, overlays, panes, chartType, colors, byDate, levels, fibonacci, events])
 
   const shown = hover ?? (last ? { ...last } : null)
   return (

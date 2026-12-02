@@ -1183,6 +1183,39 @@ sections:
         reading: "Si el precio sube y el OBV no, la subida tiene poco respaldo."
         keys: [obv]
 
+      - id: soportes-resistencias
+        term: Soportes y resistencias
+        aliases: [soporte, resistencia, pivotes, niveles]
+        summary: >-
+          Precios donde la acción dio la vuelta varias veces: abajo del precio actual
+          (soporte) suele frenar las caídas; arriba (resistencia), las subidas.
+        details: >-
+          Se buscan pivotes en el rango visible: un máximo (mínimo) es pivote si es el más
+          alto (bajo) de 5 velas a cada lado. Los pivotes a menos de medio ATR(14) entre sí se
+          agrupan en una zona; su precio es el promedio y los toques, cuántos pivotes tiene. Se
+          muestran las 3 zonas más cercanas de cada lado, prefiriendo las de 2 o más toques.
+          Cambian con el rango y el intervalo.
+        reading: >-
+          Más toques = zona más respetada. Una resistencia que se rompe con volumen suele
+          volverse soporte, y al revés.
+        na: ["historia de menos de 11 velas", "precio en máximos: no hay resistencias arriba"]
+        keys: [support_resistance]
+
+      - id: fibonacci
+        term: Retrocesos de Fibonacci
+        aliases: [Fibonacci, retroceso, "61.8 %"]
+        summary: >-
+          Niveles entre el máximo y el mínimo del rango visible a 23.6, 38.2, 50 y 61.8 % del
+          recorrido.
+        formula: "Alza: máximo − (máximo − mínimo) × razón · Baja: mínimo + (máximo − mínimo) × razón"
+        details: >-
+          Si el máximo llegó después del mínimo (alza), se mide desde el máximo hacia abajo:
+          38.2 % es cuánto del alza se devolvería. Si fue al revés, desde el mínimo hacia arriba.
+        reading: >-
+          Retrocesos de 38.2 a 61.8 % son correcciones normales dentro de una tendencia; pasar
+          de 61.8 % suele poner en duda la tendencia.
+        keys: [fibonacci]
+
       - id: senales
         term: Resumen de señales
         aliases: [señales, alcista, bajista, neutral]

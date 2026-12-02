@@ -113,6 +113,8 @@ Gráfica financiera interactiva (TradingView Lightweight Charts):
 - Velas, línea o área, en velas diarias, semanales o mensuales, de 1 mes al historial completo.
 - **Superpuestos:** SMA 20/50/200, EMA 12/26 y bandas de Bollinger (20, 2).
 - **Paneles:** volumen, RSI (14), MACD (12, 26, 9), estocástico (14, 3), ADX (14), OBV y ATR (14).
+- **Niveles:** soportes y resistencias (zonas donde el precio dio la vuelta varias veces, con sus toques) y retrocesos de Fibonacci del rango visible.
+- **Eventos:** marcadores de resultados, dividendos, splits y compras o ventas de insiders, también listados en texto bajo la gráfica.
 - En el ejemplo, la SMA 50 cae hacia la SMA 200 tras la baja de noviembre, el volumen se dispara y el RSI está en 39.
 
 Los indicadores se calculan en el backend y se validan contra TA-Lib.

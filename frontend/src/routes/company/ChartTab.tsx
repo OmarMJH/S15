@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 
-import type { Interval, PriceRange } from '../../api/client'
-import { usePrices } from '../../api/hooks'
+import type { ChartEvent, Interval, PriceRange, PriceSeries } from '../../api/client'
+import { useChartEvents, usePrices } from '../../api/hooks'
 import { PriceChart } from '../../components/charts/PriceChart'
 import {
   OVERLAYS,
@@ -15,7 +15,8 @@ import { GlossaryLink } from '../../components/glossary'
 import { SignalBadge } from '../../components/indicators'
 import { Card, ErrorState, Loading, Notices, Segmented, Toggle } from '../../components/ui'
 import { Sources } from '../../components/values'
-import { formatValue } from '../../lib/format'
+import { EVENT_GROUPS, type EventGroup } from '../../lib/chartEvents'
+import { formatDate, formatValue } from '../../lib/format'
 import { glossaryHref, sectionAnchor } from '../../lib/glossary'
 import { useChartColors } from '../../lib/theme-context'
 import { useTicker } from '../useTicker'
@@ -54,6 +55,89 @@ const TYPES: { value: ChartType; label: string }[] = [
   { value: 'area', label: 'Área' },
 ]
 
+const LEVEL_TOGGLES: { id: string; label: string }[] = [
+  { id: 'sr', label: 'Soportes y resistencias' },
+  { id: 'fibonacci', label: 'Fibonacci' },
+]
+const MARKER_LEGEND: Record<ChartEvent['type'], string> = {
+  earnings: '● R',
+  filing: '■ R',
+  dividend: '● D',
+  split: '■ S',
+  insider_buy: '▲ I',
+  insider_sell: '▼ I',
+}
+
+/** Lo que dibujan los niveles y los marcadores, en texto (el canvas no lo lee un lector). */
+function ChartNotes({ data, events }: { data: PriceSeries; events: ChartEvent[] }) {
+  const usd = (v: number) => formatValue(v, 'per_share')
+  const fib = data.fibonacci
+  if (!data.levels.length && !fib && !events.length) return null
+  return (
+    <div className="mt-3 grid gap-4 text-sm lg:grid-cols-3">
+      {data.levels.length > 0 && (
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-2">
+            Soportes y resistencias
+            <GlossaryLink metric="support_resistance" />
+          </h3>
+          <ul className="mt-1 space-y-0.5">
+            {[...data.levels].reverse().map((lv) => (
+              <li key={`${lv.kind}-${String(lv.price)}`}>
+                <span className={lv.kind === 'soporte' ? 'text-up' : 'text-down'}>
+                  {lv.kind === 'soporte' ? '▲ Soporte' : '▼ Resistencia'}
+                </span>{' '}
+                {usd(lv.price)}{' '}
+                <span className="text-xs text-ink-muted">
+                  {lv.touches} {lv.touches === 1 ? 'toque' : 'toques'} · último{' '}
+                  {formatDate(lv.last_touch)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {fib && (
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-2">
+            Fibonacci ({fib.trend === 'alcista' ? 'desde el mínimo' : 'desde el máximo'})
+            <GlossaryLink metric="fibonacci" />
+          </h3>
+          <ul className="mt-1 space-y-0.5">
+            {fib.levels.map((lv) => (
+              <li key={lv.ratio}>
+                {(lv.ratio * 100).toFixed(1)} %: {usd(lv.price)}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-ink-muted">
+            Mínimo {usd(fib.low)} ({formatDate(fib.low_date)}) · máximo {usd(fib.high)} (
+            {formatDate(fib.high_date)})
+          </p>
+        </div>
+      )}
+      {events.length > 0 && (
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-2">
+            Eventos en el rango
+          </h3>
+          <ul className="mt-1 max-h-48 space-y-0.5 overflow-y-auto">
+            {[...events].reverse().map((e, i) => (
+              <li key={`${e.date}-${e.type}-${String(i)}`}>
+                <span className="inline-block w-10 text-xs text-ink-muted" aria-hidden>
+                  {MARKER_LEGEND[e.type]}
+                </span>
+                <span className="text-ink-2">{formatDate(e.date)}</span> {e.label}
+                {e.detail && <span className="text-xs text-ink-muted"> · {e.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
 }
@@ -66,6 +150,8 @@ export function ChartTab() {
   const [chartType, setChartType] = useState<ChartType>('candles')
   const [overlayIds, setOverlayIds] = useState<string[]>(['sma_50', 'sma_200'])
   const [panes, setPanes] = useState<PaneKey[]>(['volume', 'rsi', 'macd'])
+  const [levelIds, setLevelIds] = useState<string[]>([])
+  const [eventGroups, setEventGroups] = useState<EventGroup[]>(['earnings', 'split'])
 
   const overlays = useMemo(
     () => OVERLAY_TOGGLES.filter((t) => overlayIds.includes(t.id)).flatMap((t) => t.keys),
@@ -75,10 +161,18 @@ export function ChartTab() {
     () => [
       ...OVERLAY_TOGGLES.filter((t) => overlayIds.includes(t.id)).map((t) => t.request),
       ...panes.map((p) => PANE_REQUEST[p]).filter((r): r is string => r !== null),
+      ...levelIds,
     ],
-    [overlayIds, panes],
+    [overlayIds, panes, levelIds],
   )
   const { data, error, isPending } = usePrices(ticker, range, interval, indicators)
+  const chartEvents = useChartEvents(ticker, range, eventGroups.length > 0)
+  const events = useMemo(() => {
+    const types = new Set(
+      EVENT_GROUPS.filter((g) => eventGroups.includes(g.id)).flatMap((g) => g.types),
+    )
+    return (chartEvents.data?.events ?? []).filter((e) => types.has(e.type))
+  }, [chartEvents.data, eventGroups])
 
   return (
     <div className="space-y-4">
@@ -118,6 +212,32 @@ export function ChartTab() {
               />
             ))}
           </div>
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Niveles">
+            <span className="mr-1 text-xs text-ink-2">Niveles:</span>
+            {LEVEL_TOGGLES.map((t) => (
+              <Toggle
+                key={t.id}
+                label={t.label}
+                checked={levelIds.includes(t.id)}
+                onChange={() => {
+                  setLevelIds((ids) => toggle(ids, t.id))
+                }}
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Eventos">
+            <span className="mr-1 text-xs text-ink-2">Eventos:</span>
+            {EVENT_GROUPS.map((g) => (
+              <Toggle
+                key={g.id}
+                label={g.label}
+                checked={eventGroups.includes(g.id)}
+                onChange={() => {
+                  setEventGroups((ids) => toggle(ids, g.id))
+                }}
+              />
+            ))}
+          </div>
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Paneles">
             <span className="mr-1 text-xs text-ink-2">Paneles:</span>
             {(Object.keys(PANES) as PaneKey[]).map((p) => (
@@ -137,13 +257,19 @@ export function ChartTab() {
         ) : isPending ? (
           <Loading />
         ) : (
-          <PriceChart
-            data={data}
-            overlays={overlays}
-            panes={panes}
-            chartType={chartType}
-            colors={colors}
-          />
+          <>
+            <PriceChart
+              data={data}
+              overlays={overlays}
+              panes={panes}
+              chartType={chartType}
+              colors={colors}
+              levels={data.levels}
+              fibonacci={data.fibonacci}
+              events={events}
+            />
+            <ChartNotes data={data} events={events} />
+          </>
         )}
         <p className="mt-2 text-xs text-ink-muted">
           Precios ajustados por splits y dividendos. Los paneles comparten el eje de tiempo; usa la
