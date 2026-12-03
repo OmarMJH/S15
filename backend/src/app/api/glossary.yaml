@@ -1655,6 +1655,122 @@ sections:
           industria.
         keys: [relative_performance]
 
+  # --- Portafolio -------------------------------------------------------------------------
+  - key: portafolio
+    label: Portafolio
+    where: [Portafolio]
+    intro: >-
+      Todo se calcula con tus transacciones y los precios, splits y dividendos guardados; no se
+      captura ningún total. Las posiciones abiertas se actualizan con los mismos jobs que la lista
+      de interés.
+    entries:
+      - id: portafolio
+        term: Portafolio
+        aliases: [posiciones, transacciones, cartera]
+        summary: >-
+          Tus compras, ventas, depósitos y retiros, y lo que resulta de ellos: posiciones, efectivo,
+          ganancias y dividendos.
+        details: >-
+          Cada operación se captura con la cantidad y el precio de ese día; los splits posteriores
+          se ajustan solos (10 acciones de NVDA de antes del split 10:1 de 2024 son 100 de hoy). Se
+          puede importar un CSV, y repetir el mismo archivo no duplica nada. Todo va en dólares y en
+          un solo portafolio. Una venta no puede exceder lo que tenías en esa fecha.
+
+      - id: valor-portafolio
+        term: Valor del portafolio
+        aliases: [valor total, patrimonio]
+        summary: Lo que valen hoy tus posiciones más el efectivo.
+        formula: Σ (acciones × último cierre) + efectivo
+        keys: [portfolio_value]
+
+      - id: efectivo-portafolio
+        term: Efectivo y aportaciones implícitas
+        aliases: [cash, depósitos, retiros, aportado neto]
+        summary: >-
+          El dinero del portafolio que no está invertido, según los movimientos registrados.
+        formula: Depósitos − retiros − compras + ventas + dividendos (con comisiones)
+        details: >-
+          Nunca es negativo. Si una compra supera el efectivo registrado, la diferencia cuenta como
+          una aportación implícita de ese día, así que se puede llevar el portafolio sin registrar
+          depósitos. Aportado neto = depósitos + aportaciones implícitas − retiros.
+        keys: [portfolio_cash]
+
+      - id: costo-promedio
+        term: Costo promedio
+        aliases: [average cost, precio promedio, base de costo]
+        summary: Lo que pagaste en promedio por cada acción que conservas, con comisiones.
+        formula: Costo de las acciones en cartera / acciones en cartera
+        details: >-
+          Cada compra suma su importe y su comisión; cada venta saca la parte proporcional, así que
+          vender no cambia el costo promedio. Está en acciones de hoy (ajustado por splits). No es
+          el método PEPS (FIFO), que puede pedir tu declaración de impuestos.
+        keys: [avg_cost]
+
+      - id: peso-posicion
+        term: Peso
+        aliases: [weight, ponderación, concentración]
+        summary: Qué parte del valor total, con efectivo, está en la posición.
+        formula: Valor de la posición / valor del portafolio
+        keys: [weight]
+
+      - id: ganancia-no-realizada
+        term: Ganancia no realizada
+        aliases: [unrealized, plusvalía latente]
+        summary: Lo que ganarías si vendieras hoy las acciones que conservas.
+        formula: Acciones × último cierre − costo
+        keys: [unrealized]
+
+      - id: ganancia-realizada
+        term: Ganancia realizada
+        aliases: [realized, plusvalía]
+        summary: Lo que ya ganaste o perdiste en las ventas.
+        formula: Importe de la venta − comisión − acciones vendidas × costo promedio
+        keys: [realized]
+
+      - id: dividendos-portafolio
+        term: Dividendos del portafolio
+        aliases: [ingresos por dividendos]
+        summary: Los dividendos de las acciones que tenías antes de cada fecha ex.
+        formula: Acciones en cartera el día previo a la fecha ex × dividendo por acción
+        details: >-
+          Se calculan con el historial de dividendos y cuentan desde la fecha ex (la de pago no está
+          en el historial). Son brutos: si te retienen impuestos, registra un dividendo con el monto
+          real y reemplaza al calculado. Puede llevar la fecha ex o la de pago, hasta 60 días
+          después.
+        keys: [portfolio_dividends]
+
+      - id: ganancia-portafolio
+        term: Ganancia total
+        aliases: [P&L, profit and loss]
+        summary: Todo lo ganado desde el inicio, siga invertido o no.
+        formula: No realizada + realizada + dividendos = valor − aportado neto
+        keys: [portfolio_gain]
+
+      - id: twr
+        term: Rendimiento ponderado por tiempo (TWR)
+        aliases: [time-weighted return]
+        summary: >-
+          El rendimiento de tus decisiones de inversión, sin que influya cuándo metiste o sacaste
+          dinero. Es el que se compara con un índice.
+        formula: Π [(valor del día + retiros) / (valor previo + aportaciones)] − 1
+        details: >-
+          Encadena el rendimiento de cada sesión. Incluye dividendos, comisiones y el efectivo sin
+          invertir, que no rinde. La cifra anualizada aparece a partir de un año de historia.
+        keys: [twr]
+
+      - id: tir-portafolio
+        term: Rendimiento del dinero (TIR)
+        aliases: [XIRR, IRR, money-weighted return, tasa interna de retorno]
+        summary: >-
+          La tasa anual que obtuvo tu dinero, tomando en cuenta cuánto tenías invertido en cada
+          momento.
+        formula: "Tasa r tal que Σ flujo / (1 + r)^(días / 365) = 0"
+        reading: >-
+          Si es mayor que el TWR anualizado, aportaste más antes de las subidas; si es menor, antes
+          de las bajadas.
+        na: [Menos de un año de historia]
+        keys: [xirr]
+
   # --- Estados financieros ----------------------------------------------------------------
   - key: income
     label: Estado de resultados

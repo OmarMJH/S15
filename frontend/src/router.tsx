@@ -14,6 +14,9 @@ import { Compare } from './routes/Compare'
 import { DataStatus } from './routes/DataStatus'
 import { Glossary } from './routes/Glossary'
 import { Home, NotFound } from './routes/Home'
+import { PortfolioLayout } from './routes/Portfolio'
+import { PositionsTab } from './routes/portfolio/PositionsTab'
+import { TransactionsTab } from './routes/portfolio/TransactionsTab'
 import { Watchlist } from './routes/Watchlist'
 
 /** Rutas de PLAN.md 2.6 (las de fase 2 y 3 se agregan después). */
@@ -40,6 +43,15 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'lista', element: <Watchlist /> },
+      {
+        path: 'portafolio',
+        element: <PortfolioLayout />,
+        children: [
+          { index: true, element: <PositionsTab /> },
+          { path: 'transacciones', element: <TransactionsTab /> },
+          { path: '*', element: <Navigate to="/portafolio" replace /> },
+        ],
+      },
       { path: 'comparar', element: <Compare /> },
       { path: 'glosario', element: <Glossary /> },
       { path: 'datos', element: <DataStatus /> },

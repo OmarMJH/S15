@@ -18,6 +18,7 @@ from app.api import (
     jobs,
     market,
     peers,
+    portfolio,
     screener,
     search,
     valuation,
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
         glossary.router,
         watchlist.router,
         screener.router,
+        portfolio.router,
         jobs.router,
     ):
         app.include_router(router, prefix="/api")

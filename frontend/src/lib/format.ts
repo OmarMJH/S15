@@ -84,6 +84,11 @@ export function formatFull(value: number | null | undefined, format: Format = 'c
   return format === 'currency' || format === 'per_share' ? `$${body}` : body
 }
 
+/** Acciones con sus fracciones: "10", "0.3517", "1,250". */
+export function formatQuantity(value: number | null | undefined): string {
+  return isNumber(value) ? nf({ maximumFractionDigits: 6 }).format(value) : EMPTY
+}
+
 export type Trend = 'up' | 'down' | 'flat'
 
 export function trend(value: number | null | undefined): Trend {

@@ -1,15 +1,15 @@
-import { NavLink, Outlet } from 'react-router'
+import { Outlet } from 'react-router'
 
 import { ApiError } from '../api/client'
 import { useSummary } from '../api/hooks'
+import { TabNav } from '../components/layout/TabNav'
 import { ErrorState } from '../components/ui'
 import { Change, DateText } from '../components/values'
-import { cx } from '../lib/cx'
 import { formatValue } from '../lib/format'
 import { WatchButton } from '../components/watchlist/parts'
 import { useTicker } from './useTicker'
 
-const TABS: { slug: string | null; label: string }[] = [
+const TABS: { slug: string; label: string }[] = [
   { slug: 'resumen', label: 'Resumen' },
   { slug: 'grafica', label: 'Gráfica' },
   { slug: 'financieros', label: 'Financieros' },
@@ -63,37 +63,13 @@ export function CompanyLayout() {
         )}
       </header>
 
-      <nav aria-label="Pestañas de la ficha" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex min-w-max gap-1 border-b border-line">
-          {TABS.map((tab) => (
-            <li key={tab.label}>
-              {tab.slug ? (
-                <NavLink
-                  to={`/empresa/${encodeURIComponent(ticker)}/${tab.slug}`}
-                  className={({ isActive }) =>
-                    cx(
-                      '-mb-px block border-b-2 px-3 py-2 text-sm',
-                      isActive
-                        ? 'border-accent font-medium text-ink'
-                        : 'border-transparent text-ink-2 hover:text-ink',
-                    )
-                  }
-                >
-                  {tab.label}
-                </NavLink>
-              ) : (
-                <span
-                  aria-disabled="true"
-                  title="Disponible en la fase 2"
-                  className="block cursor-not-allowed px-3 py-2 text-sm text-ink-muted/70"
-                >
-                  {tab.label} <span className="text-[10px] uppercase">fase 2</span>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <TabNav
+        label="Pestañas de la ficha"
+        tabs={TABS.map((tab) => ({
+          to: `/empresa/${encodeURIComponent(ticker)}/${tab.slug}`,
+          label: tab.label,
+        }))}
+      />
 
       {error instanceof ApiError && error.status === 404 ? (
         <ErrorState error={error} />

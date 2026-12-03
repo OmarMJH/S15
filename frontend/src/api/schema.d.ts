@@ -570,6 +570,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posiciones, efectivo y ganancias (módulo M) */
+        get: operations["portfolio_api_portfolio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portfolio/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transacciones, de la más reciente a la más antigua */
+        get: operations["list_transactions_api_portfolio_transactions_get"];
+        put?: never;
+        /** Registra una transacción (descarga los precios del ticker si faltan) */
+        post: operations["create_transaction_api_portfolio_transactions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portfolio/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrige una transacción */
+        put: operations["update_transaction_api_portfolio_transactions__transaction_id__put"];
+        post?: never;
+        /** Borra una transacción */
+        delete: operations["delete_transaction_api_portfolio_transactions__transaction_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portfolio/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revisa un CSV sin guardar nada */
+        post: operations["preview_import_api_portfolio_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portfolio/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importa un CSV: todos los renglones nuevos, o ninguno si hay errores */
+        post: operations["import_transactions_api_portfolio_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -1410,6 +1497,63 @@ export interface components {
             /** Change */
             change: number | null;
         };
+        /** ImportIn */
+        ImportIn: {
+            /**
+             * Csv
+             * @description Contenido del archivo
+             */
+            csv: string;
+        };
+        /** ImportOut */
+        ImportOut: {
+            /** Rows */
+            rows: components["schemas"]["ImportRowOut"][];
+            /** New */
+            new: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Errors */
+            errors: number;
+            /**
+             * Imported
+             * @description Transacciones guardadas (0 en la revisión)
+             */
+            imported: number;
+            /**
+             * Pending Tickers
+             * @description Tickers cuyos precios falta descargar
+             */
+            pending_tickers: string[];
+        };
+        /** ImportRowOut */
+        ImportRowOut: {
+            /** Line */
+            line: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "duplicate" | "error";
+            /** Error */
+            error: string | null;
+            /** Type */
+            type: ("buy" | "sell" | "dividend" | "deposit" | "withdrawal") | null;
+            /** Date */
+            date: string | null;
+            /** Ticker */
+            ticker: string | null;
+            /** Quantity */
+            quantity: number | null;
+            /** Price */
+            price: number | null;
+            /** Fees */
+            fees: number | null;
+            /** Amount */
+            amount: number | null;
+            /** Notes */
+            notes: string | null;
+        };
         /**
          * InFilter
          * @description Sector, zona de Altman o etiqueta (id) dentro de la lista de valores.
@@ -1885,6 +2029,124 @@ export interface components {
             criteria: components["schemas"]["CriterionOut"][];
             /** History */
             history: components["schemas"]["ScorePoint"][];
+        };
+        /** PortfolioOut */
+        PortfolioOut: {
+            /**
+             * As Of
+             * @description Último cierre de las posiciones abiertas
+             */
+            as_of: string | null;
+            /**
+             * Since
+             * @description Primera transacción
+             */
+            since: string | null;
+            /** Transactions */
+            transactions: number;
+            totals: components["schemas"]["PortfolioTotals"] | null;
+            /** Positions */
+            positions: components["schemas"]["PositionOut"][];
+            /** Closed */
+            closed: components["schemas"]["PositionOut"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** PortfolioTotals */
+        PortfolioTotals: {
+            /** Value */
+            value: number;
+            /** Market Value */
+            market_value: number;
+            /** Cash */
+            cash: number;
+            /** Cost */
+            cost: number;
+            /** Unrealized */
+            unrealized: number;
+            /** Unrealized Pct */
+            unrealized_pct: number | null;
+            /** Realized */
+            realized: number;
+            /** Dividends */
+            dividends: number;
+            /**
+             * Gain
+             * @description Valor − aportado neto
+             */
+            gain: number;
+            /** Deposits */
+            deposits: number;
+            /**
+             * Implicit
+             * @description Compras sin efectivo registrado: aportación implícita
+             */
+            implicit: number;
+            /** Withdrawals */
+            withdrawals: number;
+            /**
+             * Net Contributed
+             * @description Depósitos + implícitas − retiros
+             */
+            net_contributed: number;
+            /** Day Change */
+            day_change: number | null;
+            /** Day Change Pct */
+            day_change_pct: number | null;
+            twr: components["schemas"]["MetricOut"];
+            twr_annualized: components["schemas"]["MetricOut"];
+            xirr: components["schemas"]["MetricOut"];
+        };
+        /** PositionOut */
+        PositionOut: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "stock" | "etf";
+            /** Sector */
+            sector: string | null;
+            /**
+             * Quantity
+             * @description Acciones de hoy (ajustadas por splits)
+             */
+            quantity: number;
+            /** Avg Cost */
+            avg_cost: number | null;
+            /** Cost */
+            cost: number;
+            /** Price */
+            price: number | null;
+            /** Price Date */
+            price_date: string | null;
+            /** Change 1D */
+            change_1d: number | null;
+            /** Value */
+            value: number;
+            /**
+             * Weight
+             * @description Parte del valor total, con efectivo
+             */
+            weight: number | null;
+            /** Unrealized */
+            unrealized: number;
+            /** Unrealized Pct */
+            unrealized_pct: number | null;
+            /** Realized */
+            realized: number;
+            /** Dividends */
+            dividends: number;
+            /**
+             * Total
+             * @description No realizada + realizada + dividendos
+             */
+            total: number;
+            /** Opened */
+            opened: string | null;
         };
         /** PresetOut */
         PresetOut: {
@@ -2544,6 +2806,99 @@ export interface components {
             name?: string | null;
             /** Color */
             color?: number | null;
+        };
+        /**
+         * TransactionIn
+         * @description Como se hizo ese día: cantidad y precio sin ajustar por splits posteriores.
+         */
+        TransactionIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "buy" | "sell" | "dividend" | "deposit" | "withdrawal";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Ticker
+             * @description Compra, venta o dividendo
+             */
+            ticker?: string | null;
+            /**
+             * Quantity
+             * @description Acciones (compra o venta)
+             */
+            quantity?: number | string | null;
+            /**
+             * Price
+             * @description Precio por acción (compra o venta)
+             */
+            price?: number | string | null;
+            /**
+             * Fees
+             * @description Comisión total (compra o venta)
+             * @default 0
+             */
+            fees: number | string;
+            /**
+             * Amount
+             * @description Monto (dividendo, depósito o retiro)
+             */
+            amount?: number | string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** TransactionOut */
+        TransactionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "buy" | "sell" | "dividend" | "deposit" | "withdrawal";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Ticker */
+            ticker: string | null;
+            /** Name */
+            name: string | null;
+            /** Quantity */
+            quantity: number | null;
+            /** Price */
+            price: number | null;
+            /** Fees */
+            fees: number;
+            /** Amount */
+            amount: number | null;
+            /**
+             * Cash
+             * @description Efecto en el efectivo, con signo y comisión
+             */
+            cash: number;
+            /**
+             * Split Factor
+             * @description Acciones de hoy por cada acción de esa fecha
+             */
+            split_factor: number;
+            /**
+             * Realized
+             * @description Ganancia realizada (solo ventas)
+             */
+            realized: number | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Warning
+             * @description Aviso si el precio no cuadra con el de ese día
+             */
+            warning: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4001,6 +4356,209 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portfolio_api_portfolio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioOut"];
+                };
+            };
+        };
+    };
+    list_transactions_api_portfolio_transactions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"][];
+                };
+            };
+        };
+    };
+    create_transaction_api_portfolio_transactions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_transaction_api_portfolio_transactions__transaction_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_transaction_api_portfolio_transactions__transaction_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_import_api_portfolio_import_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_transactions_api_portfolio_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
             };
             /** @description Validation Error */
             422: {

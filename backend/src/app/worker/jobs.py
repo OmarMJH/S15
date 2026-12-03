@@ -1,6 +1,8 @@
 """Jobs programados del worker (PLAN.md 2.3).
 
-- `filings` (diario, 07:00): revisa en la SEC si hay 10-Q/10-K nuevos de la lista de interés.
+"La lista" es la lista de interés más las posiciones abiertas del portafolio.
+
+- `filings` (diario, 07:00): revisa en la SEC si hay 10-Q/10-K nuevos de la lista.
   `companyfacts` solo se descarga si hay filing nuevo.
 - `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista, de los índices y de los 11
   ETFs sectoriales, las series de FRED del dashboard (incluidas DTB3 y DGS10) y el snapshot.
@@ -31,19 +33,19 @@ from app.services.fundamentals import refresh_fundamentals
 from app.services.macro import refresh_series
 from app.services.market import ALL_SERIES, MARKET_SYMBOLS
 from app.services.peers import refresh_watchlist_item
+from app.services.portfolio import tracked_instruments
 from app.services.refresh import classify
 from app.services.retention import cleanup
 from app.services.snapshot import refresh_snapshots
-from app.services.watchlist import watchlist_instruments
 from app.worker.runner import Job, JobContext, JobOutcome
 from app.worker.schedule import Daily, TradingDays, Weekly
 
 
 def daily_symbols(session: Session) -> list[str]:
-    """Tickers del job de precios: el benchmark, los índices y ETFs sectoriales del dashboard
-    y la lista de interés."""
+    """Tickers del job de precios: el benchmark, los índices y ETFs sectoriales del dashboard,
+    la lista de interés y las posiciones abiertas del portafolio."""
     symbols = list(dict.fromkeys([cd.BENCHMARK, *MARKET_SYMBOLS]))
-    symbols += [i.symbol for i in watchlist_instruments(session) if i.symbol not in symbols]
+    symbols += [i.symbol for i in tracked_instruments(session) if i.symbol not in symbols]
     return symbols
 
 
@@ -108,7 +110,7 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
                 stats["failed"] += 1
                 errors.append(f"{series}: {cd.describe_failure(exc)}")
 
-    stats["snapshots"] = refresh_snapshots(session, watchlist_instruments(session))
+    stats["snapshots"] = refresh_snapshots(session, tracked_instruments(session))
     session.commit()
     return _outcome(stats, errors, ("fresh", "updated"))
 
@@ -128,7 +130,7 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
     errors: list[str] = []
     changed: list[Instrument] = []
 
-    for item in watchlist_instruments(session):
+    for item in tracked_instruments(session):
         inst = cd.ensure_instrument(session, providers, item.symbol, ctx.now)  # completa el CIK
         if inst.type == "etf" or inst.cik is None:
             stats["skipped"] += 1
@@ -168,7 +170,7 @@ def analysts_and_events(session: Session, providers: Providers, ctx: JobContext)
     stats = {"fresh": 0, "updated": 0, "failed": 0, "not_configured": 0, "snapshots": 0}
     errors: list[str] = []
     changed: list[Instrument] = []
-    for inst in watchlist_instruments(session):
+    for inst in tracked_instruments(session):
         if inst.type == "etf":
             continue
         profile = refresh_watchlist_item(session, providers, inst, ctx.now)

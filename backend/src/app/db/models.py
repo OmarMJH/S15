@@ -1,12 +1,13 @@
 """Modelo de datos del MVP (PLAN.md 3.2).
 
 Convenciones:
-- `double precision` (float) para datos de mercado y métricas.
+- `double precision` (float) para datos de mercado y métricas; `numeric` para el portafolio.
 - Cada registro de datos externos guarda su `source` y `loaded_at`.
 - Las llaves naturales permiten upsert idempotente (PLAN.md 3.1).
 """
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -21,6 +22,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     SmallInteger,
     String,
     Text,
@@ -646,6 +648,49 @@ class DcfScenario(Base):
     assumptions: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     result: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = _loaded_at()
+
+
+class PortfolioTransaction(Base):
+    """Operación o movimiento de efectivo del portafolio (PLAN.md 1.15), como se hizo ese día.
+
+    - `buy`, `sell`: cantidad, precio por acción y comisión, sin ajustar por splits posteriores.
+    - `dividend`: monto recibido; reemplaza al calculado con el historial de dividendos.
+    - `deposit`, `withdrawal`: monto, sin instrumento.
+
+    Las posiciones, el efectivo y las ganancias no se guardan: se calculan con todas las filas
+    (`analytics.portfolio`).
+    """
+
+    __tablename__ = "portfolio_transactions"
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('buy', 'sell', 'dividend', 'deposit', 'withdrawal')", name="type"
+        ),
+        CheckConstraint(
+            "CASE WHEN type IN ('buy', 'sell') THEN instrument_id IS NOT NULL AND quantity > 0 "
+            "AND price >= 0 AND quantity IS NOT NULL AND price IS NOT NULL AND amount IS NULL "
+            "ELSE quantity IS NULL AND price IS NULL AND fees = 0 AND amount IS NOT NULL "
+            "AND amount >= 0 AND (instrument_id IS NOT NULL) = (type = 'dividend') END",
+            name="fields",
+        ),
+        CheckConstraint("fees >= 0", name="fees"),
+        Index("ix_portfolio_transactions_date", "date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    type: Mapped[str] = mapped_column(String(16), nullable=False)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    # RESTRICT: borrar un instrumento nunca debe llevarse el historial del usuario.
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="RESTRICT"), index=True
+    )
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    price: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    fees: Mapped[Decimal] = mapped_column(Numeric(20, 6), nullable=False, default=Decimal(0))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _loaded_at()
+    updated_at: Mapped[datetime] = _loaded_at()
 
 
 class MetricsSnapshot(Base):

@@ -1812,6 +1812,258 @@
         }
       }
     },
+    "/api/portfolio": {
+      "get": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Posiciones, efectivo y ganancias (módulo M)",
+        "operationId": "portfolio_api_portfolio_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portfolio/transactions": {
+      "get": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Transacciones, de la más reciente a la más antigua",
+        "operationId": "list_transactions_api_portfolio_transactions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransactionOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Transactions Api Portfolio Transactions Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Registra una transacción (descarga los precios del ticker si faltan)",
+        "operationId": "create_transaction_api_portfolio_transactions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portfolio/transactions/{transaction_id}": {
+      "put": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Corrige una transacción",
+        "operationId": "update_transaction_api_portfolio_transactions__transaction_id__put",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Borra una transacción",
+        "operationId": "delete_transaction_api_portfolio_transactions__transaction_id__delete",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portfolio/import/preview": {
+      "post": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Revisa un CSV sin guardar nada",
+        "operationId": "preview_import_api_portfolio_import_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portfolio/import": {
+      "post": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Importa un CSV: todos los renglones nuevos, o ninguno si hay errores",
+        "operationId": "import_transactions_api_portfolio_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -4376,6 +4628,206 @@
         ],
         "title": "HolderOut"
       },
+      "ImportIn": {
+        "properties": {
+          "csv": {
+            "type": "string",
+            "maxLength": 1000000,
+            "title": "Csv",
+            "description": "Contenido del archivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "csv"
+        ],
+        "title": "ImportIn"
+      },
+      "ImportOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "new": {
+            "type": "integer",
+            "title": "New"
+          },
+          "duplicates": {
+            "type": "integer",
+            "title": "Duplicates"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          },
+          "imported": {
+            "type": "integer",
+            "title": "Imported",
+            "description": "Transacciones guardadas (0 en la revisión)"
+          },
+          "pending_tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending Tickers",
+            "description": "Tickers cuyos precios falta descargar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "new",
+          "duplicates",
+          "errors",
+          "imported",
+          "pending_tickers"
+        ],
+        "title": "ImportOut"
+      },
+      "ImportRowOut": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "duplicate",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "buy",
+                  "sell",
+                  "dividend",
+                  "deposit",
+                  "withdrawal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "fees": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fees"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "status",
+          "error",
+          "type",
+          "date",
+          "ticker",
+          "quantity",
+          "price",
+          "fees",
+          "amount",
+          "notes"
+        ],
+        "title": "ImportRowOut"
+      },
       "InFilter": {
         "properties": {
           "kind": {
@@ -5870,6 +6322,371 @@
           "history"
         ],
         "title": "PiotroskiOut"
+      },
+      "PortfolioOut": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "Último cierre de las posiciones abiertas"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "Primera transacción"
+          },
+          "transactions": {
+            "type": "integer",
+            "title": "Transactions"
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortfolioTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PositionOut"
+            },
+            "type": "array",
+            "title": "Positions"
+          },
+          "closed": {
+            "items": {
+              "$ref": "#/components/schemas/PositionOut"
+            },
+            "type": "array",
+            "title": "Closed"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "since",
+          "transactions",
+          "totals",
+          "positions",
+          "closed",
+          "warnings"
+        ],
+        "title": "PortfolioOut"
+      },
+      "PortfolioTotals": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "market_value": {
+            "type": "number",
+            "title": "Market Value"
+          },
+          "cash": {
+            "type": "number",
+            "title": "Cash"
+          },
+          "cost": {
+            "type": "number",
+            "title": "Cost"
+          },
+          "unrealized": {
+            "type": "number",
+            "title": "Unrealized"
+          },
+          "unrealized_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Pct"
+          },
+          "realized": {
+            "type": "number",
+            "title": "Realized"
+          },
+          "dividends": {
+            "type": "number",
+            "title": "Dividends"
+          },
+          "gain": {
+            "type": "number",
+            "title": "Gain",
+            "description": "Valor − aportado neto"
+          },
+          "deposits": {
+            "type": "number",
+            "title": "Deposits"
+          },
+          "implicit": {
+            "type": "number",
+            "title": "Implicit",
+            "description": "Compras sin efectivo registrado: aportación implícita"
+          },
+          "withdrawals": {
+            "type": "number",
+            "title": "Withdrawals"
+          },
+          "net_contributed": {
+            "type": "number",
+            "title": "Net Contributed",
+            "description": "Depósitos + implícitas − retiros"
+          },
+          "day_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Change"
+          },
+          "day_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Change Pct"
+          },
+          "twr": {
+            "$ref": "#/components/schemas/MetricOut"
+          },
+          "twr_annualized": {
+            "$ref": "#/components/schemas/MetricOut"
+          },
+          "xirr": {
+            "$ref": "#/components/schemas/MetricOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "market_value",
+          "cash",
+          "cost",
+          "unrealized",
+          "unrealized_pct",
+          "realized",
+          "dividends",
+          "gain",
+          "deposits",
+          "implicit",
+          "withdrawals",
+          "net_contributed",
+          "day_change",
+          "day_change_pct",
+          "twr",
+          "twr_annualized",
+          "xirr"
+        ],
+        "title": "PortfolioTotals"
+      },
+      "PositionOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "stock",
+              "etf"
+            ],
+            "title": "Type"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity",
+            "description": "Acciones de hoy (ajustadas por splits)"
+          },
+          "avg_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Cost"
+          },
+          "cost": {
+            "type": "number",
+            "title": "Cost"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "change_1d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change 1D"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight",
+            "description": "Parte del valor total, con efectivo"
+          },
+          "unrealized": {
+            "type": "number",
+            "title": "Unrealized"
+          },
+          "unrealized_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Pct"
+          },
+          "realized": {
+            "type": "number",
+            "title": "Realized"
+          },
+          "dividends": {
+            "type": "number",
+            "title": "Dividends"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total",
+            "description": "No realizada + realizada + dividendos"
+          },
+          "opened": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "type",
+          "sector",
+          "quantity",
+          "avg_cost",
+          "cost",
+          "price",
+          "price_date",
+          "change_1d",
+          "value",
+          "weight",
+          "unrealized",
+          "unrealized_pct",
+          "realized",
+          "dividends",
+          "total",
+          "opened"
+        ],
+        "title": "PositionOut"
       },
       "PresetOut": {
         "properties": {
@@ -8006,6 +8823,262 @@
         },
         "type": "object",
         "title": "TagPatch"
+      },
+      "TransactionIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "sell",
+              "dividend",
+              "deposit",
+              "withdrawal"
+            ],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker",
+            "description": "Compra, venta o dividendo"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Acciones (compra o venta)"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Precio por acción (compra o venta)"
+          },
+          "fees": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Fees",
+            "description": "Comisión total (compra o venta)",
+            "default": "0"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Monto (dividendo, depósito o retiro)"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "date"
+        ],
+        "title": "TransactionIn",
+        "description": "Como se hizo ese día: cantidad y precio sin ajustar por splits posteriores."
+      },
+      "TransactionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "sell",
+              "dividend",
+              "deposit",
+              "withdrawal"
+            ],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "fees": {
+            "type": "number",
+            "title": "Fees"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "cash": {
+            "type": "number",
+            "title": "Cash",
+            "description": "Efecto en el efectivo, con signo y comisión"
+          },
+          "split_factor": {
+            "type": "number",
+            "title": "Split Factor",
+            "description": "Acciones de hoy por cada acción de esa fecha"
+          },
+          "realized": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized",
+            "description": "Ganancia realizada (solo ventas)"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning",
+            "description": "Aviso si el precio no cuadra con el de ese día"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "date",
+          "ticker",
+          "name",
+          "quantity",
+          "price",
+          "fees",
+          "amount",
+          "cash",
+          "split_factor",
+          "realized",
+          "notes",
+          "warning"
+        ],
+        "title": "TransactionOut"
       },
       "ValidationError": {
         "properties": {

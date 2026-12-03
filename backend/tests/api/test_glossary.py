@@ -69,6 +69,25 @@ def test_cubre_la_valoracion() -> None:
     assert VALUATION_KEYS - covered(load_glossary()) == set()
 
 
+# Datos del portafolio que enlazan al glosario.
+PORTFOLIO_KEYS = {
+    "portfolio_value",
+    "portfolio_cash",
+    "portfolio_gain",
+    "portfolio_dividends",
+    "avg_cost",
+    "weight",
+    "unrealized",
+    "realized",
+    "twr",
+    "xirr",
+}
+
+
+def test_cubre_el_portafolio() -> None:
+    assert PORTFOLIO_KEYS - covered(load_glossary()) == set()
+
+
 def test_partidas_reportadas_traen_sus_tags_xbrl() -> None:
     glossary = load_glossary()
     entries = {key: e for s in glossary.sections for e in s.entries for key in e.keys}

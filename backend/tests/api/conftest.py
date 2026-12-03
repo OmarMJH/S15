@@ -83,6 +83,8 @@ class FakePrices:
         self.last_day = NOW.date()
         self.fail = False
         self.unknown = {"NOEXISTE"}
+        # Splits por ticker; los precios sintéticos ya se consideran ajustados.
+        self.splits: dict[str, list[tuple[date, float]]] = {}
 
     def get_history(
         self, symbol: str, start: date | None = None, *, instrument_id: int | None = None
@@ -90,7 +92,13 @@ class FakePrices:
         self.calls.append((symbol, start))
         if self.fail or symbol in self.unknown:
             raise EmptyData(self.name, f"sin precios para {symbol}")
-        return synthetic_history(symbol, self.last_day, start)
+        history = synthetic_history(symbol, self.last_day, start)
+        splits = [
+            CorporateActionIn(date=day, type="split", value=factor)
+            for day, factor in self.splits.get(symbol, [])
+            if start is None or day >= start
+        ]
+        return history.model_copy(update={"actions": [*history.actions, *splits]})
 
 
 def demo_facts() -> CompanyFacts:

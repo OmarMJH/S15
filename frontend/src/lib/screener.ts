@@ -150,7 +150,7 @@ export function sortItems(items: WatchlistItem[], sort: ScreenSort | null): Watc
   })
 }
 
-function csvCell(value: string): string {
+export function csvCell(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 

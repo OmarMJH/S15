@@ -42,6 +42,10 @@ import {
   type Peers,
   type Performance,
   type PerformanceRange,
+  type ImportResult,
+  type Portfolio,
+  type Transaction,
+  type TransactionIn,
 } from './client'
 
 // Datos de cierre diario: no hace falta refrescar seguido.
@@ -436,4 +440,63 @@ export function useChartEvents(ticker: string, range: PriceRange, enabled: boole
     staleTime: STALE,
     placeholderData: keepPreviousData,
   })
+}
+
+// --- Portafolio (3.1) ---------------------------------------------------------------------
+
+export function usePortfolio() {
+  return useQuery({
+    queryKey: ['portfolio', 'summary'],
+    queryFn: ({ signal }) => getJson<Portfolio>('/portfolio', undefined, signal),
+    staleTime: STALE,
+  })
+}
+
+export function useTransactions() {
+  return useQuery({
+    queryKey: ['portfolio', 'transactions'],
+    queryFn: ({ signal }) => getJson<Transaction[]>('/portfolio/transactions', undefined, signal),
+    staleTime: STALE,
+  })
+}
+
+/** Cualquier cambio en las transacciones mueve todas las vistas del portafolio. */
+function usePortfolioMutation<V, R>(fn: (vars: V) => Promise<R>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['portfolio'] }),
+  })
+}
+
+/** Crea una transacción, o corrige la de `id`. */
+export function useSaveTransaction() {
+  return usePortfolioMutation(({ id, ...body }: TransactionIn & { id?: number }) =>
+    id === undefined
+      ? sendJson<Transaction>('POST', '/portfolio/transactions', body)
+      : sendJson<Transaction>('PUT', `/portfolio/transactions/${String(id)}`, body),
+  )
+}
+
+export function useDeleteTransaction() {
+  return usePortfolioMutation((id: number) =>
+    sendJson<undefined>('DELETE', `/portfolio/transactions/${String(id)}`),
+  )
+}
+
+/** Revisión del CSV (no guarda nada); `csv = null` no consulta. */
+export function useImportPreview(csv: string | null) {
+  return useQuery({
+    queryKey: ['portfolio-import', csv],
+    queryFn: () => sendJson<ImportResult>('POST', '/portfolio/import/preview', { csv }),
+    enabled: csv !== null,
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
+export function useImportTransactions() {
+  return usePortfolioMutation((csv: string) =>
+    sendJson<ImportResult>('POST', '/portfolio/import', { csv }),
+  )
 }

@@ -10,6 +10,7 @@ import { cx } from '../../lib/cx'
 const NAV = [
   { to: '/', label: 'Mercado' },
   { to: '/lista', label: 'Lista' },
+  { to: '/portafolio', label: 'Portafolio' },
   { to: '/comparar', label: 'Comparar' },
   { to: '/glosario', label: 'Glosario' },
   { to: '/datos', label: 'Estado de datos' },
@@ -61,7 +62,10 @@ export function AppShell() {
           <div className="order-last w-full sm:order-none sm:w-80">
             <TickerSearch />
           </div>
-          <nav className="flex gap-1 text-sm" aria-label="Principal">
+          <nav
+            className="order-1 -mx-2 flex w-full flex-wrap gap-x-1 text-sm sm:order-none sm:mx-0 sm:w-auto"
+            aria-label="Principal"
+          >
             {NAV.map((item) => (
               <NavLink
                 key={item.to}

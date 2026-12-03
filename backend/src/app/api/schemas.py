@@ -1,6 +1,7 @@
 """Modelos de respuesta de la API (documentados en OpenAPI; el frontend genera sus tipos)."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -1076,4 +1077,118 @@ class ChartEventOut(BaseModel):
 class ChartEventsOut(BaseModel):
     ticker: str
     events: list[ChartEventOut]
+    warnings: list[str]
+
+
+# --- Portafolio (3.1) ---------------------------------------------------------------------
+
+TransactionKind = Literal["buy", "sell", "dividend", "deposit", "withdrawal"]
+
+
+class TransactionIn(BaseModel):
+    """Como se hizo ese día: cantidad y precio sin ajustar por splits posteriores."""
+
+    type: TransactionKind
+    date: date
+    ticker: str | None = Field(None, max_length=16, description="Compra, venta o dividendo")
+    quantity: Decimal | None = Field(None, description="Acciones (compra o venta)")
+    price: Decimal | None = Field(None, description="Precio por acción (compra o venta)")
+    fees: Decimal = Field(Decimal(0), description="Comisión total (compra o venta)")
+    amount: Decimal | None = Field(None, description="Monto (dividendo, depósito o retiro)")
+    notes: str | None = Field(None, max_length=500)
+
+
+class TransactionOut(BaseModel):
+    id: int
+    type: TransactionKind
+    date: date
+    ticker: str | None
+    name: str | None
+    quantity: float | None
+    price: float | None
+    fees: float
+    amount: float | None
+    cash: float = Field(description="Efecto en el efectivo, con signo y comisión")
+    split_factor: float = Field(description="Acciones de hoy por cada acción de esa fecha")
+    realized: float | None = Field(description="Ganancia realizada (solo ventas)")
+    notes: str | None
+    warning: str | None = Field(description="Aviso si el precio no cuadra con el de ese día")
+
+
+class ImportIn(BaseModel):
+    csv: str = Field(max_length=1_000_000, description="Contenido del archivo")
+
+
+class ImportRowOut(BaseModel):
+    line: int
+    status: Literal["new", "duplicate", "error"]
+    error: str | None
+    type: TransactionKind | None
+    date: date | None
+    ticker: str | None
+    quantity: float | None
+    price: float | None
+    fees: float | None
+    amount: float | None
+    notes: str | None
+
+
+class ImportOut(BaseModel):
+    rows: list[ImportRowOut]
+    new: int
+    duplicates: int
+    errors: int
+    imported: int = Field(description="Transacciones guardadas (0 en la revisión)")
+    pending_tickers: list[str] = Field(description="Tickers cuyos precios falta descargar")
+
+
+class PositionOut(BaseModel):
+    ticker: str
+    name: str | None
+    type: Literal["stock", "etf"]
+    sector: str | None
+    quantity: float = Field(description="Acciones de hoy (ajustadas por splits)")
+    avg_cost: float | None
+    cost: float
+    price: float | None
+    price_date: date | None
+    change_1d: float | None
+    value: float
+    weight: float | None = Field(description="Parte del valor total, con efectivo")
+    unrealized: float
+    unrealized_pct: float | None
+    realized: float
+    dividends: float
+    total: float = Field(description="No realizada + realizada + dividendos")
+    opened: date | None
+
+
+class PortfolioTotals(BaseModel):
+    value: float
+    market_value: float
+    cash: float
+    cost: float
+    unrealized: float
+    unrealized_pct: float | None
+    realized: float
+    dividends: float
+    gain: float = Field(description="Valor − aportado neto")
+    deposits: float
+    implicit: float = Field(description="Compras sin efectivo registrado: aportación implícita")
+    withdrawals: float
+    net_contributed: float = Field(description="Depósitos + implícitas − retiros")
+    day_change: float | None
+    day_change_pct: float | None
+    twr: MetricOut
+    twr_annualized: MetricOut
+    xirr: MetricOut
+
+
+class PortfolioOut(BaseModel):
+    as_of: date | None = Field(description="Último cierre de las posiciones abiertas")
+    since: date | None = Field(description="Primera transacción")
+    transactions: int
+    totals: PortfolioTotals | None
+    positions: list[PositionOut]
+    closed: list[PositionOut]
     warnings: list[str]
