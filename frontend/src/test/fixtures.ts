@@ -16,6 +16,8 @@ import type {
   Peers,
   Performance,
   Portfolio,
+  PortfolioAnalysis,
+  PortfolioDividends,
   Position,
   PriceSeries,
   Ratios,
@@ -1098,3 +1100,122 @@ export const transactions: Transaction[] = [
     warning: null,
   },
 ]
+
+const metric = (value: number) => ({ value })
+const riskMetrics = {
+  return: metric(0.12),
+  volatility: metric(0.18),
+  sharpe: metric(0.5),
+  sortino: metric(0.8),
+  beta: metric(1.05),
+  alpha: metric(0.02),
+  max_drawdown: metric(-0.15),
+  var_95: metric(-0.016),
+  cvar_95: metric(-0.022),
+  correlation: metric(0.83),
+}
+
+export const portfolioAnalysis: PortfolioAnalysis = {
+  benchmark: 'SPY',
+  as_of: '2025-03-03',
+  periods: {
+    portfolio: { '1A': 0.21, '3A': null, START: 0.482 },
+    benchmark: { '1A': 0.18, '3A': null, START: 0.35 },
+  },
+  series: {
+    dates: ['2024-01-01', '2024-06-03', '2025-03-03'],
+    portfolio: [100, 120, 148.2],
+    benchmark: [100, 110, 135],
+    value: [null, 8000, 12000],
+    contributed: [null, 7294.5, 7294.5],
+  },
+  sectors: [
+    { label: 'Tecnología', kind: 'sector', value: 9000, weight: 0.75, tickers: ['DEMO', 'ABC'] },
+    { label: 'Efectivo', kind: 'cash', value: 3000, weight: 0.25, tickers: [] },
+  ],
+  positions: [
+    {
+      label: 'DEMO',
+      kind: 'position',
+      name: 'Demo Corp',
+      value: 9000,
+      weight: 0.75,
+      tickers: ['DEMO'],
+    },
+    { label: 'Efectivo', kind: 'cash', value: 3000, weight: 0.25, tickers: [] },
+  ],
+  risk: {
+    history: {
+      since: '2024-12-02',
+      sessions: 60,
+      metrics: {
+        ...riskMetrics,
+        alpha: { value: null, na_reason: 'menos de un año de historia' },
+      },
+    },
+    current: { since: '2024-03-04', sessions: 252, metrics: riskMetrics },
+    benchmark: { since: '2024-03-04', sessions: 252, metrics: riskMetrics },
+    short_history: ['ABC'],
+    risk_free_note: null,
+  },
+  correlations: {
+    tickers: ['DEMO', 'ABC'],
+    matrix: [
+      [1, 0.42],
+      [0.42, 1],
+    ],
+  },
+}
+
+export const portfolioDividends: PortfolioDividends = {
+  as_of: '2025-03-03',
+  received: 8.25,
+  last_12m: 8.25,
+  projected_12m: 60,
+  yield_current: 0.0067,
+  yield_on_cost: 0.011,
+  months: [
+    { month: '2024-11', amount: 6 },
+    { month: '2024-12', amount: 0 },
+    { month: '2025-01', amount: 0 },
+    { month: '2025-02', amount: 2.25 },
+  ],
+  tickers: [
+    {
+      ticker: 'DEMO',
+      name: 'Demo Corp',
+      quantity: 60,
+      dps_ttm: 1,
+      projected: 60,
+      yield_current: 0.0067,
+      yield_on_cost: 0.011,
+      last_12m: 8.25,
+      received: 8.25,
+    },
+  ],
+  upcoming: [
+    { ticker: 'DEMO', name: 'Demo Corp', date: '2025-05-05', per_share: 0.3, estimated: 18 },
+  ],
+  rows: [
+    {
+      ticker: 'DEMO',
+      name: 'Demo Corp',
+      date: '2025-02-03',
+      shares: 10,
+      per_share: 0.25,
+      calculated: 2.5,
+      amount: 2.25,
+      transaction_id: 9,
+    },
+    {
+      ticker: 'DEMO',
+      name: 'Demo Corp',
+      date: '2024-11-04',
+      shares: 24,
+      per_share: 0.25,
+      calculated: 6,
+      amount: 6,
+      transaction_id: null,
+    },
+  ],
+}

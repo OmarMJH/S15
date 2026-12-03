@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import type { Risk } from '../../api/client'
 import { useRisk } from '../../api/hooks'
 import { EChart } from '../../components/charts/EChart'
+import { lineChart } from '../../components/charts/lines'
 import { axisStyle, baseOption, type ChartOption } from '../../components/charts/options'
 import { GlossaryLink } from '../../components/glossary'
 import { KpiCard } from '../../components/indicators'
@@ -21,47 +22,6 @@ const YEARS = [
 const PERIOD_KEYS = ['1D', '1S', '1M', '3M', '6M', 'YTD', '1A', '3A', '5A', '10A']
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const pct = (v: number) => formatValue(v, 'percent')
-
-function timeAxis(colors: ChartColors, dates: string[]) {
-  return {
-    type: 'category' as const,
-    data: dates,
-    ...axisStyle(colors),
-    splitLine: { show: false },
-    axisLabel: { color: colors.muted, fontSize: 11, formatter: (d: string) => d.slice(0, 7) },
-  }
-}
-
-function lineChart(
-  colors: ChartColors,
-  dates: string[],
-  series: { name: string; data: (number | null)[]; area?: boolean }[],
-  format: (v: number) => string,
-  legend = true,
-): ChartOption {
-  return {
-    ...baseOption(colors),
-    legend: { ...(baseOption(colors).legend as object), show: legend },
-    grid: { left: 8, right: 16, top: legend ? 28 : 12, bottom: 8, containLabel: true },
-    tooltip: { ...(baseOption(colors).tooltip as object), trigger: 'axis', valueFormatter: format },
-    xAxis: timeAxis(colors, dates),
-    yAxis: {
-      type: 'value',
-      scale: true,
-      ...axisStyle(colors),
-      axisLabel: { color: colors.muted, fontSize: 11, formatter: format },
-    },
-    series: series.map((s, i) => ({
-      name: s.name,
-      type: 'line',
-      data: s.data,
-      showSymbol: false,
-      lineStyle: { width: 2, color: colors.series[i] },
-      itemStyle: { color: colors.series[i] },
-      areaStyle: s.area ? { color: `${colors.series[i]}33` } : undefined,
-    })),
-  }
-}
 
 function charts(colors: ChartColors, r: Risk) {
   const cumulative = lineChart(

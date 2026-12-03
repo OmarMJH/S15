@@ -1192,3 +1192,108 @@ class PortfolioOut(BaseModel):
     positions: list[PositionOut]
     closed: list[PositionOut]
     warnings: list[str]
+
+
+class PortfolioSeriesOut(BaseModel):
+    dates: list[date] = Field(description="Desde la sesión previa al primer movimiento")
+    portfolio: list[float] = Field(description="TWR en base 100")
+    benchmark: list[float | None] = Field(description="Con dividendos, en base 100")
+    value: list[float | None]
+    contributed: list[float | None] = Field(description="Aportado neto acumulado")
+
+
+class PortfolioPeriods(BaseModel):
+    portfolio: dict[str, float | None] = Field(
+        description="TWR por periodo; START es desde el inicio"
+    )
+    benchmark: dict[str, float | None]
+
+
+class AllocationOut(BaseModel):
+    label: str
+    kind: Literal["sector", "position", "cash"]
+    name: str | None = None
+    value: float
+    weight: float
+    tickers: list[str]
+
+
+class RiskColumnOut(BaseModel):
+    since: date | None
+    sessions: int
+    metrics: dict[str, MetricOut]
+
+
+class PortfolioRiskOut(BaseModel):
+    history: RiskColumnOut = Field(description="Tu historial: hasta 252 sesiones")
+    current: RiskColumnOut | None = Field(
+        description="Los pesos de hoy aplicados a las últimas 252 sesiones"
+    )
+    benchmark: RiskColumnOut
+    short_history: list[str] = Field(description="Posiciones con menos de 252 sesiones de precios")
+    risk_free_note: str | None
+
+
+class CorrelationsOut(BaseModel):
+    tickers: list[str]
+    matrix: list[list[float | None]]
+
+
+class PortfolioAnalysisOut(BaseModel):
+    benchmark: str
+    as_of: date
+    periods: PortfolioPeriods
+    series: PortfolioSeriesOut
+    sectors: list[AllocationOut]
+    positions: list[AllocationOut]
+    risk: PortfolioRiskOut
+    correlations: CorrelationsOut | None = Field(description="Nulo con menos de dos posiciones")
+
+
+class DividendMonthOut(BaseModel):
+    month: str = Field(description="AAAA-MM")
+    amount: float
+
+
+class DividendRowOut(BaseModel):
+    ticker: str
+    name: str | None
+    date: date  # ex, o la capturada si no corresponde a ninguna
+    shares: float | None
+    per_share: float | None
+    calculated: float | None
+    amount: float
+    transaction_id: int | None = Field(description="La captura que corrige al calculado")
+
+
+class DividendTickerOut(BaseModel):
+    ticker: str
+    name: str | None
+    quantity: float
+    dps_ttm: float
+    projected: float
+    yield_current: float | None
+    yield_on_cost: float | None
+    last_12m: float
+    received: float
+
+
+class UpcomingDividendOut(BaseModel):
+    ticker: str
+    name: str | None
+    date: date
+    per_share: float | None
+    estimated: float | None
+
+
+class PortfolioDividendsOut(BaseModel):
+    as_of: date
+    received: float
+    last_12m: float
+    projected_12m: float
+    yield_current: float | None
+    yield_on_cost: float | None
+    months: list[DividendMonthOut]
+    tickers: list[DividendTickerOut]
+    upcoming: list[UpcomingDividendOut]
+    rows: list[DividendRowOut] = Field(description="Del más reciente al más antiguo")

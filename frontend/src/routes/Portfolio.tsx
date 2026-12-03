@@ -8,6 +8,8 @@ import { DateText } from '../components/values'
 
 const TABS = [
   { to: '/portafolio', label: 'Posiciones', end: true },
+  { to: '/portafolio/analisis', label: 'Análisis' },
+  { to: '/portafolio/dividendos', label: 'Dividendos' },
   { to: '/portafolio/transacciones', label: 'Transacciones' },
 ]
 

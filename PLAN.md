@@ -1,7 +1,7 @@
 # Plan de desarrollo — Plataforma de análisis de acciones
 
 > Documento vivo: se amplía sección por sección.
-> Última actualización: 2026-11-27
+> Última actualización: 2026-12-03
 
 ## Índice
 
@@ -429,9 +429,9 @@ Mercado (calculado con precios):
 
 ---
 
-### 1.15 Módulos M, N, O *(fase 3, alcance preliminar)*
+### 1.15 Módulos M, N, O *(fase 3; N y O con alcance preliminar)*
 
-- **Portafolio:** posiciones (ticker, cantidad, costo), P&L, asignación por sector (barras o treemap), métricas de riesgo del portafolio (rendimiento, volatilidad, Sharpe, beta, drawdown, correlación) e ingresos por dividendos. Opcional: optimización (frontera eficiente).
+- **Portafolio** *(hecho, 3.1)*: transacciones (compras, ventas, depósitos, retiros y correcciones de dividendos, a mano o por CSV) y todo lo que se calcula de ellas: posiciones a costo promedio, efectivo, ganancia realizada y no realizada, rendimiento ponderado por tiempo contra SPY y por dinero, asignación por sector y posición (barras), riesgo (volatilidad, Sharpe, Sortino, beta, alfa, drawdown, VaR, correlación) e ingresos por dividendos. Decisiones en 4.5.1. Fuera del 3.1: optimización (frontera eficiente).
 - **Alertas** (sobre la lista de interés y el portafolio): precio cruza un nivel, cruces de medias, RSI en umbral, cambio de score, earnings próximos.
 - **Backtesting:** reglas simples (cruces de medias, screener periódico con rebalanceo). Muestra la curva de capital vs. benchmark, métricas (CAGR, Sharpe, máximo drawdown, % de aciertos) y una tabla de operaciones.
   - ⚠️ Requiere datos *point-in-time* (fecha de publicación del filing) para evitar el *look-ahead*.
@@ -460,7 +460,7 @@ Mercado (calculado con precios):
 | D15 | Catálogo de tickers | Mapeo ticker ↔ CIK ↔ nombre (para la búsqueda y para consultar la SEC) | Lista | — | Semanal | SEC `company_tickers.json` | Finnhub | A I |
 | D16 | Datos del usuario | Lista de interés (y etiquetas), filtros guardados, escenarios DCF, portafolio, alertas | — | — | — | Propios | — | G I M N |
 
-**Alcance de la actualización automática:** lo marcado como diario o semanal aplica solo a los tickers de la lista de interés, más los benchmarks (D3) y la macro (D14). Cualquier otro ticker se descarga bajo demanda y se guarda en caché.
+**Alcance de la actualización automática:** lo marcado como diario o semanal aplica solo a los tickers de la lista de interés y a las posiciones abiertas del portafolio, más los benchmarks (D3) y la macro (D14). Cualquier otro ticker se descarga bajo demanda y se guarda en caché.
 
 ---
 
@@ -505,7 +505,7 @@ Mercado (calculado con precios):
 | **Ficha de empresa** | Pestañas: Resumen (A) · Gráfica (B) · Financieros (C) · Ratios (D, F) · Valoración (G) · Riesgo (E) · Pares (H) · Analistas e insiders (J, K) | MVP (A–E), después el resto |
 | **Lista de interés / Screener** | Módulo I | Fase 2 |
 | **Comparador** | 2–5 tickers lado a lado (H) | Fase 2 |
-| **Portafolio** | Módulo M | Fase 3 |
+| **Portafolio** | Módulo M: Posiciones · Análisis · Dividendos · Transacciones | Fase 3 (hecho, 3.1) |
 | **Estado de datos** | Última actualización por fuente y ticker, errores de los jobs, uso de cuota de cada API (ver 2.11) | MVP |
 | **Glosario** | Qué mide cada dato y cómo se calcula, con búsqueda; cada métrica de la ficha enlaza a su entrada | MVP |
 | **Backtesting** | Módulo O | Fase 3 |
@@ -546,7 +546,7 @@ Sin preguntas abiertas en esta sección.
 
 - **Un solo usuario:** basta con correr la app de forma local o privada, sin gestión de cuentas.
 - **Proveedores intercambiables:** se debe poder sumar uno de pago sin rediseño.
-- **Actualización:** un job diario actualiza solo la lista de interés; el resto de los tickers se consulta bajo demanda con caché.
+- **Actualización:** un job diario actualiza solo la lista de interés y las posiciones abiertas del portafolio; el resto de los tickers se consulta bajo demanda con caché.
 - **Datos de cierre diario:** no hacen falta streaming, websockets ni colas de mensajes.
 - **Volumen pequeño:** ~100 tickers × 20 años de precios diarios ≈ 500 mil filas, más algunos millones de hechos XBRL. Cabe de sobra en una sola base de datos, sin infraestructura distribuida.
 
@@ -608,7 +608,7 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
 
 | Job | Cuándo | Qué hace |
 |-----|--------|----------|
-| Precios y macro | Días hábiles de NYSE, 18:30 | Precios de la lista de interés y benchmarks, series de FRED. Recalcula indicadores, métricas y señales. |
+| Precios y macro | Días hábiles de NYSE, 18:30 | Precios de la lista de interés, de las posiciones abiertas del portafolio y benchmarks, series de FRED. Recalcula indicadores, métricas y señales. |
 | Filings | Diario | Revisa en SEC `submissions` si hay 10-Q/10-K nuevos de la lista. Si los hay, descarga `companyfacts` y recalcula fundamentales, ratios y scores. |
 | Analistas y eventos | Diario | Recomendaciones, sorpresas, calendario, insiders y noticias (Finnhub). |
 | Perfiles y pares | Semanal | Perfil, industria y pares. |
@@ -656,7 +656,7 @@ Todas las fórmulas viven en Python (`analytics/`), en un solo lugar y con prueb
 
 ### 2.6 Frontend
 
-- **Rutas:** `/` dashboard de mercado · `/lista` lista de interés y screener · `/empresa/:ticker/:pestaña` ficha · `/comparar?t=A,B,C` · `/datos` estado de datos · `/glosario` · `/portafolio` (fase 3).
+- **Rutas:** `/` dashboard de mercado · `/lista` lista de interés y screener · `/empresa/:ticker/:pestaña` ficha · `/comparar?t=A,B,C` · `/datos` estado de datos · `/glosario` · `/portafolio`, `/portafolio/analisis`, `/portafolio/dividendos` y `/portafolio/transacciones`.
 - **Carga por pestaña:** cada pestaña de la ficha pide sus datos por separado. El resumen aparece rápido y lo pesado (los financieros de la SEC en la primera consulta de un ticker) muestra su propio indicador de carga.
 - **Formato centralizado** (`lib/format.ts`): `Intl.NumberFormat` con locale `es-MX` (punto decimal, como en los datos de EUA) y las abreviaturas de 1.17.
 - **Tema:** colores semánticos y modo claro/oscuro con variables CSS, compartidas por ECharts y Lightweight Charts.
@@ -829,7 +829,8 @@ Todas llevan además `source` y `loaded_at`. Cambios al construirlo (2.6): `news
 | `saved_screens` | `id` | `name` (único), `filters`, `columns`, `sort` (JSON), `created_at`, `updated_at` | Fase 2 (hecho, 2.2) |
 | `dcf_scenarios` | `id` (`instrument_id` + `name` único) | `instrument_id`, `name`, `assumptions` y `result` (JSON: precio, valor por acción y upside al guardarlo), `created_at` | Fase 2 (hecho, 2.4) |
 | `metrics_snapshot` | `instrument_id` + `as_of` | `metrics` (JSON con el último valor de cada métrica y señal) | Fase 2 (hecho, 2.1) |
-| Portafolio y alertas | — | Se diseñan al iniciar la fase 3 | Fase 3 |
+| `portfolio_transactions` | `id` | `type` (buy / sell / dividend / deposit / withdrawal), `date`, `instrument_id` (RESTRICT; nulo en depósitos y retiros), `quantity`, `price`, `fees`, `amount` (numeric), `notes`. Un CHECK exige los campos de cada tipo | Fase 3 (hecho, 3.1) |
+| Alertas | — | Se diseñan al iniciar el 3.2 | Fase 3 |
 
 #### Operación
 
@@ -1133,6 +1134,27 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 | 3.3 | Datos point-in-time y backtesting | L |
 | 3.4 | Sentimiento de noticias con NLP y Beneish M-Score | M |
 | 3.5 | Opcionales: migrar a un VPS, agregar un proveedor de pago | S cada uno |
+
+### 4.5.1 Estado de la fase 3 (2026-12-03)
+
+| # | Estado | Notas |
+|---|--------|-------|
+| 3.1 | Hecho (2026-12-03) | Vista `/portafolio` con cuatro pestañas. Posiciones: totales, TWR, TIR, abiertas y cerradas. Análisis: base 100 contra SPY, valor contra aportado, rendimientos por periodo, asignación, riesgo en tres columnas y matriz de correlaciones. Dividendos: recibidos, proyectados, próximos y corrección por pago. Transacciones: captura, importación con vista previa y exportación CSV. Revisado con precios reales y 11 transacciones de ejemplo (con el split 10:1 de NVDA) en claro, oscuro y a 390 px; valor, TWR, TIR y riesgo coinciden con un recálculo independiente en pandas. |
+
+**Decisiones del 3.1:**
+
+- **Solo se guardan transacciones.** Posiciones, efectivo, ganancias y series se recalculan en cada consulta (menos de 0.1 s), así que corregir una operación vieja lo actualiza todo.
+- **Alcance:** un solo portafolio, solo USD, sin ventas en corto. Una venta no puede exceder lo que había en esa fecha, tampoco al editar o borrar una compra anterior. Las compras de un día van antes que sus ventas, porque no se captura la hora.
+- **Splits:** se captura la cantidad y el precio de ese día y se multiplica por los splits posteriores, porque los precios y dividendos guardados ya vienen ajustados. Si el precio capturado queda a más de 5 % del rango del día, la transacción lleva un aviso (suele ser un precio ya ajustado por splits).
+- **Costo promedio**, con las comisiones de compra en el costo y las de venta restadas a la ganancia. No hay lotes (PEPS), así que no sirve como cálculo fiscal.
+- **Efectivo:** nunca es negativo. Si una compra supera lo registrado, la diferencia es una aportación implícita de ese día; así se puede usar sin registrar depósitos.
+- **Dividendos:** acciones previas a la fecha ex × dividendo por acción, brutos y contados en la fecha ex (el historial no trae la de pago). Uno capturado reemplaza al calculado con la misma fecha, o al de la última fecha ex libre de los 60 días anteriores.
+- **Rendimiento:** el TWR diario supone que las aportaciones entran antes de abrir y los retiros salen al cierre, e incluye dividendos, comisiones y el efectivo sin invertir. Con menos de un año no se anualiza ni se calcula la TIR.
+- **Riesgo:** 252 sesiones; N/A con menos de 60, y el alfa con menos de un año. «Tu historial» usa el TWR real; «Composición de hoy», los pesos actuales (con efectivo) fijos y rebalanceados cada día. Si una posición no tiene dato en un día, su peso se reparte entre las demás. La beta es diaria de un año y no la semanal de cinco de la ficha.
+- **Dividendos proyectados:** cantidad actual × dividendos por acción de los 12 meses previos al último cierre, igual que el yield de la ficha. No supone aumentos.
+- **CSV:** importa todo o nada. Un renglón idéntico a una transacción guardada se omite (dos iguales en el mismo archivo son dos operaciones). Las fechas con diagonales se aceptan solo si el archivo deja claro el orden.
+- **Jobs:** todos cubren la lista de interés y las posiciones abiertas.
+- **Limitaciones:** los ETF no se abren por componentes en la asignación. Las escisiones que el proveedor registra como split (GE en 2024, XLF en 2016) se tratan como split. No se pueden capturar tickers sin precios, por ejemplo deslistados. La fracción que deja un split inverso se cierra registrando su venta.
 
 ### 4.6 Dependencias clave
 

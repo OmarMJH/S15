@@ -1771,6 +1771,62 @@ sections:
         na: [Menos de un año de historia]
         keys: [xirr]
 
+      - id: asignacion
+        term: Asignación
+        aliases: [asset allocation, diversificación, concentración]
+        summary: Cómo se reparte el valor del portafolio entre sectores, posiciones y efectivo.
+        formula: Valor del grupo / valor del portafolio
+        details: >-
+          El sector es el mismo de la ficha. Los ETF van juntos en «ETF y fondos»: no se abren sus
+          componentes, así que un ETF tecnológico no suma a Tecnología.
+        keys: [allocation]
+
+      - id: riesgo-portafolio
+        term: Riesgo del portafolio
+        aliases: [composición de hoy, riesgo de la cartera]
+        summary: >-
+          Las métricas de riesgo de la ficha, calculadas para todo el portafolio en el último año
+          (252 sesiones).
+        details: >-
+          «Tu historial» usa tus rendimientos diarios reales (TWR), con los cambios que hiciste.
+          «Composición de hoy» aplica los pesos actuales, con efectivo, a esas mismas sesiones y los
+          mantiene fijos. La beta es diaria y de un año; la de la ficha es semanal y de cinco.
+        reading: >-
+          Para saber cuánto puede moverse lo que tienes ahora, mira «Composición de hoy». Un buen
+          rendimiento ahí no es tuyo: son las acciones que ya sabes que subieron.
+        na: [Menos de 60 sesiones, "Alfa: menos de un año de historia"]
+
+      - id: correlacion-posiciones
+        term: Correlación entre posiciones
+        aliases: [matriz de correlación, diversificación]
+        summary: Qué tanto se mueven juntas dos posiciones, de −1 a 1.
+        formula: Correlación de los rendimientos diarios del último año
+        details: Incluye las 12 posiciones de mayor peso.
+        reading: >-
+          Cerca de 1, casi son la misma apuesta. Cerca de 0, una no dice nada de la otra y juntas
+          reducen el riesgo.
+        na: [Menos de 60 sesiones en común]
+        keys: [position_correlation]
+
+      - id: dividendos-proyectados
+        term: Dividendos proyectados
+        aliases: [ingreso anual esperado, forward dividends]
+        summary: Lo que recibirías en 12 meses si cada empresa repite sus dividendos del último año.
+        formula: Σ acciones en cartera × dividendos por acción de los últimos 12 meses
+        details: >-
+          No supone aumentos ni recortes. Un dividendo extraordinario del último año infla la cifra.
+        keys: [projected_dividends]
+
+      - id: yield-sobre-costo
+        term: Yield sobre costo
+        aliases: [yield on cost, YOC]
+        summary: Los dividendos proyectados respecto de lo que pagaste, no de lo que vale hoy.
+        formula: Dividendos proyectados / costo de las acciones en cartera
+        reading: >-
+          Crece cuando las empresas suben su dividendo. Para decidir si conservar una acción sirve
+          el yield actual: es lo que rinde el dinero que tienes ahí hoy.
+        keys: [yield_on_cost]
+
   # --- Estados financieros ----------------------------------------------------------------
   - key: income
     label: Estado de resultados

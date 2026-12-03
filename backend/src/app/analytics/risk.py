@@ -116,6 +116,19 @@ def _resample_returns(prices: pd.Series, freq: str) -> pd.Series:
     return prices.resample(freq).last().pct_change().dropna()
 
 
+def returns_beta(
+    returns: pd.Series, market_returns: pd.Series, *, min_observations: int = 2
+) -> float | None:
+    """`Cov(r, r_m) / Var(r_m)` sobre las fechas en común."""
+    aligned = pd.concat([returns, market_returns], axis=1, join="inner").dropna()
+    if len(aligned) < min_observations:
+        return None
+    var_m = float(aligned.iloc[:, 1].var(ddof=1))
+    if not var_m > _EPS:
+        return None
+    return _finite(float(aligned.iloc[:, 0].cov(aligned.iloc[:, 1])) / var_m)
+
+
 def beta(
     prices: pd.Series,
     market_prices: pd.Series,
@@ -132,14 +145,7 @@ def beta(
     joined = joined.loc[joined.index > start]
     r = _resample_returns(joined.iloc[:, 0], freq)
     rm = _resample_returns(joined.iloc[:, 1], freq)
-    aligned = pd.concat([r, rm], axis=1, join="inner").dropna()
-    if len(aligned) < min_observations:
-        return None
-    var_m = float(aligned.iloc[:, 1].var(ddof=1))
-    if var_m <= _EPS:
-        return None
-    cov = float(aligned.iloc[:, 0].cov(aligned.iloc[:, 1]))
-    return _finite(cov / var_m)
+    return returns_beta(r, rm, min_observations=min_observations)
 
 
 def annualized_return(returns: pd.Series) -> float | None:

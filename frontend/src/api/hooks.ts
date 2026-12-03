@@ -44,6 +44,8 @@ import {
   type PerformanceRange,
   type ImportResult,
   type Portfolio,
+  type PortfolioAnalysis,
+  type PortfolioDividends,
   type Transaction,
   type TransactionIn,
 } from './client'
@@ -456,6 +458,26 @@ export function useTransactions() {
   return useQuery({
     queryKey: ['portfolio', 'transactions'],
     queryFn: ({ signal }) => getJson<Transaction[]>('/portfolio/transactions', undefined, signal),
+    staleTime: STALE,
+  })
+}
+
+/** `null` con el portafolio vacío. */
+export function usePortfolioAnalysis() {
+  return useQuery({
+    queryKey: ['portfolio', 'analysis'],
+    queryFn: ({ signal }) =>
+      getJson<PortfolioAnalysis | null>('/portfolio/analysis', undefined, signal),
+    staleTime: STALE,
+  })
+}
+
+/** `null` con el portafolio vacío. */
+export function usePortfolioDividends() {
+  return useQuery({
+    queryKey: ['portfolio', 'dividends'],
+    queryFn: ({ signal }) =>
+      getJson<PortfolioDividends | null>('/portfolio/dividends', undefined, signal),
     staleTime: STALE,
   })
 }

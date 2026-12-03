@@ -38,7 +38,8 @@ def _ratio(part: float, whole: float) -> float | None:
     return part / whole if whole > 0 else None
 
 
-def _position(state: svc.State, pos: pf.Position, total: float) -> PositionOut:
+def position_out(state: svc.State, pos: pf.Position, total: float) -> PositionOut:
+    """Posición a precio de hoy. `total`: valor del portafolio con efectivo."""
     inst = state.instruments[pos.symbol]
     closes = (
         state.closes[pos.symbol].dropna()
@@ -151,7 +152,7 @@ def portfolio(session: SessionDep) -> PortfolioOut:
             warnings=[],
         )
     totals = _totals(state)
-    rows = [_position(state, p, totals.value) for p in state.ledger.positions.values()]
+    rows = [position_out(state, p, totals.value) for p in state.ledger.positions.values()]
     warnings = list(state.warnings)
     if totals.implicit > 0:
         warnings.append(

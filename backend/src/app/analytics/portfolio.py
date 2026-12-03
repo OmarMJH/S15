@@ -354,6 +354,29 @@ def twr_index(history: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.Series:
     return pd.Series(100.0 * np.concatenate([[1.0], growth]), index=index)
 
 
+def constant_mix_returns(prices: pd.DataFrame, weights: Mapping[str, float]) -> pd.Series:
+    """Rendimiento diario de una mezcla fija de activos, rebalanceada cada día.
+
+    `weights`: peso de cada columna sobre el total; lo que falta para 1 es efectivo y no rinde.
+    Si un activo no tiene dato en un día (empezó a cotizar después), su peso se reparte entre los
+    demás en proporción. Los días sin ningún dato se omiten.
+    """
+    returns = prices[list(weights)].pct_change(fill_method=None)
+    share = pd.Series(weights, dtype="float64")
+    available = returns.notna().mul(share, axis=1).sum(axis=1)
+    weighted = returns.mul(share, axis=1).sum(axis=1)
+    return (weighted / available.where(available > 0) * float(share.sum())).dropna()
+
+
+def index_of(returns: pd.Series) -> pd.Series:
+    """Índice en base 100 que empieza un día antes del primer rendimiento."""
+    if returns.empty:
+        return pd.Series(dtype="float64")
+    base = returns.index[0] - pd.Timedelta(days=1)
+    growth = 100.0 * np.cumprod(1.0 + returns.to_numpy())
+    return pd.Series([100.0, *growth], index=pd.DatetimeIndex([base, *returns.index]))
+
+
 def xirr(flows: Sequence[tuple[date, float]]) -> float | None:
     """TIR anual con fechas reales: la tasa que hace cero el valor presente de los flujos.
 

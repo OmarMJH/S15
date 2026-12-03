@@ -81,6 +81,11 @@ PORTFOLIO_KEYS = {
     "realized",
     "twr",
     "xirr",
+    "allocation",
+    "position_correlation",
+    "projected_dividends",
+    "yield_on_cost",
+    "dividend_yield",
 }
 
 

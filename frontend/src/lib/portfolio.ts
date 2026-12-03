@@ -82,3 +82,29 @@ export function todayIso(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+// --- Series de rendimiento ----------------------------------------------------------------
+
+export type HistoryRange = '6M' | '1A' | '3A' | '5A' | 'TODO'
+const RANGE_MONTHS = { '6M': 6, '1A': 12, '3A': 36, '5A': 60 } as const
+
+/**
+ * Posición del último dato anterior o igual al inicio del rango (0 si la historia es más corta).
+ * Es la misma base que usan los rendimientos por periodo del backend.
+ */
+export function rangeStart(dates: string[], range: HistoryRange): number {
+  if (range === 'TODO' || dates.length === 0) return 0
+  const [y, m, d] = dates[dates.length - 1].split('-').map(Number)
+  const month = m - 1 - RANGE_MONTHS[range]
+  const lastDay = new Date(Date.UTC(y, month + 1, 0)).getUTCDate() // 31 de mayo − 6 meses = 30 nov
+  const start = new Date(Date.UTC(y, month, Math.min(d, lastDay))).toISOString().slice(0, 10)
+  const next = dates.findIndex((day) => day > start)
+  return Math.max(0, next - 1)
+}
+
+/** Serie desde `start`, en base 100 respecto de su primer valor. */
+export function rebase(values: (number | null)[], start: number): (number | null)[] {
+  const visible = values.slice(start)
+  const base = visible.find((v) => v !== null)
+  return base ? visible.map((v) => (v === null ? null : (100 * v) / base)) : visible
+}

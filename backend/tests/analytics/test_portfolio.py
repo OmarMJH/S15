@@ -3,6 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -402,3 +403,29 @@ def test_flujos_de_la_historia() -> None:
         (date(2025, 1, 6), pytest.approx(400)),
         (date(2025, 1, 7), pytest.approx(590)),
     ]
+
+
+# --- Mezcla fija de hoy --------------------------------------------------------------------
+
+
+def test_mezcla_fija_con_efectivo_y_un_activo_que_empezo_despues() -> None:
+    days = pd.bdate_range("2025-01-06", periods=4)
+    prices = pd.DataFrame(
+        {"A": [100.0, 110.0, 110.0, np.nan], "B": [np.nan, 50.0, 45.0, np.nan]}, index=days
+    )
+
+    returns = pf.constant_mix_returns(prices, {"A": 0.5, "B": 0.3})
+
+    # Día 1: solo hay dato de A, que carga con el 80 % invertido. Día 2: 0.5 × 0 % − 0.3 × 10 %.
+    assert returns.index.tolist() == [days[1], days[2]]
+    assert returns.tolist() == pytest.approx([0.8 * 0.10, -0.03])
+
+
+def test_indice_desde_rendimientos() -> None:
+    returns = pd.Series([0.1, -0.5], index=pd.bdate_range("2025-01-07", periods=2))
+
+    index = pf.index_of(returns)
+
+    assert index.tolist() == pytest.approx([100.0, 110.0, 55.0])
+    assert index.index[0] == pd.Timestamp("2025-01-06")
+    assert pf.index_of(pd.Series(dtype="float64")).empty

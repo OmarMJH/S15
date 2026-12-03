@@ -205,6 +205,7 @@ class State:
     instruments: dict[str, Instrument]
     sectors: dict[str, str | None]
     splits: dict[str, list[tuple[date, Decimal]]]
+    dividends: dict[str, list[tuple[date, Decimal]]]  # por acción de hoy
     closes: pd.DataFrame  # ajustados por splits
     benchmark: pd.Series  # SPY con dividendos; vacía si no hay precios
     history: pd.DataFrame
@@ -277,6 +278,7 @@ def load_state(session: Session) -> State:
         instruments=instruments,
         sectors=_sectors(session, instruments.values()),
         splits=actions.splits,
+        dividends=actions.dividends,
         closes=closes,
         benchmark=benchmark,
         history=pf.build_history(ledger, closes, pd.DatetimeIndex(benchmark.index)),

@@ -657,6 +657,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portfolio/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rendimiento contra el S&P 500, asignación y riesgo del portafolio */
+        get: operations["analysis_api_portfolio_analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portfolio/dividends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dividendos recibidos, proyectados y próximos */
+        get: operations["dividends_api_portfolio_dividends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -695,6 +729,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AllocationOut */
+        AllocationOut: {
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sector" | "position" | "cash";
+            /** Name */
+            name?: string | null;
+            /** Value */
+            value: number;
+            /** Weight */
+            weight: number;
+            /** Tickers */
+            tickers: string[];
+        };
         /** AltmanComponentOut */
         AltmanComponentOut: {
             /** Key */
@@ -978,6 +1030,13 @@ export interface components {
                 [key: string]: number | null;
             };
         };
+        /** CorrelationsOut */
+        CorrelationsOut: {
+            /** Tickers */
+            tickers: string[];
+            /** Matrix */
+            matrix: (number | null)[][];
+        };
         /** CriterionOut */
         CriterionOut: {
             /** Key */
@@ -1142,6 +1201,62 @@ export interface components {
              * @description Rangos del DCF y el DDM para el football field
              */
             ranges: components["schemas"]["RangeOut"][];
+        };
+        /** DividendMonthOut */
+        DividendMonthOut: {
+            /**
+             * Month
+             * @description AAAA-MM
+             */
+            month: string;
+            /** Amount */
+            amount: number;
+        };
+        /** DividendRowOut */
+        DividendRowOut: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Shares */
+            shares: number | null;
+            /** Per Share */
+            per_share: number | null;
+            /** Calculated */
+            calculated: number | null;
+            /** Amount */
+            amount: number;
+            /**
+             * Transaction Id
+             * @description La captura que corrige al calculado
+             */
+            transaction_id: number | null;
+        };
+        /** DividendTickerOut */
+        DividendTickerOut: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Dps Ttm */
+            dps_ttm: number;
+            /** Projected */
+            projected: number;
+            /** Yield Current */
+            yield_current: number | null;
+            /** Yield On Cost */
+            yield_on_cost: number | null;
+            /** Last 12M */
+            last_12m: number;
+            /** Received */
+            received: number;
         };
         /** DividendYearOut */
         DividendYearOut: {
@@ -2030,6 +2145,54 @@ export interface components {
             /** History */
             history: components["schemas"]["ScorePoint"][];
         };
+        /** PortfolioAnalysisOut */
+        PortfolioAnalysisOut: {
+            /** Benchmark */
+            benchmark: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            periods: components["schemas"]["PortfolioPeriods"];
+            series: components["schemas"]["PortfolioSeriesOut"];
+            /** Sectors */
+            sectors: components["schemas"]["AllocationOut"][];
+            /** Positions */
+            positions: components["schemas"]["AllocationOut"][];
+            risk: components["schemas"]["PortfolioRiskOut"];
+            /** @description Nulo con menos de dos posiciones */
+            correlations: components["schemas"]["CorrelationsOut"] | null;
+        };
+        /** PortfolioDividendsOut */
+        PortfolioDividendsOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Received */
+            received: number;
+            /** Last 12M */
+            last_12m: number;
+            /** Projected 12M */
+            projected_12m: number;
+            /** Yield Current */
+            yield_current: number | null;
+            /** Yield On Cost */
+            yield_on_cost: number | null;
+            /** Months */
+            months: components["schemas"]["DividendMonthOut"][];
+            /** Tickers */
+            tickers: components["schemas"]["DividendTickerOut"][];
+            /** Upcoming */
+            upcoming: components["schemas"]["UpcomingDividendOut"][];
+            /**
+             * Rows
+             * @description Del más reciente al más antiguo
+             */
+            rows: components["schemas"]["DividendRowOut"][];
+        };
         /** PortfolioOut */
         PortfolioOut: {
             /**
@@ -2051,6 +2214,60 @@ export interface components {
             closed: components["schemas"]["PositionOut"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** PortfolioPeriods */
+        PortfolioPeriods: {
+            /**
+             * Portfolio
+             * @description TWR por periodo; START es desde el inicio
+             */
+            portfolio: {
+                [key: string]: number | null;
+            };
+            /** Benchmark */
+            benchmark: {
+                [key: string]: number | null;
+            };
+        };
+        /** PortfolioRiskOut */
+        PortfolioRiskOut: {
+            /** @description Tu historial: hasta 252 sesiones */
+            history: components["schemas"]["RiskColumnOut"];
+            /** @description Los pesos de hoy aplicados a las últimas 252 sesiones */
+            current: components["schemas"]["RiskColumnOut"] | null;
+            benchmark: components["schemas"]["RiskColumnOut"];
+            /**
+             * Short History
+             * @description Posiciones con menos de 252 sesiones de precios
+             */
+            short_history: string[];
+            /** Risk Free Note */
+            risk_free_note: string | null;
+        };
+        /** PortfolioSeriesOut */
+        PortfolioSeriesOut: {
+            /**
+             * Dates
+             * @description Desde la sesión previa al primer movimiento
+             */
+            dates: string[];
+            /**
+             * Portfolio
+             * @description TWR en base 100
+             */
+            portfolio: number[];
+            /**
+             * Benchmark
+             * @description Con dividendos, en base 100
+             */
+            benchmark: (number | null)[];
+            /** Value */
+            value: (number | null)[];
+            /**
+             * Contributed
+             * @description Aportado neto acumulado
+             */
+            contributed: (number | null)[];
         };
         /** PortfolioTotals */
         PortfolioTotals: {
@@ -2432,6 +2649,17 @@ export interface components {
             state: "queued" | "running" | "done";
             /** Runs */
             runs: components["schemas"]["JobRunOut"][];
+        };
+        /** RiskColumnOut */
+        RiskColumnOut: {
+            /** Since */
+            since: string | null;
+            /** Sessions */
+            sessions: number;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricOut"];
+            };
         };
         /** RiskOut */
         RiskOut: {
@@ -2899,6 +3127,22 @@ export interface components {
              * @description Aviso si el precio no cuadra con el de ese día
              */
             warning: string | null;
+        };
+        /** UpcomingDividendOut */
+        UpcomingDividendOut: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Per Share */
+            per_share: number | null;
+            /** Estimated */
+            estimated: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4567,6 +4811,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analysis_api_portfolio_analysis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAnalysisOut"] | null;
+                };
+            };
+        };
+    };
+    dividends_api_portfolio_dividends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDividendsOut"] | null;
                 };
             };
         };

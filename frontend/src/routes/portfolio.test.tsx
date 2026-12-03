@@ -3,8 +3,19 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ImportResult, ImportRow, Portfolio } from '../api/client'
-import { glossary, portfolio, transactions, watchlist } from '../test/fixtures'
+import {
+  glossary,
+  portfolio,
+  portfolioAnalysis,
+  portfolioDividends,
+  transactions,
+  watchlist,
+} from '../test/fixtures'
 import { mockFetchJson, renderRoute } from '../test/utils'
+
+vi.mock('../components/charts/EChart', () => ({
+  EChart: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
+}))
 
 const base = {
   '/api/health': { body: { status: 'ok', database: 'ok', version: '0.1.0' } },
@@ -12,6 +23,8 @@ const base = {
   '/api/watchlist': { body: watchlist },
   '/api/portfolio': { body: portfolio },
   '/api/portfolio/transactions': { body: transactions },
+  '/api/portfolio/analysis': { body: portfolioAnalysis },
+  '/api/portfolio/dividends': { body: portfolioDividends },
 }
 
 const plain = (text: string) => (content: string) => content.replace(/\s/g, ' ') === text
@@ -56,6 +69,88 @@ describe('posiciones', () => {
     renderRoute('/portafolio')
 
     expect(await screen.findByText('Tu portafolio está vacío')).toBeInTheDocument()
+  })
+})
+
+describe('análisis', () => {
+  it('compara con SPY y muestra asignación, riesgo y correlaciones', async () => {
+    mockFetchJson(base)
+    renderRoute('/portafolio/analisis')
+
+    expect(
+      await screen.findByRole('img', { name: 'Rendimiento del portafolio y SPY en base 100' }),
+    ).toBeInTheDocument()
+    const sectors = screen.getByRole('list', { name: 'Asignación por sector' })
+    expect(within(sectors).getByText('DEMO, ABC')).toBeInTheDocument()
+    expect(within(sectors).getByText(plain('25.0 %'))).toBeInTheDocument()
+
+    const risk = screen.getByRole('table', { name: 'Riesgo del portafolio' })
+    expect(within(risk).getByText('Composición de hoy')).toBeInTheDocument()
+    expect(within(risk).getByLabelText('N/A, menos de un año de historia')).toBeInTheDocument()
+    expect(screen.getByText(/Con menos de un año de precios: ABC/)).toBeInTheDocument()
+
+    const matrix = screen.getByRole('table', { name: 'Correlación entre posiciones' })
+    expect(within(matrix).getAllByText('0.42')).toHaveLength(2)
+  })
+
+  it('sin posiciones abiertas oculta la composición y la matriz', async () => {
+    mockFetchJson({
+      ...base,
+      '/api/portfolio/analysis': {
+        body: {
+          ...portfolioAnalysis,
+          risk: { ...portfolioAnalysis.risk, current: null },
+          correlations: null,
+        },
+      },
+    })
+    renderRoute('/portafolio/analisis')
+
+    expect(await screen.findByText(/al menos dos posiciones abiertas/)).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /Composición de hoy/ })).toBeNull()
+  })
+
+  it('con el portafolio vacío explica cómo empezar', async () => {
+    mockFetchJson({ ...base, '/api/portfolio/analysis': { body: null } })
+    renderRoute('/portafolio/analisis')
+
+    expect(await screen.findByText('Tu portafolio está vacío')).toBeInTheDocument()
+  })
+})
+
+describe('dividendos', () => {
+  it('muestra proyección y próximos, corrige un monto y restaura otro', async () => {
+    const user = userEvent.setup()
+    const fetchMock = mockFetchJson({
+      ...base,
+      'POST /api/portfolio/transactions': { status: 201, body: transactions[0] },
+      'DELETE /api/portfolio/transactions/9': { status: 204, body: undefined },
+    })
+    renderRoute('/portafolio/dividendos')
+
+    expect(await screen.findByText('$5.00 al mes en promedio')).toBeInTheDocument()
+    expect(screen.getByText('$18.00')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Corregir dividendo de DEMO/ }))
+    const input = screen.getByRole('textbox', { name: /Monto recibido de DEMO/ })
+    expect(input).toHaveValue('6')
+    await user.clear(input)
+    await user.type(input, '5.40')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => {
+      expect(bodies(fetchMock, 'POST', '/api/portfolio/transactions')).toEqual([
+        { type: 'dividend', date: '2024-11-04', ticker: 'DEMO', amount: '5.40', fees: '0' },
+      ])
+    })
+
+    await user.click(screen.getByRole('button', { name: /Restaurar el dividendo/ }))
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) => url === '/api/portfolio/transactions/9' && init?.method === 'DELETE',
+        ),
+      ).toBe(true)
+    })
   })
 })
 

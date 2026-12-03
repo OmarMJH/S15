@@ -15,6 +15,8 @@ import { DataStatus } from './routes/DataStatus'
 import { Glossary } from './routes/Glossary'
 import { Home, NotFound } from './routes/Home'
 import { PortfolioLayout } from './routes/Portfolio'
+import { AnalysisTab } from './routes/portfolio/AnalysisTab'
+import { DividendsTab } from './routes/portfolio/DividendsTab'
 import { PositionsTab } from './routes/portfolio/PositionsTab'
 import { TransactionsTab } from './routes/portfolio/TransactionsTab'
 import { Watchlist } from './routes/Watchlist'
@@ -48,6 +50,8 @@ export const routes: RouteObject[] = [
         element: <PortfolioLayout />,
         children: [
           { index: true, element: <PositionsTab /> },
+          { path: 'analisis', element: <AnalysisTab /> },
+          { path: 'dividendos', element: <DividendsTab /> },
           { path: 'transacciones', element: <TransactionsTab /> },
           { path: '*', element: <Navigate to="/portafolio" replace /> },
         ],

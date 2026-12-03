@@ -2064,6 +2064,64 @@
         }
       }
     },
+    "/api/portfolio/analysis": {
+      "get": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Rendimiento contra el S&P 500, asignación y riesgo del portafolio",
+        "operationId": "analysis_api_portfolio_analysis_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PortfolioAnalysisOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Analysis Api Portfolio Analysis Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portfolio/dividends": {
+      "get": {
+        "tags": [
+          "portafolio"
+        ],
+        "summary": "Dividendos recibidos, proyectados y próximos",
+        "operationId": "dividends_api_portfolio_dividends_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PortfolioDividendsOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Dividends Api Portfolio Dividends Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -2112,6 +2170,58 @@
   },
   "components": {
     "schemas": {
+      "AllocationOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sector",
+              "position",
+              "cash"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tickers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "kind",
+          "value",
+          "weight",
+          "tickers"
+        ],
+        "title": "AllocationOut"
+      },
       "AltmanComponentOut": {
         "properties": {
           "key": {
@@ -3081,6 +3191,40 @@
         ],
         "title": "CompareRowOut"
       },
+      "CorrelationsOut": {
+        "properties": {
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tickers"
+          },
+          "matrix": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Matrix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tickers",
+          "matrix"
+        ],
+        "title": "CorrelationsOut"
+      },
       "CriterionOut": {
         "properties": {
           "key": {
@@ -3623,6 +3767,184 @@
           "ranges"
         ],
         "title": "DcfOut"
+      },
+      "DividendMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "AAAA-MM"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "amount"
+        ],
+        "title": "DividendMonthOut"
+      },
+      "DividendRowOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Share"
+          },
+          "calculated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculated"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Id",
+            "description": "La captura que corrige al calculado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "date",
+          "shares",
+          "per_share",
+          "calculated",
+          "amount",
+          "transaction_id"
+        ],
+        "title": "DividendRowOut"
+      },
+      "DividendTickerOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          },
+          "dps_ttm": {
+            "type": "number",
+            "title": "Dps Ttm"
+          },
+          "projected": {
+            "type": "number",
+            "title": "Projected"
+          },
+          "yield_current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yield Current"
+          },
+          "yield_on_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yield On Cost"
+          },
+          "last_12m": {
+            "type": "number",
+            "title": "Last 12M"
+          },
+          "received": {
+            "type": "number",
+            "title": "Received"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "quantity",
+          "dps_ttm",
+          "projected",
+          "yield_current",
+          "yield_on_cost",
+          "last_12m",
+          "received"
+        ],
+        "title": "DividendTickerOut"
       },
       "DividendYearOut": {
         "properties": {
@@ -6323,6 +6645,151 @@
         ],
         "title": "PiotroskiOut"
       },
+      "PortfolioAnalysisOut": {
+        "properties": {
+          "benchmark": {
+            "type": "string",
+            "title": "Benchmark"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "periods": {
+            "$ref": "#/components/schemas/PortfolioPeriods"
+          },
+          "series": {
+            "$ref": "#/components/schemas/PortfolioSeriesOut"
+          },
+          "sectors": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationOut"
+            },
+            "type": "array",
+            "title": "Sectors"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationOut"
+            },
+            "type": "array",
+            "title": "Positions"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/PortfolioRiskOut"
+          },
+          "correlations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorrelationsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nulo con menos de dos posiciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benchmark",
+          "as_of",
+          "periods",
+          "series",
+          "sectors",
+          "positions",
+          "risk",
+          "correlations"
+        ],
+        "title": "PortfolioAnalysisOut"
+      },
+      "PortfolioDividendsOut": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "received": {
+            "type": "number",
+            "title": "Received"
+          },
+          "last_12m": {
+            "type": "number",
+            "title": "Last 12M"
+          },
+          "projected_12m": {
+            "type": "number",
+            "title": "Projected 12M"
+          },
+          "yield_current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yield Current"
+          },
+          "yield_on_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yield On Cost"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/DividendMonthOut"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "tickers": {
+            "items": {
+              "$ref": "#/components/schemas/DividendTickerOut"
+            },
+            "type": "array",
+            "title": "Tickers"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/UpcomingDividendOut"
+            },
+            "type": "array",
+            "title": "Upcoming"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DividendRowOut"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Del más reciente al más antiguo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "received",
+          "last_12m",
+          "projected_12m",
+          "yield_current",
+          "yield_on_cost",
+          "months",
+          "tickers",
+          "upcoming",
+          "rows"
+        ],
+        "title": "PortfolioDividendsOut"
+      },
       "PortfolioOut": {
         "properties": {
           "as_of": {
@@ -6398,6 +6865,169 @@
           "warnings"
         ],
         "title": "PortfolioOut"
+      },
+      "PortfolioPeriods": {
+        "properties": {
+          "portfolio": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Portfolio",
+            "description": "TWR por periodo; START es desde el inicio"
+          },
+          "benchmark": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Benchmark"
+          }
+        },
+        "type": "object",
+        "required": [
+          "portfolio",
+          "benchmark"
+        ],
+        "title": "PortfolioPeriods"
+      },
+      "PortfolioRiskOut": {
+        "properties": {
+          "history": {
+            "$ref": "#/components/schemas/RiskColumnOut",
+            "description": "Tu historial: hasta 252 sesiones"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskColumnOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Los pesos de hoy aplicados a las últimas 252 sesiones"
+          },
+          "benchmark": {
+            "$ref": "#/components/schemas/RiskColumnOut"
+          },
+          "short_history": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Short History",
+            "description": "Posiciones con menos de 252 sesiones de precios"
+          },
+          "risk_free_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Free Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "history",
+          "current",
+          "benchmark",
+          "short_history",
+          "risk_free_note"
+        ],
+        "title": "PortfolioRiskOut"
+      },
+      "PortfolioSeriesOut": {
+        "properties": {
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates",
+            "description": "Desde la sesión previa al primer movimiento"
+          },
+          "portfolio": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Portfolio",
+            "description": "TWR en base 100"
+          },
+          "benchmark": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Benchmark",
+            "description": "Con dividendos, en base 100"
+          },
+          "value": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Value"
+          },
+          "contributed": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Contributed",
+            "description": "Aportado neto acumulado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dates",
+          "portfolio",
+          "benchmark",
+          "value",
+          "contributed"
+        ],
+        "title": "PortfolioSeriesOut"
       },
       "PortfolioTotals": {
         "properties": {
@@ -7576,6 +8206,40 @@
           "runs"
         ],
         "title": "RefreshRequestOut"
+      },
+      "RiskColumnOut": {
+        "properties": {
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricOut"
+            },
+            "type": "object",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "sessions",
+          "metrics"
+        ],
+        "title": "RiskColumnOut"
       },
       "RiskOut": {
         "properties": {
@@ -9079,6 +9743,61 @@
           "warning"
         ],
         "title": "TransactionOut"
+      },
+      "UpcomingDividendOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Share"
+          },
+          "estimated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "date",
+          "per_share",
+          "estimated"
+        ],
+        "title": "UpcomingDividendOut"
       },
       "ValidationError": {
         "properties": {

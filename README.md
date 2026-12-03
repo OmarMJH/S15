@@ -1,6 +1,6 @@
 # S15 · Análisis de acciones
 
-Herramienta personal para analizar acciones de EUA (NYSE y NASDAQ) desde el navegador. Junta en una sola ficha el análisis técnico, los estados financieros, los ratios, la valoración y el riesgo de cualquier empresa, y vigila una lista de interés que se actualiza sola.
+Herramienta personal para analizar acciones de EUA (NYSE y NASDAQ) desde el navegador. Junta en una sola ficha el análisis técnico, los estados financieros, los ratios, la valoración y el riesgo de cualquier empresa, vigila una lista de interés que se actualiza sola y sigue tu portafolio.
 
 - **Datos gratuitos y públicos:** precios de Yahoo Finance (yfinance), estados financieros de la SEC (XBRL de los 10-K y 10-Q) y tasas de la Reserva Federal (FRED).
 - **Cierre diario:** sin intradía ni tiempo real.
@@ -201,14 +201,36 @@ El **screener** de la misma vista filtra la lista por cualquier métrica, señal
 
 Los ETF y fondos (VOO, IAU, SLV…) se reconocen con el tipo que reporta el proveedor de precios. Muestran precio, técnico y riesgo, pero no estados financieros, scores ni valoración, aunque presenten 10-K como los fideicomisos de oro o plata.
 
+### Portafolio
+
+En **Portafolio** (`/portafolio`) registras tus operaciones y la app calcula lo demás, en dólares:
+
+- **Posiciones:** valor, costo promedio, ganancia realizada y no realizada, dividendos, rendimiento ponderado por tiempo (TWR) y por dinero (TIR).
+- **Análisis:** rendimiento contra SPY, valor contra lo aportado, asignación por sector y posición, riesgo del último año (el de tu historial y el de lo que tienes hoy) y correlación entre posiciones.
+- **Dividendos:** lo recibido por mes o año, lo proyectado a 12 meses y las próximas fechas ex. Se calculan solos; si recibiste otro monto, por ejemplo después de impuestos, lo corriges ahí.
+- **Transacciones:** compras, ventas, depósitos y retiros, a mano o importando un CSV.
+
+Captura la cantidad y el precio del día de la operación: los splits posteriores se ajustan solos. Los depósitos son opcionales; si una compra supera el efectivo registrado, la diferencia cuenta como aportación. El costo es promedio, no por lotes, así que no sustituye tu cálculo fiscal.
+
+El CSV usa estas columnas (la app descarga una plantilla y exporta en el mismo formato):
+
+```csv
+fecha,tipo,ticker,cantidad,precio,comision,monto,notas
+2025-01-06,deposito,,,,,5000,
+2025-01-07,compra,AAPL,10,242.21,1.50,,
+2025-03-03,venta,AAPL,4,238.03,1.50,,
+```
+
+Antes de guardar muestra qué es nuevo, qué ya estaba y qué tiene errores. Si hay errores no guarda nada, y repetir un archivo no duplica operaciones.
+
 ### Actualización automática
 
-Los tickers de la lista se actualizan solos (horarios de Nueva York):
+Los tickers de la lista y las posiciones abiertas del portafolio se actualizan solos (horarios de Nueva York):
 
 | Job | Cuándo | Qué hace |
 |-----|--------|----------|
 | `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts` |
-| `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista, de los índices y de los 11 ETFs sectoriales, las 17 series de FRED del dashboard y snapshot de la lista |
+| `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y el portafolio, de los índices y de los 11 ETFs sectoriales, las 17 series de FRED del dashboard y snapshot de la lista |
 | `analistas_eventos` | Diario, 06:00 | Analistas, calendario, insiders, noticias, precio objetivo, estimados y short interest; industria, pares e institucionales cada 7 días |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
 
@@ -270,7 +292,7 @@ docs/       validación contra los 10-K y capturas del README
 
 ## Seguridad
 
-S15 es una app personal: no tiene usuarios ni contraseñas, así que quien llegue al puerto 8000 puede ver tu lista de interés, modificarla y lanzar actualizaciones. Por eso Docker Compose publica los puertos solo en `127.0.0.1`. **No la expongas a internet ni a tu red** (cambiar los puertos a `0.0.0.0`, un túnel o un proxy público) sin agregarle antes autenticación.
+S15 es una app personal: no tiene usuarios ni contraseñas, así que quien llegue al puerto 8000 puede ver y modificar tu lista de interés y tu portafolio, y lanzar actualizaciones. Por eso Docker Compose publica los puertos solo en `127.0.0.1`. **No la expongas a internet ni a tu red** (cambiar los puertos a `0.0.0.0`, un túnel o un proxy público) sin agregarle antes autenticación.
 
 - La API solo responde a `localhost` y `127.0.0.1`. Para abrirla con otro nombre, agrégalo a `ALLOWED_HOSTS` en `.env` (separados por coma).
 - Rechaza las peticiones que modifican datos enviadas desde otra página abierta en tu navegador.

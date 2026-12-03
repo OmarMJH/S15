@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { transactions } from '../test/fixtures'
-import { decodeCsv, parseDecimal, plainNumber, todayIso, transactionsToCsv } from './portfolio'
+import {
+  decodeCsv,
+  parseDecimal,
+  plainNumber,
+  rangeStart,
+  rebase,
+  todayIso,
+  transactionsToCsv,
+} from './portfolio'
 
 describe('captura', () => {
   it.each([
@@ -48,5 +56,22 @@ describe('CSV', () => {
     const ansi = new Uint8Array([100, 101, 112, 0xf3, 115, 105, 116, 111])
     expect(decodeCsv(utf8.buffer)).toBe('depósito')
     expect(decodeCsv(ansi.buffer)).toBe('depósito')
+  })
+})
+
+describe('series', () => {
+  it('el rango empieza en el último dato anterior o igual a su fecha', () => {
+    const dates = ['2024-05-30', '2024-11-29', '2024-12-02', '2025-05-31']
+    expect(rangeStart(dates, '6M')).toBe(1) // 30 de noviembre fue sábado
+    expect(rangeStart(dates, '1A')).toBe(0)
+    expect(rangeStart(dates, '5A')).toBe(0) // más largo que la historia
+    expect(rangeStart(dates, 'TODO')).toBe(0)
+    expect(rangeStart([], '1A')).toBe(0)
+  })
+
+  it('rebasa en 100 desde el primer valor visible', () => {
+    expect(rebase([100, 200, null, 300], 1)).toEqual([100, null, 150])
+    expect(rebase([null, 50, 75], 0)).toEqual([null, 100, 150])
+    expect(rebase([null], 0)).toEqual([null])
   })
 })
