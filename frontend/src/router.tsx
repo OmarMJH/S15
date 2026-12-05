@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router'
 
 import { AppShell } from './components/layout/AppShell'
+import { Alerts } from './routes/Alerts'
 import { CompanyLayout } from './routes/Company'
 import { ChartTab } from './routes/company/ChartTab'
 import { AnalystsTab } from './routes/company/AnalystsTab'
@@ -56,6 +57,7 @@ export const routes: RouteObject[] = [
           { path: '*', element: <Navigate to="/portafolio" replace /> },
         ],
       },
+      { path: 'alertas', element: <Alerts /> },
       { path: 'comparar', element: <Compare /> },
       { path: 'glosario', element: <Glossary /> },
       { path: 'datos', element: <DataStatus /> },

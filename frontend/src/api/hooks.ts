@@ -3,6 +3,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   getJson,
   sendJson,
+  type AlertEvents,
+  type AlertRule,
+  type AlertRuleIn,
+  type AlertRulePatch,
+  type AlertRules,
+  type TelegramTest,
+  type Unread,
   type CompanySummary,
   type DataStatus,
   type Financials,
@@ -318,6 +325,7 @@ export function useJobs() {
       // Al terminar una actualización, la lista trae datos nuevos.
       if (prev?.request && prev.request.state !== 'done' && next.request?.state === 'done') {
         void client.invalidateQueries({ queryKey: ['watchlist'] })
+        void client.invalidateQueries({ queryKey: ['alerts'] })
       }
       return next
     },
@@ -521,4 +529,76 @@ export function useImportTransactions() {
   return usePortfolioMutation((csv: string) =>
     sendJson<ImportResult>('POST', '/portfolio/import', { csv }),
   )
+}
+
+// --- Alertas (3.2) -----------------------------------------------------------------------
+
+export function useAlertRules() {
+  return useQuery({
+    queryKey: ['alerts', 'rules'],
+    queryFn: ({ signal }) => getJson<AlertRules>('/alerts/rules', undefined, signal),
+    staleTime: STALE,
+  })
+}
+
+export function useAlertEvents(unreadOnly = false) {
+  return useQuery({
+    queryKey: ['alerts', 'events', unreadOnly],
+    queryFn: ({ signal }) =>
+      getJson<AlertEvents>('/alerts/events', { unread_only: unreadOnly || undefined }, signal),
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Avisos sin leer, para el menú: los jobs pueden crear avisos mientras la app está abierta. */
+export function useUnreadAlerts() {
+  return useQuery({
+    queryKey: ['alerts', 'unread'],
+    queryFn: ({ signal }) => getJson<Unread>('/alerts/unread', undefined, signal),
+    refetchInterval: 60_000,
+  })
+}
+
+/** Reglas y avisos se mueven juntos (una regla nueva fija su estado; leer baja el contador). */
+function useAlertsMutation<V, R>(fn: (vars: V) => Promise<R>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['alerts'] }),
+  })
+}
+
+/** Crea una alerta, o cambia la condición de la de `id` (empieza de cero). */
+export function useSaveAlertRule() {
+  return useAlertsMutation(({ id, ...body }: AlertRuleIn & { id?: number }) =>
+    id === undefined
+      ? sendJson<AlertRule>('POST', '/alerts/rules', body)
+      : sendJson<AlertRule>('PUT', `/alerts/rules/${String(id)}`, body),
+  )
+}
+
+export function usePatchAlertRule() {
+  return useAlertsMutation(({ id, ...body }: AlertRulePatch & { id: number }) =>
+    sendJson<AlertRule>('PATCH', `/alerts/rules/${String(id)}`, body),
+  )
+}
+
+export function useDeleteAlertRule() {
+  return useAlertsMutation((id: number) =>
+    sendJson<undefined>('DELETE', `/alerts/rules/${String(id)}`),
+  )
+}
+
+/** Sin ids marca todos. */
+export function useMarkAlertsRead() {
+  return useAlertsMutation((ids?: number[]) =>
+    sendJson<Unread>('POST', '/alerts/events/read', ids ? { ids } : {}),
+  )
+}
+
+export function useTestTelegram() {
+  return useMutation({
+    mutationFn: () => sendJson<TelegramTest>('POST', '/alerts/telegram/test'),
+  })
 }

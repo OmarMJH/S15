@@ -1,6 +1,7 @@
 """Jobs programados del worker (PLAN.md 2.3).
 
-"La lista" es la lista de interés más las posiciones abiertas del portafolio.
+"La lista" es la lista de interés más las posiciones abiertas del portafolio y los tickers con
+alguna alerta activa (`tracked_instruments`).
 
 - `filings` (diario, 07:00): revisa en la SEC si hay 10-Q/10-K nuevos de la lista.
   `companyfacts` solo se descarga si hay filing nuevo.
@@ -12,9 +13,11 @@
 - `mantenimiento` (domingos, 03:00): limpieza de datos vencidos y respaldo con `pg_dump`
   (se conservan los últimos 8, con copia en una carpeta de Windows).
 
-Dentro de cada job, lo que ya está al día no se vuelve a pedir (PLAN.md 3.7).
+Dentro de cada job, lo que ya está al día no se vuelve a pedir (PLAN.md 3.7). Al final de los
+tres primeros se revisan las alertas con lo recién guardado y se mandan por Telegram (3.2).
 """
 
+import logging
 from collections.abc import Iterable
 from contextlib import suppress
 from datetime import time
@@ -26,8 +29,8 @@ from app.core.config import get_settings
 from app.db.models import Instrument
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
+from app.services import alerts, events, telegram
 from app.services import company_data as cd
-from app.services import events
 from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
 from app.services.macro import refresh_series
@@ -39,6 +42,8 @@ from app.services.retention import cleanup
 from app.services.snapshot import refresh_snapshots
 from app.worker.runner import Job, JobContext, JobOutcome
 from app.worker.schedule import Daily, TradingDays, Weekly
+
+logger = logging.getLogger(__name__)
 
 
 def daily_symbols(session: Session) -> list[str]:
@@ -58,6 +63,29 @@ def _outcome(stats: dict[str, int], errors: list[str], ok: Iterable[str]) -> Job
         return JobOutcome("success", stats)
     status: Literal["partial", "error"] = "partial" if sum(stats[k] for k in ok) > 0 else "error"
     return JobOutcome(status, stats, "; ".join(errors)[:2000])
+
+
+def check_alerts(
+    session: Session, ctx: JobContext, stats: dict[str, int], errors: list[str]
+) -> None:
+    """Revisa las alertas y manda las nuevas por Telegram (PLAN.md 3.2).
+
+    Una falla aquí no deshace los datos del job (ya están guardados): queda como parcial.
+    """
+    try:
+        evaluation = alerts.evaluate(session, ctx.now)
+        session.commit()
+    except Exception:
+        session.rollback()
+        logger.exception("falló la revisión de alertas")
+        errors.append("Alertas: falló la revisión (ver los logs del worker)")
+        return
+    if evaluation.checked:
+        stats["alerts"] = len(evaluation.created)
+    delivery = alerts.deliver(session, telegram.from_settings(get_settings()), ctx.now)
+    session.commit()
+    if delivery.status == "failed":
+        errors.append(f"Telegram: {delivery.error}")
 
 
 def _refresh_split(session: Session, providers: Providers, inst: Instrument) -> None:
@@ -112,6 +140,7 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
 
     stats["snapshots"] = refresh_snapshots(session, tracked_instruments(session))
     session.commit()
+    check_alerts(session, ctx, stats, errors)
     return _outcome(stats, errors, ("fresh", "updated"))
 
 
@@ -161,6 +190,7 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
     if changed:
         stats["snapshots"] = refresh_snapshots(session, changed)
         session.commit()
+    check_alerts(session, ctx, stats, errors)
     return _outcome(stats, errors, ("fresh", "unchanged", "updated"))
 
 
@@ -192,6 +222,7 @@ def analysts_and_events(session: Session, providers: Providers, ctx: JobContext)
             changed.append(inst)
     stats["snapshots"] = refresh_snapshots(session, changed) if changed else 0
     session.commit()
+    check_alerts(session, ctx, stats, errors)
     return _outcome(stats, errors, ("fresh", "updated"))
 
 

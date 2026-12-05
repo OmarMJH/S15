@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 
 import { ApiError } from '../api/client'
 import { useSummary } from '../api/hooks'
@@ -42,8 +42,14 @@ export function CompanyLayout() {
               .join(' · ') || (isPending ? 'Cargando…' : '')}
           </p>
           {data && (
-            <div className="mt-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <WatchButton ticker={data.ticker} />
+              <Link
+                to={`/alertas?ticker=${encodeURIComponent(data.ticker)}`}
+                className="inline-flex items-center rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface-2"
+              >
+                Crear alerta
+              </Link>
             </div>
           )}
         </div>

@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     alpaca_api_secret_key: str | None = None
     tiingo_api_key: str | None = None
 
+    # Alertas por Telegram (opcional, PLAN.md 6.7): sin ambas, los avisos quedan solo en la app.
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+
     jobs_timezone: str = "America/New_York"
     # Respaldo semanal del job `mantenimiento` (PLAN.md 6.5). Sin `backup_dir` no se respalda.
     backup_dir: Path | None = None

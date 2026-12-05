@@ -2122,6 +2122,339 @@
         }
       }
     },
+    "/api/alerts/rules": {
+      "get": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Reglas con lo último que vieron",
+        "operationId": "list_rules_api_alerts_rules_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRulesOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Crea una alerta y fija su línea base (no avisa de lo que ya se cumple)",
+        "operationId": "create_rule_api_alerts_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/rules/{rule_id}": {
+      "put": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Cambia la condición (empieza de cero)",
+        "operationId": "replace_rule_api_alerts_rules__rule_id__put",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRuleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Pausa, reanuda o nota",
+        "operationId": "patch_rule_api_alerts_rules__rule_id__patch",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRulePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Borra la regla (sus avisos se conservan)",
+        "operationId": "delete_rule_api_alerts_rules__rule_id__delete",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/events": {
+      "get": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Bandeja de avisos",
+        "operationId": "list_events_api_alerts_events_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "unread_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Unread Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertEventsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/events/read": {
+      "post": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Marca avisos como leídos",
+        "operationId": "mark_read_api_alerts_events_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/unread": {
+      "get": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Avisos sin leer (para el menú)",
+        "operationId": "unread_api_alerts_unread_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/telegram/test": {
+      "post": {
+        "tags": [
+          "alertas"
+        ],
+        "summary": "Manda un mensaje de prueba por Telegram",
+        "operationId": "test_telegram_api_alerts_telegram_test_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramTestOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -2170,6 +2503,568 @@
   },
   "components": {
     "schemas": {
+      "AlertEventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id",
+            "description": "null si la regla se borró"
+          },
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price",
+              "sma_cross",
+              "rsi",
+              "score",
+              "earnings"
+            ],
+            "title": "Kind"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Cuándo se detectó"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read"
+          },
+          "notified": {
+            "type": "boolean",
+            "title": "Notified",
+            "description": "Se envió por Telegram"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "rule_id",
+          "ticker",
+          "date",
+          "kind",
+          "message",
+          "note",
+          "created_at",
+          "read",
+          "notified"
+        ],
+        "title": "AlertEventOut",
+        "description": "Aviso. `date` es la sesión (o el día) en que se cumplió."
+      },
+      "AlertEventsOut": {
+        "properties": {
+          "unread": {
+            "type": "integer",
+            "title": "Unread"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlertEventOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Del más reciente al más antiguo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unread",
+          "total",
+          "items"
+        ],
+        "title": "AlertEventsOut"
+      },
+      "AlertReadIn": {
+        "properties": {
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids",
+            "description": "Sin ids: todos los avisos"
+          }
+        },
+        "type": "object",
+        "title": "AlertReadIn"
+      },
+      "AlertRuleIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price",
+              "sma_cross",
+              "rsi",
+              "score",
+              "earnings"
+            ],
+            "title": "Kind"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ticker",
+              "watchlist",
+              "portfolio",
+              "tracked"
+            ],
+            "title": "Scope"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker",
+            "description": "Solo con alcance `ticker`"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "above",
+                  "below",
+                  "up",
+                  "down"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "Precio de hoy (sin ajustar por splits)"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold",
+            "description": "Umbral del RSI (0–100)"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "piotroski",
+                  "altman_zone"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days",
+            "description": "Ventana de `earnings` (1–60 días, 7 por omisión)"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Se agrega al aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "scope"
+        ],
+        "title": "AlertRuleIn",
+        "description": "Solo se usan los campos del tipo: `price` (direction above/below y level), `sma_cross`\n(direction up/down), `rsi` (direction y threshold), `score` (score) y `earnings` (days)."
+      },
+      "AlertRuleOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price",
+              "sma_cross",
+              "rsi",
+              "score",
+              "earnings"
+            ],
+            "title": "Kind"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ticker",
+              "watchlist",
+              "portfolio",
+              "tracked"
+            ],
+            "title": "Scope"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "above",
+                  "below",
+                  "up",
+                  "down"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "Nivel capturado"
+          },
+          "level_adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Adjusted",
+            "description": "Nivel de hoy si hubo splits después"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "piotroski",
+                  "altman_zone"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "La condición en palabras"
+          },
+          "scope_label": {
+            "type": "string",
+            "title": "Scope Label",
+            "description": "El ticker o el grupo que revisa"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "events": {
+            "type": "integer",
+            "title": "Events",
+            "description": "Avisos generados"
+          },
+          "last_event": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/AlertStateOut"
+            },
+            "type": "array",
+            "title": "States",
+            "description": "Por ticker; los que cumplen primero"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "scope",
+          "ticker",
+          "name",
+          "direction",
+          "level",
+          "level_adjusted",
+          "threshold",
+          "score",
+          "days",
+          "active",
+          "note",
+          "description",
+          "scope_label",
+          "created_at",
+          "events",
+          "last_event",
+          "states"
+        ],
+        "title": "AlertRuleOut"
+      },
+      "AlertRulePatch": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active",
+            "description": "Pausar o reanudar (reanudar empieza de cero)"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "AlertRulePatch"
+      },
+      "AlertRulesOut": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/AlertRuleOut"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "telegram": {
+            "$ref": "#/components/schemas/TelegramStatusOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules",
+          "telegram"
+        ],
+        "title": "AlertRulesOut"
+      },
+      "AlertStateOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of",
+            "description": "Última sesión (o día) revisada"
+          },
+          "met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Met",
+            "description": "Se cumple hoy (precio, medias, RSI) o hay reporte en la ventana; null en scores o si no se pudo medir"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "Lo último que vio la regla"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "as_of",
+          "met",
+          "summary"
+        ],
+        "title": "AlertStateOut"
+      },
       "AllocationOut": {
         "properties": {
           "label": {
@@ -9488,6 +10383,45 @@
         "type": "object",
         "title": "TagPatch"
       },
+      "TelegramStatusOut": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "Hay TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en .env"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured"
+        ],
+        "title": "TelegramStatusOut"
+      },
+      "TelegramTestOut": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "error"
+        ],
+        "title": "TelegramTestOut"
+      },
       "TransactionIn": {
         "properties": {
           "type": {
@@ -9743,6 +10677,19 @@
           "warning"
         ],
         "title": "TransactionOut"
+      },
+      "UnreadOut": {
+        "properties": {
+          "unread": {
+            "type": "integer",
+            "title": "Unread"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unread"
+        ],
+        "title": "UnreadOut"
       },
       "UpcomingDividendOut": {
         "properties": {

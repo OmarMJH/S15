@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, NavLink, Outlet } from 'react-router'
 
 import { ApiError, getJson, type Health } from '../../api/client'
+import { useUnreadAlerts } from '../../api/hooks'
 import { useTheme, type ThemePreference } from '../../lib/theme-context'
 import { TickerSearch } from '../search/TickerSearch'
 import { Segmented } from '../ui'
@@ -11,6 +12,7 @@ const NAV = [
   { to: '/', label: 'Mercado' },
   { to: '/lista', label: 'Lista' },
   { to: '/portafolio', label: 'Portafolio' },
+  { to: '/alertas', label: 'Alertas' },
   { to: '/comparar', label: 'Comparar' },
   { to: '/glosario', label: 'Glosario' },
   { to: '/datos', label: 'Estado de datos' },
@@ -49,6 +51,19 @@ export function HealthStatus() {
   )
 }
 
+/** Avisos sin leer junto a "Alertas" en el menú. */
+function UnreadBadge() {
+  const { data } = useUnreadAlerts()
+  if (!data || data.unread === 0) return null
+  return (
+    <span className="ml-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-ink">
+      <span className="sr-only">: </span>
+      {data.unread > 99 ? '99+' : data.unread}
+      <span className="sr-only"> sin leer</span>
+    </span>
+  )
+}
+
 export function AppShell() {
   const { preference, setPreference } = useTheme()
   return (
@@ -79,6 +94,7 @@ export function AppShell() {
                 }
               >
                 {item.label}
+                {item.to === '/alertas' && <UnreadBadge />}
               </NavLink>
             ))}
           </nav>

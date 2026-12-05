@@ -1827,6 +1827,74 @@ sections:
           el yield actual: es lo que rinde el dinero que tienes ahí hoy.
         keys: [yield_on_cost]
 
+  # --- Alertas ---------------------------------------------------------------------------
+  - key: alertas
+    label: Alertas
+    where: [Alertas]
+    intro: >-
+      Las alertas se revisan con los cierres guardados al terminar los jobs de precios, filings y
+      analistas, así que solo corren con WSL abierto y nunca con precios intradía.
+    entries:
+      - id: alertas
+        term: Alertas
+        aliases: [avisos, notificaciones, telegram]
+        summary: >-
+          Reglas que avisan cuando pasa algo en un ticker, en tu lista de interés o en tu
+          portafolio. Los avisos llegan a la bandeja de la app y, si lo configuras, a Telegram.
+        details: >-
+          Avisan solo cuando la condición empieza a cumplirse: si sigue cumpliéndose no se repite,
+          y vuelve a avisar después de dejar de cumplirse. Al crear o reanudar una regla no avisa
+          de lo que ya se cumple. Si WSL estuvo cerrado varios días, al abrirlo se revisa cada
+          sesión que faltó (un cruce que se deshizo también avisa) y se manda un solo mensaje.
+          Un ticker con alerta propia se actualiza cada día aunque no esté en la lista.
+        keys: [alerts]
+
+      - id: alerta-precio
+        term: Alerta de precio
+        aliases: [nivel de precio, precio objetivo]
+        summary: El cierre del día queda arriba o abajo de un nivel.
+        details: >-
+          Compara el cierre, no el máximo ni el mínimo del día. Si después hay un split, el nivel
+          se ajusta solo: 250 antes de un split 4:1 son 62.50 después.
+        keys: [alert_price]
+
+      - id: alerta-cruce-medias
+        term: Alerta de cruce de medias
+        aliases: [cruce dorado, cruce de la muerte, golden cross, death cross]
+        summary: >-
+          La media móvil de 50 sesiones cruza la de 200: hacia arriba (cruce dorado) o hacia abajo
+          (cruce de la muerte).
+        formula: SMA 50 − SMA 200 cambia de signo (con el cierre ajustado)
+        keys: [alert_sma_cross]
+
+      - id: alerta-rsi
+        term: Alerta de RSI
+        aliases: [sobrecompra, sobreventa]
+        summary: El RSI de 14 sesiones queda arriba o abajo de un umbral.
+        reading: >-
+          70 y 30 son los umbrales habituales de sobrecompra y sobreventa; avisa el día que lo
+          cruza, no cada día que sigue del otro lado.
+        keys: [alert_rsi]
+
+      - id: alerta-score
+        term: Alerta de cambio de score
+        aliases: [cambio de F-Score, cambio de zona Z]
+        summary: Cambia el F-Score de Piotroski o la zona de la Z de Altman.
+        details: >-
+          El F-Score cambia con cada 10-K nuevo. La zona Z usa el precio del día en el modelo
+          original (manufactura), así que puede moverse con el mercado; la Z″ no depende del
+          precio.
+        keys: [alert_score]
+
+      - id: alerta-resultados
+        term: Alerta de reporte de resultados
+        aliases: [earnings, próximo reporte]
+        summary: Hay un reporte de resultados dentro de los próximos N días (7 por omisión).
+        details: >-
+          Avisa una vez por fecha; si la empresa la mueve, vuelve a avisar con la fecha nueva. El
+          calendario sale de Finnhub.
+        keys: [alert_earnings]
+
   # --- Estados financieros ----------------------------------------------------------------
   - key: income
     label: Estado de resultados

@@ -109,12 +109,15 @@ export function Button({
   children,
   onClick,
   disabled,
+  label,
   type = 'button',
   variant = 'default',
 }: {
   children: ReactNode
   onClick?: () => void
   disabled?: boolean
+  /** Nombre accesible si el texto visible no basta ("Borrar" en una lista). */
+  label?: string
   type?: 'button' | 'submit'
   variant?: 'default' | 'primary'
 }) {
@@ -123,6 +126,7 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-label={label}
       className={cx(
         'rounded-md border px-3 py-1.5 text-xs font-medium disabled:opacity-40',
         variant === 'primary'

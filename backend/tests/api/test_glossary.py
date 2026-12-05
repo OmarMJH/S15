@@ -93,6 +93,21 @@ def test_cubre_el_portafolio() -> None:
     assert PORTFOLIO_KEYS - covered(load_glossary()) == set()
 
 
+# Tipos de alerta y la explicación general de la vista Alertas.
+ALERT_KEYS = {
+    "alerts",
+    "alert_price",
+    "alert_sma_cross",
+    "alert_rsi",
+    "alert_score",
+    "alert_earnings",
+}
+
+
+def test_cubre_las_alertas() -> None:
+    assert ALERT_KEYS - covered(load_glossary()) == set()
+
+
 def test_partidas_reportadas_traen_sus_tags_xbrl() -> None:
     glossary = load_glossary()
     entries = {key: e for s in glossary.sections for e in s.entries for key in e.keys}

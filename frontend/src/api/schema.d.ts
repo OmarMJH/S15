@@ -691,6 +691,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alerts/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reglas con lo último que vieron */
+        get: operations["list_rules_api_alerts_rules_get"];
+        put?: never;
+        /** Crea una alerta y fija su línea base (no avisa de lo que ya se cumple) */
+        post: operations["create_rule_api_alerts_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia la condición (empieza de cero) */
+        put: operations["replace_rule_api_alerts_rules__rule_id__put"];
+        post?: never;
+        /** Borra la regla (sus avisos se conservan) */
+        delete: operations["delete_rule_api_alerts_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /** Pausa, reanuda o nota */
+        patch: operations["patch_rule_api_alerts_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/alerts/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bandeja de avisos */
+        get: operations["list_events_api_alerts_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/events/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca avisos como leídos */
+        post: operations["mark_read_api_alerts_events_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avisos sin leer (para el menú) */
+        get: operations["unread_api_alerts_unread_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/telegram/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manda un mensaje de prueba por Telegram */
+        post: operations["test_telegram_api_alerts_telegram_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -729,6 +834,219 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AlertEventOut
+         * @description Aviso. `date` es la sesión (o el día) en que se cumplió.
+         */
+        AlertEventOut: {
+            /** Id */
+            id: number;
+            /**
+             * Rule Id
+             * @description null si la regla se borró
+             */
+            rule_id: number | null;
+            /** Ticker */
+            ticker: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price" | "sma_cross" | "rsi" | "score" | "earnings";
+            /** Message */
+            message: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             * @description Cuándo se detectó
+             */
+            created_at: string;
+            /** Read */
+            read: boolean;
+            /**
+             * Notified
+             * @description Se envió por Telegram
+             */
+            notified: boolean;
+        };
+        /** AlertEventsOut */
+        AlertEventsOut: {
+            /** Unread */
+            unread: number;
+            /** Total */
+            total: number;
+            /**
+             * Items
+             * @description Del más reciente al más antiguo
+             */
+            items: components["schemas"]["AlertEventOut"][];
+        };
+        /** AlertReadIn */
+        AlertReadIn: {
+            /**
+             * Ids
+             * @description Sin ids: todos los avisos
+             */
+            ids?: number[] | null;
+        };
+        /**
+         * AlertRuleIn
+         * @description Solo se usan los campos del tipo: `price` (direction above/below y level), `sma_cross`
+         *     (direction up/down), `rsi` (direction y threshold), `score` (score) y `earnings` (days).
+         */
+        AlertRuleIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price" | "sma_cross" | "rsi" | "score" | "earnings";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "ticker" | "watchlist" | "portfolio" | "tracked";
+            /**
+             * Ticker
+             * @description Solo con alcance `ticker`
+             */
+            ticker?: string | null;
+            /** Direction */
+            direction?: ("above" | "below" | "up" | "down") | null;
+            /**
+             * Level
+             * @description Precio de hoy (sin ajustar por splits)
+             */
+            level?: number | null;
+            /**
+             * Threshold
+             * @description Umbral del RSI (0–100)
+             */
+            threshold?: number | null;
+            /** Score */
+            score?: ("piotroski" | "altman_zone") | null;
+            /**
+             * Days
+             * @description Ventana de `earnings` (1–60 días, 7 por omisión)
+             */
+            days?: number | null;
+            /**
+             * Note
+             * @description Se agrega al aviso
+             */
+            note?: string | null;
+        };
+        /** AlertRuleOut */
+        AlertRuleOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price" | "sma_cross" | "rsi" | "score" | "earnings";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "ticker" | "watchlist" | "portfolio" | "tracked";
+            /** Ticker */
+            ticker: string | null;
+            /** Name */
+            name: string | null;
+            /** Direction */
+            direction: ("above" | "below" | "up" | "down") | null;
+            /**
+             * Level
+             * @description Nivel capturado
+             */
+            level: number | null;
+            /**
+             * Level Adjusted
+             * @description Nivel de hoy si hubo splits después
+             */
+            level_adjusted: number | null;
+            /** Threshold */
+            threshold: number | null;
+            /** Score */
+            score: ("piotroski" | "altman_zone") | null;
+            /** Days */
+            days: number | null;
+            /** Active */
+            active: boolean;
+            /** Note */
+            note: string | null;
+            /**
+             * Description
+             * @description La condición en palabras
+             */
+            description: string;
+            /**
+             * Scope Label
+             * @description El ticker o el grupo que revisa
+             */
+            scope_label: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Events
+             * @description Avisos generados
+             */
+            events: number;
+            /** Last Event */
+            last_event: string | null;
+            /**
+             * States
+             * @description Por ticker; los que cumplen primero
+             */
+            states: components["schemas"]["AlertStateOut"][];
+        };
+        /** AlertRulePatch */
+        AlertRulePatch: {
+            /**
+             * Active
+             * @description Pausar o reanudar (reanudar empieza de cero)
+             */
+            active?: boolean | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** AlertRulesOut */
+        AlertRulesOut: {
+            /** Rules */
+            rules: components["schemas"]["AlertRuleOut"][];
+            telegram: components["schemas"]["TelegramStatusOut"];
+        };
+        /** AlertStateOut */
+        AlertStateOut: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * As Of
+             * Format: date
+             * @description Última sesión (o día) revisada
+             */
+            as_of: string;
+            /**
+             * Met
+             * @description Se cumple hoy (precio, medias, RSI) o hay reporte en la ventana; null en scores o si no se pudo medir
+             */
+            met: boolean | null;
+            /**
+             * Summary
+             * @description Lo último que vio la regla
+             */
+            summary: string | null;
+        };
         /** AllocationOut */
         AllocationOut: {
             /** Label */
@@ -3035,6 +3353,21 @@ export interface components {
             /** Color */
             color?: number | null;
         };
+        /** TelegramStatusOut */
+        TelegramStatusOut: {
+            /**
+             * Configured
+             * @description Hay TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en .env
+             */
+            configured: boolean;
+        };
+        /** TelegramTestOut */
+        TelegramTestOut: {
+            /** Ok */
+            ok: boolean;
+            /** Error */
+            error: string | null;
+        };
         /**
          * TransactionIn
          * @description Como se hizo ese día: cantidad y precio sin ajustar por splits posteriores.
@@ -3127,6 +3460,11 @@ export interface components {
              * @description Aviso si el precio no cuadra con el de ese día
              */
             warning: string | null;
+        };
+        /** UnreadOut */
+        UnreadOut: {
+            /** Unread */
+            unread: number;
         };
         /** UpcomingDividendOut */
         UpcomingDividendOut: {
@@ -4851,6 +5189,263 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortfolioDividendsOut"] | null;
+                };
+            };
+        };
+    };
+    list_rules_api_alerts_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRulesOut"];
+                };
+            };
+        };
+    };
+    create_rule_api_alerts_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_rule_api_alerts_rules__rule_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rule_api_alerts_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_rule_api_alerts_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_api_alerts_events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                unread_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertEventsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_read_api_alerts_events_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unread_api_alerts_unread_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadOut"];
+                };
+            };
+        };
+    };
+    test_telegram_api_alerts_telegram_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramTestOut"];
                 };
             };
         };

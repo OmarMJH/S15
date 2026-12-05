@@ -1,4 +1,7 @@
 import type {
+  AlertEvents,
+  AlertRule,
+  AlertRules,
   Analysts,
   CompanyEvents,
   CompanyNews,
@@ -1216,6 +1219,115 @@ export const portfolioDividends: PortfolioDividends = {
       calculated: 6,
       amount: 6,
       transaction_id: null,
+    },
+  ],
+}
+
+// --- Alertas (3.2) -----------------------------------------------------------------------
+
+const priceRule: AlertRule = {
+  id: 1,
+  kind: 'price',
+  scope: 'ticker',
+  ticker: 'DEMO',
+  name: 'Demo Corp',
+  direction: 'above',
+  level: 250,
+  level_adjusted: 62.5,
+  threshold: null,
+  score: null,
+  days: null,
+  active: true,
+  note: 'tomar ganancias',
+  description: 'Cierra arriba de $250.00',
+  scope_label: 'DEMO',
+  created_at: '2026-12-01T18:00:00Z',
+  events: 2,
+  last_event: '2026-12-03',
+  states: [
+    {
+      ticker: 'DEMO',
+      as_of: '2026-12-04',
+      met: true,
+      summary: 'Cierre de $63.10 el 4 dic 2026',
+    },
+  ],
+}
+
+export const alertRules: AlertRules = {
+  telegram: { configured: false },
+  rules: [
+    priceRule,
+    {
+      ...priceRule,
+      id: 2,
+      kind: 'rsi',
+      scope: 'watchlist',
+      ticker: null,
+      name: null,
+      direction: 'below',
+      level: null,
+      level_adjusted: null,
+      threshold: 30,
+      note: null,
+      description: 'RSI 14 abajo de 30',
+      scope_label: 'Lista de interés',
+      events: 0,
+      last_event: null,
+      states: [
+        { ticker: 'OTRO', as_of: '2026-12-04', met: true, summary: 'RSI 14 de 27.4' },
+        { ticker: 'DEMO', as_of: '2026-12-04', met: false, summary: 'RSI 14 de 55.0' },
+      ],
+    },
+    {
+      ...priceRule,
+      id: 3,
+      kind: 'score',
+      scope: 'tracked',
+      ticker: null,
+      name: null,
+      direction: null,
+      level: null,
+      level_adjusted: null,
+      score: 'piotroski',
+      active: false,
+      note: null,
+      description: 'Cambia el F-Score de Piotroski',
+      scope_label: 'Lista y portafolio',
+      events: 0,
+      last_event: null,
+      states: [],
+    },
+  ],
+}
+
+export const alertEvents: AlertEvents = {
+  unread: 1,
+  total: 2,
+  items: [
+    {
+      id: 11,
+      rule_id: 1,
+      ticker: 'DEMO',
+      date: '2026-12-03',
+      kind: 'price',
+      message: 'DEMO cerró en $251.30, arriba de $250.00',
+      note: 'tomar ganancias',
+      created_at: '2026-12-03T23:40:00Z',
+      read: false,
+      notified: true,
+    },
+    {
+      id: 10,
+      rule_id: null,
+      ticker: 'OTRO',
+      date: '2026-11-28',
+      kind: 'earnings',
+      message: 'OTRO reporta resultados mañana (antes de la apertura)',
+      note: null,
+      created_at: '2026-11-27T11:00:00Z',
+      read: true,
+      notified: false,
     },
   ],
 }

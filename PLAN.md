@@ -432,7 +432,7 @@ Mercado (calculado con precios):
 ### 1.15 Módulos M, N, O *(fase 3; N y O con alcance preliminar)*
 
 - **Portafolio** *(hecho, 3.1)*: transacciones (compras, ventas, depósitos, retiros y correcciones de dividendos, a mano o por CSV) y todo lo que se calcula de ellas: posiciones a costo promedio, efectivo, ganancia realizada y no realizada, rendimiento ponderado por tiempo contra SPY y por dinero, asignación por sector y posición (barras), riesgo (volatilidad, Sharpe, Sortino, beta, alfa, drawdown, VaR, correlación) e ingresos por dividendos. Decisiones en 4.5.1. Fuera del 3.1: optimización (frontera eficiente).
-- **Alertas** (sobre la lista de interés y el portafolio): precio cruza un nivel, cruces de medias, RSI en umbral, cambio de score, earnings próximos.
+- **Alertas** *(hecho, 3.2)*: el cierre cruza un nivel (ajustado por splits), cruce de la SMA 50 y la SMA 200, RSI 14 cruza un umbral, cambia el F-Score o la zona Z de Altman, y reporte de resultados próximo. Cada regla revisa un ticker, la lista de interés, el portafolio o ambos. Avisos en una bandeja de la app y, opcional, por Telegram. Decisiones en 4.5.1.
 - **Backtesting:** reglas simples (cruces de medias, screener periódico con rebalanceo). Muestra la curva de capital vs. benchmark, métricas (CAGR, Sharpe, máximo drawdown, % de aciertos) y una tabla de operaciones.
   - ⚠️ Requiere datos *point-in-time* (fecha de publicación del filing) para evitar el *look-ahead*.
   - ⚠️ Si se limita a la lista de interés, los resultados tienen sesgo de selección: la lista se eligió hoy, sabiendo qué empresas salieron bien.
@@ -460,7 +460,7 @@ Mercado (calculado con precios):
 | D15 | Catálogo de tickers | Mapeo ticker ↔ CIK ↔ nombre (para la búsqueda y para consultar la SEC) | Lista | — | Semanal | SEC `company_tickers.json` | Finnhub | A I |
 | D16 | Datos del usuario | Lista de interés (y etiquetas), filtros guardados, escenarios DCF, portafolio, alertas | — | — | — | Propios | — | G I M N |
 
-**Alcance de la actualización automática:** lo marcado como diario o semanal aplica solo a los tickers de la lista de interés y a las posiciones abiertas del portafolio, más los benchmarks (D3) y la macro (D14). Cualquier otro ticker se descarga bajo demanda y se guarda en caché.
+**Alcance de la actualización automática:** lo marcado como diario o semanal aplica solo a los tickers de la lista de interés, a las posiciones abiertas del portafolio y a los tickers con alguna alerta activa (3.2), más los benchmarks (D3) y la macro (D14). Cualquier otro ticker se descarga bajo demanda y se guarda en caché.
 
 ---
 
@@ -619,6 +619,7 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
   - Si la ejecución falla por completo o se corta (WSL cerrado a la mitad), se reintenta cada 30 min, hasta 3 veces por horario. Si solo falló una parte (`partial`), no se reintenta: eso se vuelve a pedir en el siguiente horario o al abrir la ficha.
   - Dentro de cada job, lo que ya está al día no se vuelve a pedir (3.7). Por ejemplo, si se abre WSL a las 18:20 y la recuperación ya trajo el cierre del día, el job de las 18:30 corre sin llamar a ningún proveedor.
   - Un candado de Postgres (`pg_try_advisory_lock`) impide que dos workers sobre la misma base corran a la vez, y los jobs van en serie.
+- **Alertas (3.2):** al final de los jobs de precios, filings y analistas se revisan las alertas con lo recién guardado y los avisos nuevos se mandan por Telegram en un solo mensaje. Los tickers con alguna alerta activa entran a los jobs igual que los de la lista.
 - **Actualización manual:** un botón "Actualizar ahora" en la lista de interés deja una solicitud en la base y el worker la toma en menos de un minuto. Así nunca corren dos actualizaciones a la vez.
 
 ### 2.4 Capa de proveedores
@@ -664,7 +665,7 @@ Todas las fórmulas viven en Python (`analytics/`), en un solo lugar y con prueb
 
 ### 2.7 Configuración y seguridad
 
-- API keys (FRED, Finnhub, Alpaca, Tiingo, FMP a futuro) y el `User-Agent` que exige la SEC (nombre + correo) van en `.env`, fuera de git. En el repo va un `.env.example` con las variables vacías.
+- API keys (FRED, Finnhub, Alpaca, Tiingo, FMP a futuro), el token del bot de Telegram (3.2) y el `User-Agent` que exige la SEC (nombre + correo) van en `.env`, fuera de git. En el repo va un `.env.example` con las variables vacías.
 - **En local:** la app escucha solo en `localhost`; sin login.
 - **En la nube (si se decide):** no se expone abierta a internet. El acceso sería por VPN privada (ej. Tailscale) o detrás de un proxy con autenticación.
 - **Respaldo semanal:** los datos de mercado se pueden volver a descargar, pero la lista de interés, los filtros y los escenarios DCF son del usuario.
@@ -830,7 +831,9 @@ Todas llevan además `source` y `loaded_at`. Cambios al construirlo (2.6): `news
 | `dcf_scenarios` | `id` (`instrument_id` + `name` único) | `instrument_id`, `name`, `assumptions` y `result` (JSON: precio, valor por acción y upside al guardarlo), `created_at` | Fase 2 (hecho, 2.4) |
 | `metrics_snapshot` | `instrument_id` + `as_of` | `metrics` (JSON con el último valor de cada métrica y señal) | Fase 2 (hecho, 2.1) |
 | `portfolio_transactions` | `id` | `type` (buy / sell / dividend / deposit / withdrawal), `date`, `instrument_id` (RESTRICT; nulo en depósitos y retiros), `quantity`, `price`, `fees`, `amount` (numeric), `notes`. Un CHECK exige los campos de cada tipo | Fase 3 (hecho, 3.1) |
-| Alertas | — | Se diseñan al iniciar el 3.2 | Fase 3 |
+| `alert_rules` | `id` | `kind` (price / sma_cross / rsi / score / earnings), `scope` (ticker / watchlist / portfolio / tracked), `instrument_id` (solo con scope ticker; CASCADE), `params` (JSON: dirección, nivel, umbral, score o días), `base_date` (último cierre al capturar un nivel de precio, para ajustarlo por splits), `active`, `note`. CHECKs: ticker ⇔ instrumento; precio solo de un ticker | Fase 3 (hecho, 3.2) |
+| `alert_states` | `rule_id` + `instrument_id` | `as_of`, `state` (JSON: si se cumple, el score o la fecha de reporte; nulo si no hay dato), `summary` (lo que vio la última revisión) | Fase 3 (hecho, 3.2) |
+| `alert_events` | `id` (`rule_id` + `instrument_id` + `date` único) | `rule_id` (SET NULL al borrar la regla), `instrument_id`, `date` (sesión del cruce), `kind`, `message`, `details` (JSON), `created_at`, `read_at`, `notified_at` | Fase 3 (hecho, 3.2) |
 
 #### Operación
 
@@ -1024,7 +1027,7 @@ Entorno detectado el 2026-11-22: Python 3.12, Node 22, pnpm 10, uv, gh 2.62 y sy
 | # | Estado | Notas |
 |---|--------|-------|
 | 0.1–0.4 | Hecho | CI en verde en cada push (backend, frontend e imagen Docker). Dependabot mensual sin saltos de versión de Python, Node ni TypeScript. |
-| 0.5 | Hecho (2026-12-01) | Probados con las keys reales FRED, Finnhub (plan gratuito) y yfinance; la cobertura confirmada reemplaza al Anexo A. Alpaca y Tiingo quedan sin probar (sin key; son solo respaldo de precios). El script `backend/scripts/provider_coverage.py` repite la prueba en la revisión trimestral (6.8). |
+| 0.5 | Hecho (2026-12-01) | Probados con las keys reales FRED, Finnhub (plan gratuito) y yfinance; la cobertura confirmada reemplaza al Anexo A. Alpaca y Tiingo no se probaron (sin key) y no tienen adaptador: `providers.yaml` los lista como respaldo de precios, pero se ignoran con un aviso hasta escribirlo. El script `backend/scripts/provider_coverage.py` repite la prueba en la revisión trimestral (6.8). |
 | 0.6 | Hecho (2026-11-26) | Corrió sobre la muestra real (5.3). Ingresos, utilidad neta, FCF y activos se reconstruyen en todas las empresas con 10-K; las excepciones están documentadas en 3.5. Las trampas nuevas que aparecieron están en 3.5. Las cifras quedaron como prueba de regresión con fixtures reales. Revisadas a mano contra los 10-K el 2026-11-27: cuadran exactas ([`docs/validacion-muestra.md`](docs/validacion-muestra.md)). |
 | 1.1–1.5 | Hecho | 297 pruebas del backend al cerrar la fase 1 (410 con 2.1–2.4, 95 % de cobertura). Sin la SEC, la ficha muestra precio, técnico y riesgo y explica por qué faltan los fundamentales. |
 | 1.6–1.7 | Hecho | Revisado con capturas en claro, oscuro y a 390 px de ancho. Las pestañas de fase 2 aparecen deshabilitadas. |
@@ -1130,15 +1133,16 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 | # | Entregable | Tamaño |
 |---|-----------|--------|
 | 3.1 | Portafolio: transacciones, posiciones, P&L, asignación, métricas de riesgo y dividendos | L |
-| 3.2 | Alertas (el canal de notificación se decide al iniciar la fase) | M |
+| 3.2 | Alertas: bandeja en la app y avisos por Telegram | M |
 | 3.3 | Datos point-in-time y backtesting | L |
 | 3.4 | Sentimiento de noticias con NLP y Beneish M-Score | M |
 | 3.5 | Opcionales: migrar a un VPS, agregar un proveedor de pago | S cada uno |
 
-### 4.5.1 Estado de la fase 3 (2026-12-03)
+### 4.5.1 Estado de la fase 3 (2026-12-05)
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 3.2 | Hecho (2026-12-05) | Vista `/alertas`: bandeja de avisos con contador de no leídos en el menú, formulario (también desde «Crear alerta» en la ficha), reglas con lo que vio cada una en la última revisión, pausa, cambio y borrado, y prueba de Telegram. Cinco tipos: precio, cruce de medias, RSI, score y resultados. Se revisan al final de los jobs y llegan por Telegram en un mensaje por revisión. Revisado con una copia de la base real: los cruces de precio (con el split 10:1 de NVDA), de la SMA 50/200 y del RSI 14 coinciden día por día con un recálculo independiente en pandas y TA-Lib en las 7 acciones de la lista con historia suficiente (42 avisos); vista en claro, oscuro y a 390 px. |
 | 3.1 | Hecho (2026-12-03) | Vista `/portafolio` con cuatro pestañas. Posiciones: totales, TWR, TIR, abiertas y cerradas. Análisis: base 100 contra SPY, valor contra aportado, rendimientos por periodo, asignación, riesgo en tres columnas y matriz de correlaciones. Dividendos: recibidos, proyectados, próximos y corrección por pago. Transacciones: captura, importación con vista previa y exportación CSV. Revisado con precios reales y 11 transacciones de ejemplo (con el split 10:1 de NVDA) en claro, oscuro y a 390 px; valor, TWR, TIR y riesgo coinciden con un recálculo independiente en pandas. |
 
 **Decisiones del 3.1:**
@@ -1155,6 +1159,21 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **CSV:** importa todo o nada. Un renglón idéntico a una transacción guardada se omite (dos iguales en el mismo archivo son dos operaciones). Las fechas con diagonales se aceptan solo si el archivo deja claro el orden.
 - **Jobs:** todos cubren la lista de interés y las posiciones abiertas.
 - **Limitaciones:** los ETF no se abren por componentes en la asignación. Las escisiones que el proveedor registra como split (GE en 2024, XLF en 2016) se tratan como split. No se pueden capturar tickers sin precios, por ejemplo deslistados. La fracción que deja un split inverso se cierra registrando su venta.
+
+**Decisiones del 3.2:**
+
+- **Canal:** los avisos siempre quedan en la bandeja de la app; Telegram es opcional (`TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `.env`). Un bot de Telegram es gratis, no requiere servidor propio y llega al celular; el correo requiere SMTP y las notificaciones del navegador solo llegan con la app abierta.
+- **Cuándo se revisan:** con el cierre, al final de los jobs `precios_macro`, `filings` y `analistas_eventos`, y solo con WSL abierto. No hay alertas intradía (los precios son de cierre, 1.1). El precio compara el cierre sin ajustar; medias y RSI usan el cierre ajustado (con dividendos y splits).
+- **Avisan al empezar a cumplirse:** cada regla guarda por ticker si se cumplía en la última sesión revisada y avisa en el paso de no a sí. Se rearma sola cuando la condición deja de cumplirse. Los scores avisan en cada cambio y los resultados cuando aparece una fecha nueva dentro de la ventana (también si la empresa la mueve).
+- **Línea base:** al crear, cambiar, reanudar una regla o al entrar un ticker a su grupo, la primera revisión solo registra el estado; lo que ya se cumple ese día no avisa. Un ticker que sale del grupo pierde su estado.
+- **Días perdidos:** si WSL estuvo cerrado, la revisión recorre cada sesión desde la última revisada, con un aviso por cruce y su fecha real, y Telegram recibe un solo mensaje con todos (hasta 4,096 caracteres; el resto queda en la app). Un aviso es único por regla, ticker y día.
+- **Grupos:** una regla revisa un ticker o un grupo (lista de interés, portafolio o ambos) y sigue sola a los tickers que entran y salen. Precio solo es de un ticker, porque un nivel no tiene sentido para varios. Score y resultados no aplican a ETFs.
+- **Splits:** el nivel de precio se guarda como se capturó, con la fecha del último cierre; si después hay un split, se divide entre su factor, igual que en el portafolio.
+- **Resultados:** ventana de 7 días por omisión (1 a 60), con la fecha del calendario de Finnhub.
+- **Telegram:** texto plano, un mensaje por revisión. Si falla, el job queda `partial` con el error y los avisos sin enviar se reintentan en las siguientes revisiones durante 3 días; después quedan solo en la app. El token nunca se escribe en logs ni en errores. Las fallas de los jobs no se mandan por Telegram: se ven en la app (6.7).
+- **Errores:** si la revisión de alertas falla, el job queda `partial` pero conserva lo que descargó.
+- **Jobs:** los tickers con alguna alerta activa entran a los jobs igual que los de la lista de interés.
+- **Retención:** reglas, estados y avisos no se borran. Borrar una regla conserva sus avisos.
 
 ### 4.6 Dependencias clave
 
@@ -1174,7 +1193,7 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 
 | Riesgo | Impacto | Mitigación |
 |--------|---------|-----------|
-| yfinance se rompe o bloquea | Sin precios | Respaldo Alpaca/Tiingo configurado desde la fase 1 |
+| yfinance se rompe o bloquea | Sin precios | Alpaca y Tiingo están en `providers.yaml` como respaldo, pero aún sin adaptador (4.3.1): escribirlo es lo primero si yfinance falla. Mientras, Estado de datos marca los precios atrasados |
 | Cambian los límites o la cobertura de un plan gratuito | Faltan datos | Proveedores intercambiables, vista Estado de datos, opción de pago |
 | La normalización XBRL es más compleja de lo previsto | Retrasa la fase 1 | Spike 0.6, muestra de validación, FMP como respaldo de fundamentales |
 | El alcance crece sobre la marcha | Retrasos | Fases cerradas; las ideas nuevas van a la fase 3 o a una lista de pendientes |
@@ -1312,7 +1331,7 @@ El job diario necesita que los contenedores estén corriendo a las 18:30 de Nuev
 
 ### 6.4 Configuración
 
-- `.env` (fuera de git): `DATABASE_URL`, API keys, `SEC_USER_AGENT`, zona horaria de los jobs, `BACKUP_COPY_DIR` (carpeta de Windows para la copia de respaldos).
+- `.env` (fuera de git): `DATABASE_URL`, API keys, `SEC_USER_AGENT`, zona horaria de los jobs, `BACKUP_COPY_DIR` (carpeta de Windows para la copia de respaldos), `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` (opcionales, 3.2).
 - `config/providers.yaml`: prioridad de proveedores (2.4).
 - `normalization/concepts.yaml`: mapa XBRL (3.5).
 - Settings con pydantic-settings. Si falta una variable obligatoria, la app no arranca y lo dice con un mensaje claro.
@@ -1341,7 +1360,7 @@ docker compose up -d      # las migraciones se aplican al arrancar
 - Vista Estado de datos (2.11).
 - Aviso visible en la app si el último job falló o los datos de la lista están atrasados.
 - Logs con `docker compose logs api worker`, con rotación por tamaño configurada en Docker.
-- Notificaciones fuera de la app: se definen junto con las alertas de la fase 3.
+- Notificaciones fuera de la app: solo las alertas, por Telegram (3.2). Las fallas de los jobs no se notifican fuera de la app: se ven en el aviso y en Estado de datos.
 
 ### 6.8 Mantenimiento
 
@@ -1356,7 +1375,8 @@ docker compose up -d      # las migraciones se aplican al arrancar
 
 | Síntoma | Causa probable | Acción |
 |---------|---------------|--------|
-| Los precios no se actualizan; yfinance devuelve 429 o vacío | Bloqueo o cambio en Yahoo | Subir Alpaca/Tiingo en `providers.yaml`; revisar la versión de yfinance |
+| Los precios no se actualizan; yfinance devuelve 429 o vacío | Bloqueo o cambio en Yahoo | Revisar la versión de yfinance. Alpaca y Tiingo aún no tienen adaptador: hay que escribirlo antes de subirlos en `providers.yaml` (4.8) |
+| No llegan las alertas a Telegram | Token o chat id inválidos, o el bot no tiene chat abierto | En Alertas, «Mandar mensaje de prueba» muestra el error de Telegram; el job queda `partial` con el mismo mensaje |
 | La SEC responde 403 | Falta o es inválido el `User-Agent` | Revisar `SEC_USER_AGENT` en `.env` |
 | El job no corrió | Computadora apagada o WSL cerrado | Abrir WSL: Docker arranca solo y el worker corre los jobs pendientes; o usar "Actualizar ahora" |
 | Un concepto financiero sale vacío | Tag XBRL no mapeado | Revisar `data_issues`, agregar el tag a `concepts.yaml` y reprocesar desde `raw_responses` |
@@ -1414,7 +1434,7 @@ Probado con las keys reales y `backend/scripts/provider_coverage.py` sobre AAPL,
 | Short interest | yfinance (`info`: `sharesShort`, `shortPercentOfFloat`, `shortRatio`) | Sí | Solo el último dato: la historia se acumula; en Finnhub es de pago |
 | Fechas de dividendo | yfinance (`calendar`) | Sí | En Finnhub `/stock/dividend` es de pago |
 | Macro (18 series de 1.14 y `DTB3`) | FRED | Sí | `BAMLH0A0HYM2` solo trae los últimos 3 años (licencia de ICE) |
-| Respaldo de precios | Alpaca / Tiingo | — | Sin key; no se probaron |
+| Respaldo de precios | Alpaca / Tiingo | — | Sin key ni adaptador; no se probaron |
 | Perfil de ETF, upgrades/downgrades | Finnhub | No | 403 en el plan gratuito; no se usan |
 
 Límites publicados (revisar en la página oficial antes de cambiar algo):

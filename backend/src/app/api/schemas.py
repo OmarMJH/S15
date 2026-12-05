@@ -1297,3 +1297,106 @@ class PortfolioDividendsOut(BaseModel):
     tickers: list[DividendTickerOut]
     upcoming: list[UpcomingDividendOut]
     rows: list[DividendRowOut] = Field(description="Del más reciente al más antiguo")
+
+
+# --- Alertas (3.2) -------------------------------------------------------------------------
+
+AlertKind = Literal["price", "sma_cross", "rsi", "score", "earnings"]
+AlertScope = Literal["ticker", "watchlist", "portfolio", "tracked"]
+AlertDirection = Literal["above", "below", "up", "down"]
+AlertScore = Literal["piotroski", "altman_zone"]
+
+
+class AlertRuleIn(BaseModel):
+    """Solo se usan los campos del tipo: `price` (direction above/below y level), `sma_cross`
+    (direction up/down), `rsi` (direction y threshold), `score` (score) y `earnings` (days)."""
+
+    kind: AlertKind
+    scope: AlertScope
+    ticker: str | None = Field(None, max_length=16, description="Solo con alcance `ticker`")
+    direction: AlertDirection | None = None
+    level: float | None = Field(None, description="Precio de hoy (sin ajustar por splits)")
+    threshold: float | None = Field(None, description="Umbral del RSI (0–100)")
+    score: AlertScore | None = None
+    days: int | None = Field(None, description="Ventana de `earnings` (1–60 días, 7 por omisión)")
+    note: str | None = Field(None, max_length=200, description="Se agrega al aviso")
+
+
+class AlertRulePatch(BaseModel):
+    active: bool | None = Field(None, description="Pausar o reanudar (reanudar empieza de cero)")
+    note: str | None = Field(None, max_length=200)
+
+
+class AlertStateOut(BaseModel):
+    ticker: str
+    as_of: date = Field(description="Última sesión (o día) revisada")
+    met: bool | None = Field(
+        description="Se cumple hoy (precio, medias, RSI) o hay reporte en la ventana; "
+        "null en scores o si no se pudo medir"
+    )
+    summary: str | None = Field(description="Lo último que vio la regla")
+
+
+class AlertRuleOut(BaseModel):
+    id: int
+    kind: AlertKind
+    scope: AlertScope
+    ticker: str | None
+    name: str | None
+    direction: AlertDirection | None
+    level: float | None = Field(description="Nivel capturado")
+    level_adjusted: float | None = Field(description="Nivel de hoy si hubo splits después")
+    threshold: float | None
+    score: AlertScore | None
+    days: int | None
+    active: bool
+    note: str | None
+    description: str = Field(description="La condición en palabras")
+    scope_label: str = Field(description="El ticker o el grupo que revisa")
+    created_at: datetime
+    events: int = Field(description="Avisos generados")
+    last_event: date | None
+    states: list[AlertStateOut] = Field(description="Por ticker; los que cumplen primero")
+
+
+class TelegramStatusOut(BaseModel):
+    configured: bool = Field(description="Hay TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en .env")
+
+
+class AlertRulesOut(BaseModel):
+    rules: list[AlertRuleOut]
+    telegram: TelegramStatusOut
+
+
+class AlertEventOut(BaseModel):
+    """Aviso. `date` es la sesión (o el día) en que se cumplió."""
+
+    id: int
+    rule_id: int | None = Field(description="null si la regla se borró")
+    ticker: str
+    date: date
+    kind: AlertKind
+    message: str
+    note: str | None
+    created_at: datetime = Field(description="Cuándo se detectó")
+    read: bool
+    notified: bool = Field(description="Se envió por Telegram")
+
+
+class AlertEventsOut(BaseModel):
+    unread: int
+    total: int
+    items: list[AlertEventOut] = Field(description="Del más reciente al más antiguo")
+
+
+class AlertReadIn(BaseModel):
+    ids: list[int] | None = Field(None, description="Sin ids: todos los avisos")
+
+
+class UnreadOut(BaseModel):
+    unread: int
+
+
+class TelegramTestOut(BaseModel):
+    ok: bool
+    error: str | None

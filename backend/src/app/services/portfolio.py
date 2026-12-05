@@ -6,7 +6,7 @@ corrección o un split nuevo se refleja solo.
 
 Al capturar un ticker se descargan sus precios (si faltan): sin splits no se puede saber si una
 venta excede lo que había. Las posiciones abiertas entran a los jobs diarios como la lista de
-interés (`tracked_instruments`).
+interés y los tickers con alerta propia (`tracked_instruments`).
 """
 
 from collections import defaultdict
@@ -25,6 +25,7 @@ from app.analytics import portfolio as pf
 from app.analytics.portfolio import Transaction, TransactionType
 from app.core.market_calendar import NEW_YORK
 from app.db.models import (
+    AlertRule,
     CompanyProfile,
     CorporateAction,
     Instrument,
@@ -575,7 +576,27 @@ def open_instruments(session: Session) -> list[Instrument]:
     return [by_symbol[s] for s in sorted(opened)]
 
 
+def alert_instruments(session: Session) -> list[Instrument]:
+    """Tickers con una alerta propia activa (3.2): se actualizan aunque no estén en la lista."""
+    return list(
+        session.scalars(
+            select(Instrument)
+            .join(AlertRule, AlertRule.instrument_id == Instrument.id)
+            .where(AlertRule.active)
+            .distinct()
+        )
+    )
+
+
 def tracked_instruments(session: Session) -> list[Instrument]:
-    """Lo que los jobs mantienen al día: la lista de interés y las posiciones abiertas."""
-    items = {i.symbol: i for i in [*watchlist_instruments(session), *open_instruments(session)]}
+    """Lo que los jobs mantienen al día: la lista de interés, las posiciones abiertas y los
+    tickers con alerta propia."""
+    items = {
+        i.symbol: i
+        for i in [
+            *watchlist_instruments(session),
+            *open_instruments(session),
+            *alert_instruments(session),
+        ]
+    }
     return [items[s] for s in sorted(items)]

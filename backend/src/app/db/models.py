@@ -707,3 +707,94 @@ class MetricsSnapshot(Base):
     as_of: Mapped[date] = mapped_column(Date, primary_key=True)
     metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     loaded_at: Mapped[datetime] = _loaded_at()
+
+
+# --- Alertas (fase 3, entregable 3.2) ----------------------------------------------------
+
+ALERT_KINDS = ("price", "sma_cross", "rsi", "score", "earnings")
+ALERT_SCOPES = ("ticker", "watchlist", "portfolio", "tracked")
+
+
+class AlertRule(Base):
+    """Regla de alerta (PLAN.md 1.15).
+
+    - `scope`: `ticker` (una acción, `instrument_id`), `watchlist` (la lista de interés),
+      `portfolio` (las posiciones abiertas) o `tracked` (ambas).
+    - `params` (JSON) según `kind`: `price` → `direction` (above/below) y `level`;
+      `sma_cross` → `direction` (up/down); `rsi` → `direction` y `threshold`;
+      `score` → `score` (piotroski/altman_zone); `earnings` → `days`.
+    - `base_date`: sesión del cierre con que se capturó el nivel de precio; los splits
+      posteriores lo ajustan, como las transacciones del portafolio.
+    """
+
+    __tablename__ = "alert_rules"
+    __table_args__ = (
+        CheckConstraint(f"kind IN {ALERT_KINDS}", name="kind"),
+        CheckConstraint(f"scope IN {ALERT_SCOPES}", name="scope"),
+        CheckConstraint("(scope = 'ticker') = (instrument_id IS NOT NULL)", name="instrument"),
+        CheckConstraint("kind <> 'price' OR scope = 'ticker'", name="price_ticker"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    scope: Mapped[str] = mapped_column(String(16), nullable=False)
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), index=True
+    )
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    base_date: Mapped[date | None] = mapped_column(Date)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _loaded_at()
+    updated_at: Mapped[datetime] = _loaded_at()
+
+
+class AlertState(Base):
+    """Lo último que vio una regla en cada instrumento: así solo avisa cuando cambia.
+
+    `state` es la condición (sí/no), el valor del score o la fecha del próximo reporte
+    ("" si no hay en la ventana); nulo mientras no se pueda medir. `as_of` es la última
+    sesión revisada: con WSL cerrado varios días, se revisan todas las que faltan.
+    """
+
+    __tablename__ = "alert_states"
+
+    rule_id: Mapped[int] = mapped_column(
+        ForeignKey("alert_rules.id", ondelete="CASCADE"), primary_key=True
+    )
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    as_of: Mapped[date] = mapped_column(Date, nullable=False)
+    state: Mapped[Any] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = _loaded_at()
+
+
+class AlertEvent(Base):
+    """Aviso generado por una regla: la bandeja de la app y lo que se manda por Telegram.
+
+    `date` es la sesión (o el día) en que se cumplió. Al borrar la regla el aviso se
+    conserva con su texto.
+    """
+
+    __tablename__ = "alert_events"
+    __table_args__ = (
+        UniqueConstraint("rule_id", "instrument_id", "date", name="uq_alert_events_rule_day"),
+        Index("ix_alert_events_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    rule_id: Mapped[int | None] = mapped_column(
+        ForeignKey("alert_rules.id", ondelete="SET NULL"), index=True
+    )
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = _loaded_at()
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

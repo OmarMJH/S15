@@ -42,6 +42,7 @@ Abre `.env` con cualquier editor y completa estas variables:
 | `FRED_API_KEY` | Recomendable, gratis ([pedirla](https://fred.stlouisfed.org/docs/api/api_key.html)) | Tasa libre de riesgo para Sharpe, alfa y el CAPM del DCF, y la macro del dashboard | Se usa 0 % en riesgo y 4 % en valoración, con un aviso en pantalla, y el dashboard queda sin macro |
 | `BACKUP_COPY_DIR` | Opcional | Carpeta de Windows (ruta de WSL, ej. `/mnt/c/Users/<usuario>/Documents/S15-DATA`) donde se copia el respaldo semanal | Los respaldos quedan solo dentro de Docker |
 | `FINNHUB_API_KEY` | Recomendable, gratis ([pedirla](https://finnhub.io/register)) | Industria de cada empresa (sector más preciso) y sus pares | El sector sale del código SIC y la pestaña Pares queda vacía |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Opcional | Recibir las alertas en el celular (pasos en [Alertas](#alertas)) | Los avisos quedan solo en la vista Alertas |
 | `ALPACA_*`, `TIINGO_API_KEY` | Todavía no | Respaldo de precios si yfinance falla | Nada cambia por ahora |
 
 `JOBS_TIMEZONE` y `LOG_LEVEL` ya traen el valor correcto. `.env` no se sube a git.
@@ -223,9 +224,40 @@ fecha,tipo,ticker,cantidad,precio,comision,monto,notas
 
 Antes de guardar muestra qué es nuevo, qué ya estaba y qué tiene errores. Si hay errores no guarda nada, y repetir un archivo no duplica operaciones.
 
+### Alertas
+
+En **Alertas** (`/alertas`) defines reglas y recibes un aviso cuando se cumplen. Desde la ficha, «Crear alerta» abre el formulario con el ticker puesto.
+
+| Alerta | Avisa cuando… |
+|--------|---------------|
+| Precio | El cierre cruza un nivel, hacia arriba o hacia abajo. Si después hay un split, el nivel se ajusta solo |
+| Medias | La SMA 50 cruza la SMA 200: cruce dorado (hacia arriba) o de la muerte (hacia abajo) |
+| RSI | El RSI 14 cruza un umbral, ej. arriba de 70 (sobrecompra) o abajo de 30 (sobreventa) |
+| Score | Cambia el F-Score de Piotroski o la zona Z de Altman (segura, gris o peligro) |
+| Resultados | La próxima fecha de reporte cae dentro de los próximos días (7 por omisión). Si la empresa la cambia, avisa de nuevo |
+
+Cada regla revisa un ticker o un grupo: la lista de interés, el portafolio o ambos. Las de grupo siguen solas los tickers que entran y salen. Las de precio son de un solo ticker, y las de score y resultados no aplican a ETFs.
+
+Cómo funcionan:
+
+- **Con el cierre del día.** Se revisan al terminar cada job del worker, con WSL abierto; no hay alertas intradía.
+- **Solo al empezar a cumplirse.** Un RSI que sigue abajo de 30 no vuelve a avisar cada día: avisa de nuevo cuando sale y vuelve a entrar. Al crear una regla, lo que ya se cumple ese día no genera aviso.
+- **Sin perder días.** Si WSL estuvo cerrado, al abrirlo revisa cada sesión que faltó y manda un solo mensaje con todo.
+- Pausar o cambiar una regla la hace empezar de cero. Borrarla conserva sus avisos.
+
+Los avisos quedan en la bandeja de la vista, con un contador de no leídos en el menú. Para recibirlos también en **Telegram**:
+
+1. En Telegram, abre un chat con **@BotFather**, manda `/newbot` y sigue los pasos. Al final te da el token del bot.
+2. Abre un chat con tu bot nuevo y mándale cualquier mensaje.
+3. Abre en el navegador `https://api.telegram.org/bot<token>/getUpdates` (con tu token). En la respuesta, el número en `"chat":{"id": ...}` es tu chat id.
+4. Pon los dos valores en `.env` (`TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`) y reinicia con `make up`.
+5. En Alertas, «Mandar mensaje de prueba» confirma que llega.
+
+Llega un mensaje por revisión con todos los avisos nuevos. Si Telegram falla, el job queda como parcial en Estado de datos y los avisos pendientes se reintentan en las siguientes revisiones durante 3 días. El token nunca se escribe en los logs.
+
 ### Actualización automática
 
-Los tickers de la lista y las posiciones abiertas del portafolio se actualizan solos (horarios de Nueva York):
+Los tickers de la lista, las posiciones abiertas del portafolio y los tickers con alguna alerta activa se actualizan solos (horarios de Nueva York):
 
 | Job | Cuándo | Qué hace |
 |-----|--------|----------|
@@ -233,6 +265,8 @@ Los tickers de la lista y las posiciones abiertas del portafolio se actualizan s
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y el portafolio, de los índices y de los 11 ETFs sectoriales, las 17 series de FRED del dashboard y snapshot de la lista |
 | `analistas_eventos` | Diario, 06:00 | Analistas, calendario, insiders, noticias, precio objetivo, estimados y short interest; industria, pares e institucionales cada 7 días |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
+
+Al terminar `filings`, `precios_macro` y `analistas_eventos` se revisan las alertas.
 
 «Actualizar ahora», en la lista, deja una solicitud que el worker toma en menos de un minuto. El historial de ejecuciones queda en la tabla `job_runs`.
 
