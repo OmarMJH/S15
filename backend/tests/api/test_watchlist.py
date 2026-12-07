@@ -106,10 +106,12 @@ def test_actualizar_ahora_no_duplica_solicitudes(client: TestClient, db_session:
         "filings",
         "precios_macro",
         "analistas_eventos",
+        "cotizaciones",
         "mantenimiento",
     ]
     assert status["jobs"][1]["schedule"] == "días hábiles de NYSE, 18:30 (Nueva York)"
-    assert [j["manual"] for j in status["jobs"]] == [True, True, True, False]
+    assert status["jobs"][3]["schedule"] == "cada 1 h en horario de NYSE"
+    assert [j["manual"] for j in status["jobs"]] == [True, True, True, True, False]
 
     first = client.post("/api/jobs/refresh")
     assert first.status_code == 202

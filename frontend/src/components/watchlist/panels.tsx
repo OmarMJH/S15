@@ -5,13 +5,15 @@ import {
   useCreateTag,
   useDeleteTag,
   useJobs,
+  useQuoteSettings,
   useRequestRefresh,
+  useUpdateQuoteSettings,
   useUpdateWatchlistItem,
 } from '../../api/hooks'
 import { cx } from '../../lib/cx'
-import { formatDateTime } from '../../lib/format'
+import { formatDateTime, formatMarketMoment } from '../../lib/format'
 import { Card } from '../ui'
-import { runSummary } from '../../lib/jobs'
+import { intervalLabel, runSummary } from '../../lib/jobs'
 import { RunStatus, TagChip } from './parts'
 
 // Si la solicitud sigue en cola después de esto, probablemente el worker no está corriendo.
@@ -53,6 +55,50 @@ export function RefreshPanel() {
           </>
         )}
         {refresh.error && <span className="text-down">{refresh.error.message}</span>}
+      </p>
+    </div>
+  )
+}
+
+/** Selector de cada cuánto se cotiza la lista con el mercado abierto. */
+export function QuoteIntervalControl() {
+  const settings = useQuoteSettings()
+  const update = useUpdateQuoteSettings()
+  const data = settings.data
+  if (!data) return null
+  const value = update.isPending ? update.variables : data.interval_minutes
+
+  return (
+    <div className="space-y-1 text-xs text-ink-2">
+      <label htmlFor="quote-interval" className="block">
+        Precios con el mercado abierto
+      </label>
+      <select
+        id="quote-interval"
+        value={String(value)}
+        disabled={update.isPending}
+        onChange={(e) => {
+          update.mutate(Number(e.target.value))
+        }}
+        className="rounded-md border border-line bg-surface px-2 py-1 text-sm text-ink disabled:opacity-50"
+      >
+        {data.options.map((minutes) => (
+          <option key={minutes} value={String(minutes)}>
+            {intervalLabel(minutes)}
+          </option>
+        ))}
+      </select>
+      <p aria-live="polite">
+        {update.error ? (
+          <span className="text-down">{update.error.message}</span>
+        ) : data.interval_minutes === 0 ? (
+          'La lista usa el cierre diario.'
+        ) : (
+          <>
+            {data.market_open ? 'Mercado abierto' : 'Mercado cerrado'}
+            {data.next_slot && ` · próxima: ${formatMarketMoment(data.next_slot)} (Nueva York)`}
+          </>
+        )}
       </p>
     </div>
   )

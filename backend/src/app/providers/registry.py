@@ -30,6 +30,7 @@ from app.providers.schemas import (
     OwnershipIn,
     PriceHistory,
     ProfileIn,
+    QuoteIn,
     QuoteInfoIn,
     RecommendationIn,
     TickerEntry,
@@ -47,6 +48,7 @@ class PriceProvider(NamedProvider, Protocol):
     def get_history(
         self, symbol: str, start: date | None = None, *, instrument_id: int | None = None
     ) -> PriceHistory: ...
+    def get_quote(self, symbol: str) -> QuoteIn: ...
 
 
 class FundamentalsProvider(NamedProvider, Protocol):

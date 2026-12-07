@@ -3,7 +3,7 @@
 Herramienta personal para analizar acciones de EUA (NYSE y NASDAQ) desde el navegador. Junta en una sola ficha el análisis técnico, los estados financieros, los ratios, la valoración y el riesgo de cualquier empresa, vigila una lista de interés que se actualiza sola, sigue tu portafolio y prueba estrategias con datos históricos.
 
 - **Datos gratuitos y públicos:** precios de Yahoo Finance (yfinance), estados financieros de la SEC (XBRL de los 10-K y 10-Q) y tasas de la Reserva Federal (FRED).
-- **Cierre diario:** sin intradía ni tiempo real.
+- **Cierre diario, y la lista durante la sesión:** la ficha y los análisis usan cierres; los precios de la lista de interés se actualizan con el mercado abierto (cada hora por omisión). Sin tiempo real.
 - **Uso personal:** corre en tu computadora con Docker, sin cuentas ni login. Es un apoyo para decidir y no ejecuta operaciones.
 
 ![Ficha de NVIDIA: precio, indicadores clave y señales](docs/img/ficha-resumen.png)
@@ -64,7 +64,7 @@ La primera vez tarda unos minutos porque construye la imagen (compila el fronten
 
 1. **Busca una empresa** en la barra superior, por ticker o por nombre (ej. `NVDA` o `Microsoft`). La primera consulta de un ticker descarga sus precios y sus filings de la SEC y tarda entre 3 y 10 s. Después sale de la base en menos de 1 s.
 2. **Recorre las pestañas** de la ficha: Resumen, Gráfica, Financieros, Ratios, Valoración y Riesgo. Cada métrica tiene un ícono (?) que lleva a su explicación en el Glosario.
-3. **Agrega la empresa a tu lista** con el botón «Agregar a la lista». Lo que esté en la lista se actualiza solo todos los días y aparece en el screener de **Lista**.
+3. **Agrega la empresa a tu lista** con el botón «Agregar a la lista». Lo que esté en la lista se actualiza solo (los precios, cada hora con el mercado abierto; lo demás, cada día) y aparece en el screener de **Lista**.
 4. **Revisa Estado de datos** (`/datos`): ahí ves qué proveedores están configurados, cuándo se actualizó cada dato y si algo falló.
 
 ### Uso diario
@@ -200,6 +200,8 @@ En **Comparar** (`/comparar?t=AAPL,MSFT`) pones hasta 5 tickers lado a lado: las
 
 En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas. En la ficha, el botón «Agregar a la lista» hace lo mismo.
 
+**Precios durante la sesión.** Con el mercado abierto, la lista toma el precio del momento cada hora (10:00, 11:00 … 15:00 y una última a las 16:05, hora de Nueva York). El selector «Precios con el mercado abierto» lo cambia a cada 15 o 30 min, cada 2 horas o solo al cierre, y dice cuándo llega la siguiente. Con ese precio se recalculan el cambio del día, los rendimientos, el técnico, el riesgo y los múltiplos (P/E, market cap, yield…), y el encabezado dice de qué hora son. Es provisional: la ficha, el backtesting y las alertas siguen con cierres, y cuando llega el cierre oficial la lista vuelve a él.
+
 El **screener** de la misma vista filtra la lista por cualquier métrica, señal, sector, zona de Altman o etiqueta. Trae presets (Value, Quality, Growth, Dividendos, Magic Formula, Momentum), filtros guardados, columnas a elegir, exportación a CSV y un mapa por sector (tamaño = market cap, color = rendimiento del periodo).
 
 Los ETF y fondos (VOO, IAU, SLV…) se reconocen con el tipo que reporta el proveedor de precios. Muestran precio, técnico y riesgo, pero no estados financieros, scores ni valoración, aunque presenten 10-K como los fideicomisos de oro o plata.
@@ -242,7 +244,7 @@ Cada regla revisa un ticker o un grupo: la lista de interés, el portafolio o am
 
 Cómo funcionan:
 
-- **Con el cierre del día.** Se revisan al terminar cada job del worker, con WSL abierto; no hay alertas intradía.
+- **Con el cierre del día.** Se revisan al terminar los jobs de precios, filings y analistas, con WSL abierto; no hay alertas intradía (las cotizaciones de la lista no las revisan).
 - **Solo al empezar a cumplirse.** Un RSI que sigue abajo de 30 no vuelve a avisar cada día: avisa de nuevo cuando sale y vuelve a entrar. Al crear una regla, lo que ya se cumple ese día no genera aviso.
 - **Sin perder días.** Si WSL estuvo cerrado, al abrirlo revisa cada sesión que faltó y manda un solo mensaje con todo.
 - Pausar o cambiar una regla la hace empezar de cero. Borrarla conserva sus avisos.
@@ -284,9 +286,10 @@ Los tickers de la lista, las posiciones abiertas del portafolio y los tickers co
 | `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts`. Calcula los fundamentales point-in-time que falten para el backtesting |
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y el portafolio, de los índices y de los 11 ETFs sectoriales, las 17 series de FRED del dashboard y snapshot de la lista |
 | `analistas_eventos` | Diario, 06:00 | Analistas, calendario, insiders, noticias, precio objetivo, estimados y short interest; industria, pares e institucionales cada 7 días |
-| `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
+| `cotizaciones` | Cada hora con el mercado abierto (elegible en la lista) | Precio del momento de la lista de interés y su snapshot a ese precio. Si el cierre ya se publicó, trae el cierre |
+| `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año, cotizaciones de más de 7 días) y genera el respaldo semanal |
 
-Al terminar `filings`, `precios_macro` y `analistas_eventos` se revisan las alertas.
+Al terminar `filings`, `precios_macro` y `analistas_eventos` se revisan las alertas (las cotizaciones no las disparan).
 
 «Actualizar ahora», en la lista, deja una solicitud que el worker toma en menos de un minuto. El historial de ejecuciones queda en la tabla `job_runs`.
 

@@ -18,11 +18,12 @@ import logging
 import math
 import time
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, Literal, Protocol
 
 import pandas as pd
 
+from app.core.market_calendar import NEW_YORK
 from app.providers.base import (
     CallRecord,
     EmptyData,
@@ -44,6 +45,7 @@ from app.providers.schemas import (
     PriceBar,
     PriceHistory,
     PriceTargetIn,
+    QuoteIn,
     QuoteInfoIn,
     RosterIn,
     ShortInterestIn,
@@ -96,6 +98,55 @@ def _num(value: Any) -> float | None:
         return None
     number = float(value)
     return None if math.isnan(number) else number
+
+
+def _moment(value: Any) -> datetime | None:
+    """Hora de Yahoo (segundos Unix o un Timestamp con zona, según la versión) → UTC."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        if isinstance(value, int | float):
+            ts = pd.Timestamp(int(value), unit="s", tz="UTC")
+        else:
+            ts = pd.Timestamp(value)
+            ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+        moment: datetime = ts.to_pydatetime().astimezone(UTC)
+    except (TypeError, ValueError, OverflowError):  # incluye NaT
+        return None
+    return moment
+
+
+def parse_quote(symbol: str, frame: pd.DataFrame, meta: dict[str, Any]) -> QuoteIn | None:
+    """Cotización con el metadato de `history(period="1d")` y su barra del día.
+
+    El precio y la hora salen del metadato (`regularMarketPrice`, `regularMarketTime`); la
+    apertura, el máximo, el mínimo y el volumen, de la barra, si es de la misma sesión.
+    """
+    quote_at = _moment(meta.get("regularMarketTime"))
+    if quote_at is None:
+        return None
+    row: dict[str, Any] = {}
+    if not frame.empty:
+        index = pd.DatetimeIndex(frame.index)
+        last = index[-1]
+        same_day = last.tz_convert(NEW_YORK).date() if last.tzinfo else last.date()
+        if same_day == quote_at.astimezone(NEW_YORK).date():
+            row = {str(k): v for k, v in frame.iloc[-1].items()}
+    try:
+        price = _num(meta.get("regularMarketPrice")) or _num(row.get("Close"))
+        volume = _num(row.get("Volume"))
+        values = {k: _num(row.get(k.capitalize())) for k in ("open", "high", "low")}
+    except (TypeError, ValueError):
+        return None
+    if price is None or price <= 0:
+        return None
+    return QuoteIn(
+        symbol=symbol,
+        price=price,
+        quote_at=quote_at,
+        volume=int(volume) if volume is not None else None,
+        **values,
+    )
 
 
 # --- Analistas, propiedad y short interest (entregable 2.6) --------------------------------
@@ -467,11 +518,55 @@ class YFinanceProvider(_AnalysisMixin):
         self._record(started, 200, None)
         return frame, _metadata(ticker)
 
-    def _record(self, started: float, status: int | None, error: str | None) -> None:
+    def get_quote(self, symbol: str) -> QuoteIn:
+        """Precio de la sesión en curso: una consulta ligera (`period="1d"`).
+
+        No se guarda la respuesta cruda: la cotización misma queda en `intraday_quotes` y se
+        reemplaza en cada consulta; el cierre oficial llega con `get_history`.
+        """
+        retrying = make_retrying(
+            max_attempts=self.max_attempts,
+            backoff_base=self.backoff_base,
+            max_wait=60.0,
+            sleep=self.sleep,
+        )
+        return retrying(self._download_quote, symbol)
+
+    def _download_quote(self, symbol: str) -> QuoteIn:
+        self.limiter.acquire()
+        started = time.perf_counter()
+        try:
+            ticker = self.ticker_factory(symbol)
+            frame = ticker.history(period="1d", interval="1d", auto_adjust=False, actions=False)
+            meta = getattr(ticker, "history_metadata", None)
+            getter = getattr(meta, "get", None)
+            info = (
+                {k: getter(k) for k in ("regularMarketPrice", "regularMarketTime")}
+                if callable(getter)
+                else {}
+            )
+        except Exception as exc:
+            error: ProviderError = (
+                RateLimited(self.name, "límite de peticiones")
+                if _is_rate_limit(exc)
+                else ProviderUnavailable(self.name, f"{type(exc).__name__}: {exc}")
+            )
+            self._record(started, None, str(error), endpoint="quote")
+            raise error from exc
+        quote = parse_quote(symbol, frame if frame is not None else pd.DataFrame(), info)
+        if quote is None:
+            self._record(started, 200, "respuesta sin precio", endpoint="quote")
+            raise EmptyData(self.name, f"sin cotización para {symbol}")
+        self._record(started, 200, None, endpoint="quote")
+        return quote
+
+    def _record(
+        self, started: float, status: int | None, error: str | None, *, endpoint: str = "history"
+    ) -> None:
         self.recorder.api_call(
             CallRecord(
                 provider=self.name,
-                endpoint="history",
+                endpoint=endpoint,
                 status=status,
                 latency_ms=round((time.perf_counter() - started) * 1000),
                 error=error,

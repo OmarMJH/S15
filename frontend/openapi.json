@@ -2567,6 +2567,66 @@
           }
         }
       }
+    },
+    "/api/jobs/quotes": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Cada cuánto se cotiza la lista con el mercado abierto",
+        "operationId": "quote_settings_api_jobs_quotes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteSettingsOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Cambia el intervalo; el worker lo aplica en su siguiente ciclo (< 1 min)",
+        "operationId": "update_quote_settings_api_jobs_quotes_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9474,6 +9534,67 @@
         ],
         "title": "QuoteOut"
       },
+      "QuoteSettingsIn": {
+        "properties": {
+          "interval_minutes": {
+            "type": "integer",
+            "title": "Interval Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interval_minutes"
+        ],
+        "title": "QuoteSettingsIn"
+      },
+      "QuoteSettingsOut": {
+        "properties": {
+          "interval_minutes": {
+            "type": "integer",
+            "title": "Interval Minutes",
+            "description": "Minutos entre cotizaciones de la lista con el mercado abierto; 0 = solo cierre"
+          },
+          "options": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Options",
+            "description": "Intervalos disponibles (0 = solo el cierre diario)"
+          },
+          "default_minutes": {
+            "type": "integer",
+            "title": "Default Minutes"
+          },
+          "market_open": {
+            "type": "boolean",
+            "title": "Market Open",
+            "description": "La sesión regular de NYSE está en curso"
+          },
+          "next_slot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Slot",
+            "description": "Próxima cotización programada (null si está desactivado)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interval_minutes",
+          "options",
+          "default_minutes",
+          "market_open",
+          "next_slot"
+        ],
+        "title": "QuoteSettingsOut"
+      },
       "Range52wOut": {
         "properties": {
           "high": {
@@ -12340,6 +12461,19 @@
             ],
             "title": "As Of",
             "description": "Fecha del precio del snapshot; null si aún no hay"
+          },
+          "quote_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote At",
+            "description": "Hora de la cotización intradía usada como precio; null si es el cierre"
           },
           "altman_zone": {
             "anyOf": [

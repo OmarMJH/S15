@@ -847,6 +847,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cada cuánto se cotiza la lista con el mercado abierto */
+        get: operations["quote_settings_api_jobs_quotes_get"];
+        /** Cambia el intervalo; el worker lo aplica en su siguiente ciclo (< 1 min) */
+        put: operations["update_quote_settings_api_jobs_quotes_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3146,6 +3164,36 @@ export interface components {
             /** Spark */
             spark: number[];
         };
+        /** QuoteSettingsIn */
+        QuoteSettingsIn: {
+            /** Interval Minutes */
+            interval_minutes: number;
+        };
+        /** QuoteSettingsOut */
+        QuoteSettingsOut: {
+            /**
+             * Interval Minutes
+             * @description Minutos entre cotizaciones de la lista con el mercado abierto; 0 = solo cierre
+             */
+            interval_minutes: number;
+            /**
+             * Options
+             * @description Intervalos disponibles (0 = solo el cierre diario)
+             */
+            options: number[];
+            /** Default Minutes */
+            default_minutes: number;
+            /**
+             * Market Open
+             * @description La sesión regular de NYSE está en curso
+             */
+            market_open: boolean;
+            /**
+             * Next Slot
+             * @description Próxima cotización programada (null si está desactivado)
+             */
+            next_slot: string | null;
+        };
         /** Range52wOut */
         Range52wOut: {
             /** High */
@@ -4094,6 +4142,11 @@ export interface components {
              * @description Fecha del precio del snapshot; null si aún no hay
              */
             as_of: string | null;
+            /**
+             * Quote At
+             * @description Hora de la cotización intradía usada como precio; null si es el cierre
+             */
+            quote_at?: string | null;
             /**
              * Altman Zone
              * @description Zona de la Z de Altman actual
@@ -5996,6 +6049,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshRequestOut"];
+                };
+            };
+        };
+    };
+    quote_settings_api_jobs_quotes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteSettingsOut"];
+                };
+            };
+        };
+    };
+    update_quote_settings_api_jobs_quotes_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

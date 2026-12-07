@@ -71,11 +71,16 @@ class Job:
     run: JobFunc
     label: str = ""
     manual: bool = True  # lo incluye "Actualizar ahora"
+    # Horario que depende de una preferencia guardada en la base (se lee en cada ciclo).
+    schedule_from: Callable[[Session], Schedule] | None = None
+
+    def schedule_for(self, session: Session) -> Schedule:
+        return self.schedule if self.schedule_from is None else self.schedule_from(session)
 
 
 def pending_slot(session: Session, job: Job, now: datetime) -> datetime | None:
     """Horario que falta correr, o `None` si el job está al día o debe esperar."""
-    slot = job.schedule.last_slot(now)
+    slot = job.schedule_for(session).last_slot(now)
     if slot is None:
         return None
     attempts = session.scalars(

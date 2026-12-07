@@ -121,6 +121,36 @@ const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, {
   minute: '2-digit',
 })
 
+const marketTimeFormat = new Intl.DateTimeFormat(LOCALE, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'America/New_York',
+})
+const marketDayFormat = new Intl.DateTimeFormat(LOCALE, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'America/New_York',
+})
+
+/** Hora del mercado (Nueva York): "2026-12-07T16:00:00Z" → "11:00". */
+export function formatMarketTime(iso: string | null | undefined): string {
+  if (!iso) return EMPTY
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? EMPTY : marketTimeFormat.format(date)
+}
+
+/** Día y hora del mercado: "lunes 7 de dic, 11:00"; solo la hora si es el mismo día que `now`. */
+export function formatMarketMoment(iso: string | null | undefined, now: Date = new Date()): string {
+  if (!iso) return EMPTY
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return EMPTY
+  const day = marketDayFormat.format(date).replace(/\./g, '')
+  const time = marketTimeFormat.format(date)
+  return day === marketDayFormat.format(now).replace(/\./g, '') ? time : `${day}, ${time}`
+}
+
 /** "2026-11-20" → "20 nov 2026". */
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return EMPTY

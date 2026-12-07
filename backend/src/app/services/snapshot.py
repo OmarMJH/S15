@@ -4,6 +4,10 @@ Cada día se guarda una "foto" con el último valor de cada métrica y señal de
 lista. Alimenta la lista, el screener y el dashboard. Se arma solo con datos ya guardados (no
 llama a proveedores), así que se puede recalcular cuantas veces haga falta: después del job de
 precios, después del de filings, al agregar un ticker y al pulsar "Actualizar ahora".
+
+Con el mercado abierto, el job de cotizaciones arma la misma foto con la cotización como barra
+provisional del día (`LiveQuote`) y la guarda aparte, en `intraday_quotes` (ver
+`services.quotes`): `metrics_snapshot` solo tiene fotos de cierre.
 """
 
 import math
@@ -213,6 +217,42 @@ def price_values(
     return values, flags
 
 
+@dataclass(frozen=True)
+class LiveQuote:
+    """Cotización de la sesión en curso; entra a la foto como barra provisional de `day`."""
+
+    day: date
+    quote_at: datetime
+    price: float
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    volume: int | None = None
+
+
+def with_quote(prices: pd.DataFrame, quote: LiveQuote) -> pd.DataFrame:
+    """Precios diarios más la barra provisional del día, si es posterior al último cierre.
+
+    Sin dividendos ni splits posteriores, el cierre ajustado de hoy es el precio mismo.
+    """
+    day = pd.Timestamp(quote.day)
+    if not prices.empty and day <= prices.index[-1]:
+        return prices
+    price = quote.price
+    bar = pd.DataFrame(
+        {
+            "open": [quote.open or price],
+            "high": [max(quote.high or price, price)],
+            "low": [min(quote.low or price, price)],
+            "close": [price],
+            "adj_close": [price],
+            "volume": [float(quote.volume) if quote.volume is not None else float("nan")],
+        },
+        index=pd.DatetimeIndex([day], name="date"),
+    )
+    return bar if prices.empty else pd.concat([prices, bar])
+
+
 def _spark(prices: pd.DataFrame) -> list[float]:
     """Cierres semanales del último año (para la miniatura de la tabla)."""
     close = prices["close"]
@@ -354,10 +394,16 @@ def merge_values(
 
 
 def compute_snapshot(
-    session: Session, inst: Instrument, ctx: SnapshotContext
+    session: Session, inst: Instrument, ctx: SnapshotContext, quote: LiveQuote | None = None
 ) -> dict[str, Any] | None:
-    """Foto del ticker con los datos guardados; `None` si todavía no tiene precios."""
+    """Foto del ticker con los datos guardados; `None` si todavía no tiene precios.
+
+    Con `quote`, la cotización entra como barra provisional del día: precio, cambio,
+    rendimientos, técnico, riesgo y los múltiplos de valoración se calculan a ese precio.
+    """
     prices = load_prices(session, inst.id)
+    if quote is not None:
+        prices = with_quote(prices, quote)
     if prices.empty:
         return None
     last_ts = prices.index[-1]
@@ -383,9 +429,11 @@ def compute_snapshot(
     ratios.update(news_metrics(session, inst, ctx.today or market_day(datetime.now(UTC))))
     merged, na = merge_values(values, ratios)
 
+    live = quote is not None and pd.Timestamp(quote.day) == last_ts
     return {
         "version": SNAPSHOT_VERSION,
         "as_of": last_ts.date().isoformat(),
+        "quote_at": quote.quote_at.isoformat() if quote is not None and live else None,
         "sector": sector_for(profile.industry, profile.sic) if profile else None,
         "industry": (industry_label(profile.industry) or profile.sic_description)
         if profile

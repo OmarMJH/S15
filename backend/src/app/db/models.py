@@ -833,3 +833,45 @@ class FundamentalsPit(Base):
     period_end: Mapped[date | None] = mapped_column(Date)
     state: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     loaded_at: Mapped[datetime] = _loaded_at()
+
+
+# --- Cotizaciones intradía de la lista ----------------------------------------------------
+
+
+class AppSetting(Base):
+    """Preferencias de la app que cambia el usuario y lee el worker (una fila por llave).
+
+    `quote_interval_minutes`: cada cuánto se piden las cotizaciones de la lista en horario de
+    mercado (0 = solo el cierre).
+    """
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = _loaded_at()
+
+
+class IntradayQuote(Base):
+    """Última cotización de cada ticker de la lista durante la sesión.
+
+    Es provisional: el cierre oficial entra a `prices_daily` con el job de precios y desde ese
+    momento manda. `snapshot` es la foto de la lista recalculada con esta cotización como
+    barra del día (mismo formato que `metrics_snapshot.metrics`).
+    """
+
+    __tablename__ = "intraday_quotes"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    session_date: Mapped[date] = mapped_column(Date, nullable=False)
+    quote_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    price: Mapped[float] = mapped_column(Double, nullable=False)
+    open: Mapped[float | None] = mapped_column(Double)
+    high: Mapped[float | None] = mapped_column(Double)
+    low: Mapped[float | None] = mapped_column(Double)
+    volume: Mapped[int | None] = mapped_column(BigInteger)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    loaded_at: Mapped[datetime] = _loaded_at()

@@ -1,8 +1,8 @@
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
-from app.worker.schedule import Daily, TradingDays, Weekly
+from app.worker.schedule import Daily, Disabled, DuringSession, TradingDays, Weekly
 
 SCHEDULE = TradingDays(time(18, 30))
 
@@ -76,3 +76,71 @@ def test_semanal(now: datetime, expected: datetime) -> None:
 def test_descripciones() -> None:
     assert DAILY.describe() == "diario, 07:00 (Nueva York)"
     assert SUNDAY.describe() == "cada domingo, 03:00 (Nueva York)"
+
+
+# --- Cotizaciones con el mercado abierto ---------------------------------------------------
+
+HOURLY = DuringSession(60)
+
+
+def _et(day: int, hour: int, minute: int = 0) -> datetime:
+    """Hora de Nueva York en marzo de 2025, antes del horario de verano (EST = UTC-5)."""
+    return datetime(2025, 3, day, hour, minute, tzinfo=UTC) + timedelta(hours=5)
+
+
+def test_cada_hora_en_punto_y_al_cierre() -> None:
+    from app.core.market_calendar import sessions
+
+    (tuesday,) = sessions(date(2025, 3, 4), date(2025, 3, 4))
+    assert [f"{s:%H:%M}" for s in HOURLY.slots(tuesday)] == [
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00",
+        "15:00",
+        "16:05",
+    ]
+    quarter = [f"{s:%H:%M}" for s in DuringSession(15).slots(tuesday)]
+    assert quarter[:3] == ["09:45", "10:00", "10:15"]
+    assert quarter[-2:] == ["15:45", "16:05"]
+    # Cierre anticipado (viernes después de Acción de Gracias, 13:00).
+    (black_friday,) = sessions(date(2025, 11, 28), date(2025, 11, 28))
+    assert [f"{s:%H:%M}" for s in DuringSession(120).slots(black_friday)] == [
+        "10:00",
+        "12:00",
+        "13:05",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        # Martes 11:30 ET: el de las 11:00; justo a las 11:00, ese mismo.
+        (_et(4, 11, 30), _et(4, 11)),
+        (_et(4, 11), _et(4, 11)),
+        # Antes de la primera del día (9:59): la del cierre del lunes.
+        (_et(4, 9, 59), _et(3, 16, 5)),
+        # En la noche, la del cierre del mismo día; el sábado, la del viernes.
+        (_et(4, 20), _et(4, 16, 5)),
+        (_et(8, 12), _et(7, 16, 5)),
+    ],
+)
+def test_ultima_cotizacion_programada(now: datetime, expected: datetime) -> None:
+    assert HOURLY.last_slot(now) == expected
+
+
+def test_siguiente_cotizacion_y_descripcion() -> None:
+    assert HOURLY.next_slot(_et(4, 11, 30)) == _et(4, 12)
+    assert HOURLY.next_slot(_et(4, 16, 5)) == _et(5, 10)
+    # Viernes en la noche: el lunes a las 10:00, ya en horario de verano (EDT = UTC-4).
+    assert HOURLY.next_slot(_et(7, 18)) == datetime(2025, 3, 10, 14, 0, tzinfo=UTC)
+    assert HOURLY.describe() == "cada 1 h en horario de NYSE"
+    assert DuringSession(15).describe() == "cada 15 min en horario de NYSE"
+    assert DuringSession(120).describe() == "cada 2 h en horario de NYSE"
+
+
+def test_desactivado_nunca_queda_pendiente() -> None:
+    off = Disabled("solo manual")
+    assert off.last_slot(_et(4, 11)) is None
+    assert off.describe() == "solo manual"

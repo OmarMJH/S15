@@ -590,6 +590,10 @@ class WatchlistItemOut(BaseModel):
     added_at: datetime
     tags: list[int]
     as_of: date | None = Field(description="Fecha del precio del snapshot; null si aún no hay")
+    quote_at: datetime | None = Field(
+        default=None,
+        description="Hora de la cotización intradía usada como precio; null si es el cierre",
+    )
     altman_zone: Literal["segura", "gris", "peligro"] | None = Field(
         default=None, description="Zona de la Z de Altman actual"
     )
@@ -729,6 +733,22 @@ class JobScheduleOut(BaseModel):
 class JobsOut(BaseModel):
     request: RefreshRequestOut | None = Field(description="Última solicitud manual")
     jobs: list[JobScheduleOut]
+
+
+class QuoteSettingsOut(BaseModel):
+    interval_minutes: int = Field(
+        description="Minutos entre cotizaciones de la lista con el mercado abierto; 0 = solo cierre"
+    )
+    options: list[int] = Field(description="Intervalos disponibles (0 = solo el cierre diario)")
+    default_minutes: int
+    market_open: bool = Field(description="La sesión regular de NYSE está en curso")
+    next_slot: datetime | None = Field(
+        description="Próxima cotización programada (null si está desactivado)"
+    )
+
+
+class QuoteSettingsIn(BaseModel):
+    interval_minutes: int
 
 
 # --- Glosario ----------------------------------------------------------------------------

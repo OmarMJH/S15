@@ -1,7 +1,7 @@
 # Plan de desarrollo — Plataforma de análisis de acciones
 
 > Documento vivo: se amplía sección por sección.
-> Última actualización: 2026-12-03
+> Última actualización: 2026-12-07
 
 ## Índice
 
@@ -22,7 +22,7 @@
 - **Objetivo:** herramienta para analizar acciones que combine análisis técnico, fundamental, valoración, riesgo y sentimiento.
 - **Mercado:** acciones de EUA (NYSE / NASDAQ). Otros mercados, como la BMV, quedan fuera de alcance por ahora.
 - **Datos:** fuentes públicas o con plan gratuito en la primera etapa (ver Anexo A).
-- **Frecuencia:** datos de cierre diario (EOD). Sin intradía ni tiempo real.
+- **Frecuencia:** datos de cierre diario (EOD). La lista de interés, además, toma el precio del momento durante la sesión (cada hora por omisión; ver M1 en 4.5.2). Sin tiempo real ni streaming.
 - **Idioma de la interfaz:** español.
 - **Fuera de alcance:** métricas propias para bancos, aseguradoras y REITs; fundamentales de emisores extranjeros que reportan 20-F (IFRS); exportación de reportes a PDF o Excel.
 - **Uso:** apoyo a la toma de decisiones. La herramienta no ejecuta operaciones.
@@ -363,7 +363,7 @@ Supuestos:
 - El usuario agrega o quita tickers desde la ficha de empresa o desde la propia lista.
 - **Tamaño esperado:** decenas de tickers (referencia: hasta ~100). El límite real se valida en la sección 3 contra los límites de las APIs.
 - **Opcional:** etiquetas o grupos dentro de la lista (ej. "dividendos", "tecnología", "en vigilancia").
-- **Actualización:** los tickers de la lista se actualizan solos cada día (precios, señales y métricas; fundamentales cuando hay un filing nuevo). Lo que está fuera de la lista se consulta bajo demanda.
+- **Actualización:** los tickers de la lista se actualizan solos cada día (precios, señales y métricas; fundamentales cuando hay un filing nuevo). Con el mercado abierto, su precio y las métricas que dependen de él se recalculan con la cotización del momento cada hora, o al intervalo que se elija (M1, 4.5.2). Lo que está fuera de la lista se consulta bajo demanda.
 
 #### Screener (sobre la lista de interés)
 
@@ -442,7 +442,7 @@ Mercado (calculado con precios):
 
 | ID | Dataset | Contenido | Granularidad | Historia | Actualización | Fuente principal | Respaldo | Módulos |
 |----|---------|-----------|--------------|----------|---------------|------------------|----------|---------|
-| D1 | Precios | OHLCV + cierre ajustado | Diario | 10+ años (mín. 2) | Diaria, al cierre | yfinance | Alpaca / Tiingo | A B E G H I L |
+| D1 | Precios | OHLCV + cierre ajustado; cotización del momento de la lista (M1, 4.5.2) | Diario; intradía solo la última cotización | 10+ años (mín. 2) | Diaria, al cierre; la lista, cada hora con el mercado abierto | yfinance | Alpaca / Tiingo | A B E G H I L |
 | D2 | Dividendos y splits | Fecha ex, monto, factor | Evento | Completa | Diaria | yfinance | Tiingo / Massive | B C E K |
 | D3 | Benchmarks y sectores | SPY, QQQ, DIA, IWM, 11 ETFs SPDR | Diario | 10+ años | Diaria | Igual que D1 | — | B E H L |
 | D4 | Estados financieros | Resultados, balance, flujo (XBRL us-gaap) + fecha de publicación | Trimestral y anual | 10+ años | Al publicarse 10-Q/10-K | SEC EDGAR `companyfacts` (API + bulk) | FMP | C D F G I |
@@ -530,7 +530,7 @@ El detalle por entregable, con dependencias y criterios de terminado, está en l
 | Universo del screener | Solo la lista de interés (ver 1.11) |
 | Usuarios | Un solo usuario |
 | Plan de pago para estimados | Opción abierta; el diseño debe soportarlo (ver sección 0) |
-| Frecuencia de datos | Cierre diario (EOD) |
+| Frecuencia de datos | Cierre diario (EOD). Desde 2026-12-07, la lista de interés también se cotiza durante la sesión (M1, 4.5.2) |
 | Métricas para bancos y REITs | No se agregan; los ratios que no aplican se muestran como N/A |
 | Exportar la ficha a PDF o Excel | No |
 | Idioma de la interfaz | Español |
@@ -546,7 +546,7 @@ Sin preguntas abiertas en esta sección.
 - **Un solo usuario:** basta con correr la app de forma local o privada, sin gestión de cuentas.
 - **Proveedores intercambiables:** se debe poder sumar uno de pago sin rediseño.
 - **Actualización:** un job diario actualiza solo la lista de interés y las posiciones abiertas del portafolio; el resto de los tickers se consulta bajo demanda con caché.
-- **Datos de cierre diario:** no hacen falta streaming, websockets ni colas de mensajes.
+- **Datos de cierre diario** (más una cotización periódica de la lista, 4.5.2): no hacen falta streaming, websockets ni colas de mensajes.
 - **Volumen pequeño:** ~100 tickers × 20 años de precios diarios ≈ 500 mil filas, más algunos millones de hechos XBRL. Cabe de sobra en una sola base de datos, sin infraestructura distribuida.
 
 ### 2.2 Stack propuesto
@@ -611,6 +611,7 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
 | Filings | Diario | Revisa en SEC `submissions` si hay 10-Q/10-K nuevos de la lista. Si los hay, descarga `companyfacts` y recalcula fundamentales, ratios y scores. Calcula los estados point-in-time que falten (3.3). |
 | Analistas y eventos | Diario | Recomendaciones, sorpresas, calendario, insiders y noticias (Finnhub); califica el tono de los titulares nuevos (3.4). |
 | Perfiles y pares | Semanal | Perfil, industria y pares. |
+| Cotizaciones de la lista | Cada hora con el mercado abierto (15 min, 30 min, 2 h o apagado, a elegir en la lista) | Precio del momento de la lista de interés y su snapshot a ese precio, aparte del de cierre (M1, 4.5.2). |
 | Mantenimiento | Semanal | Limpieza de caché vencida y respaldo de la base (`pg_dump`). |
 
 - **Recuperación sin repeticiones:** como WSL se abre a mano (6.3), lo normal es que al arrancar haya horarios que pasaron con todo apagado. Cada minuto, el worker calcula el último horario de cada job y lo compara con `job_runs`:
@@ -783,6 +784,7 @@ Sin preguntas abiertas en esta sección.
 |-------|-------|----------------------|------|
 | `prices_daily` | `instrument_id` + `date` | `open`, `high`, `low`, `close` (ajustado por splits), `adj_close` (splits + dividendos), `volume`, `source` | MVP |
 | `corporate_actions` | `instrument_id` + `date` + `type` | `type` (dividendo / split), `value`, `source` | MVP |
+| `intraday_quotes` | `instrument_id` | `session_date`, `quote_at`, `price`, `open`, `high`, `low`, `volume` (del día), `source`, `snapshot` (JSON: el de la lista con la cotización como barra provisional) | 2026-12-07 (M1, 4.5.2) |
 
 #### Fundamentales
 
@@ -845,6 +847,7 @@ Todas llevan además `source` y `loaded_at`. Cambios al construirlo (2.6): `news
 | `data_issues` | `id` | `instrument_id`, `dataset`, `check`, `details`, `detected_at`, `resolved` | MVP |
 | `job_runs` | `id` | `job`, `scheduled_for` (horario que cubre), `started_at`, `finished_at`, `status` (`running`, `success`, `partial`, `error`, `interrupted`), `stats` (JSON), `error`, `request_id` (solicitud manual que la originó) | MVP (2026-11-25) |
 | `job_requests` | `id` | `job`, `params`, `requested_at`, `picked_at`, `done_at` | Fase 2 (hecho, 2.1) |
+| `app_settings` | `key` | `value` (JSON), `updated_at`. Hoy solo `quote_interval_minutes` | 2026-12-07 (M1, 4.5.2) |
 
 #### Retención y tamaño
 
@@ -854,6 +857,7 @@ Todas llevan además `source` y `loaded_at`. Cambios al construirlo (2.6): `news
 | `api_calls` | 90 días |
 | `news` | 90 días |
 | `metrics_snapshot` | 1 año (permite alertas por cambio de señal) |
+| `intraday_quotes` | 7 días (la del día deja de usarse al llegar el cierre) |
 | Todo lo demás | Sin borrar |
 
 Tamaño esperado: del orden de 1 GB o menos con ~100 tickers en la lista y algunos cientos consultados. El mayor volumen son `xbrl_facts` y `raw_responses`.
@@ -875,6 +879,7 @@ La misma secuencia corre en el job diario (lista de interés) y en la consulta b
 
 - **Carga inicial:** historial completo disponible (ideal 20 años), en una llamada por ticker.
 - **Actualización diaria:** últimos 10 días hábiles, para cubrir feriados y correcciones del proveedor.
+- **Solo sesiones cerradas:** con el mercado abierto, Yahoo incluye la barra del día con el precio del momento. Se descarta (no se guardan barras posteriores a la última sesión cerrada y publicada): si se guardara, el job de la tarde la daría por el cierre (corregido el 2026-12-07, 4.5.2).
 - **Split o dividendo nuevo:** si aparece uno en esa ventana, se vuelve a descargar el historial completo del ticker, porque el proveedor reajusta toda la serie hacia atrás.
 - **Benchmarks** (SPY, QQQ, DIA, IWM y los 11 ETFs sectoriales): se actualizan siempre, estén o no en la lista.
 - **Días esperados:** el calendario de NYSE (`pandas_market_calendars`) define qué días deben existir.
@@ -951,7 +956,7 @@ diluted_shares:
 
 | Dataset | Lista de interés | Fuera de la lista (bajo demanda) |
 |---------|------------------|----------------------------------|
-| Precios | Job diario | Se refresca si el último dato es anterior al último cierre hábil |
+| Precios | Job diario; con el mercado abierto, cotización cada hora (o el intervalo elegido) | Se refresca si el último dato es anterior al último cierre hábil |
 | Fundamentales | El job diario revisa `submissions` | Al consultar, si la última revisión tiene más de 24 h, se revisa `submissions`; `companyfacts` solo se descarga si hay filing nuevo |
 | Perfil y pares | Semanal | 30 días |
 | Analistas, precio objetivo, estimados | Diario | 24 h |
@@ -970,6 +975,8 @@ diluted_shares:
 | FRED | ~20 series | 120/min | 60/min | Segundos |
 
 Total: unos 10–15 minutos por día. La primera consulta de un ticker nuevo usa ~6–10 llamadas y tarda entre 5 y 15 segundos.
+
+Cotizaciones de la lista (M1, 4.5.2): una llamada a yfinance por ticker y horario. Cada hora son 7 horarios por sesión: con 100 tickers, 700 llamadas al día y ~2.5 min por corrida al ritmo de 1 cada 1.5 s. Cada 15 min son 26 horarios (2,600 llamadas al día). Medido con la lista real: 12 tickers en 17 s.
 
 ### 3.9 Decisiones de la sección 3
 
@@ -1227,6 +1234,23 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **Textos de la app:** «mientras la app está encendida» en lugar de «con WSL abierto», que valen para los dos casos.
 - **Proveedor de pago: no se contrata por ahora.** Con la base real: en la bitácora (23-nov a 7-dic), 267 llamadas a yfinance y 189 a Finnhub, sin un solo error (los 88 errores de la SEC fueron de red, con WSL sin conexión). Las 8 acciones de la lista tienen precio objetivo, estimados, propiedad y short interest. Los únicos huecos son fundamentales: ASML reporta 20-F (estados IFRS) y ANT todavía no presenta un 10-Q o 10-K con XBRL (se llenará sola con el primero). FMP Starter (~US$29/mes) cubriría a ASML, pero eso exige integrar estados IFRS a la normalización y al point-in-time: un entregable L, no S.
 - **Sin adaptador a ciegas.** FMP no tiene key de prueba (responde 401) y la definición de terminado pide revisar con datos reales, así que no se escribe un adaptador que no se puede validar. Se reconsidera si: (1) yfinance falla varios días seguidos en Estado de datos; entonces conviene primero un respaldo gratuito de precios (Tiingo, con key gratis, da precios diarios con dividendos y splits), o (2) se quieren fundamentales de emisores 20-F; entonces, FMP. Agregarlo sigue siendo lo que dice 2.4: adaptador en `providers/`, su fábrica en `registry.py`, su lugar en `config/providers.yaml`, su key en `.env` y su cobertura en `scripts/provider_coverage.py`.
+
+### 4.5.2 Después de la fase 3
+
+Mejoras pedidas después de cerrar la fase 3 (la fase 3 queda como estaba).
+
+| # | Entregable | Estado | Notas |
+|---|-----------|--------|-------|
+| M1 | Cotizaciones de la lista durante la sesión, con intervalo elegible | Hecho (2026-12-07) | Job `cotizaciones`: con el mercado abierto pide el precio del momento de cada ticker de la lista (yfinance, `history(period="1d")`: precio y hora de la última operación, más apertura, máximo, mínimo y volumen del día) y recalcula su snapshot con esa cotización como barra provisional del día. Horarios en punto (cada hora: 10:00 … 15:00) y uno al cierre + 5 min; respeta feriados y cierres anticipados. En la lista, el selector «Precios con el mercado abierto» (cada 15 min, 30 min, 1 h —por omisión—, 2 h o solo al cierre) se guarda en `app_settings` y el worker lo aplica en su siguiente ciclo; dice si el mercado está abierto y cuándo es la siguiente. El encabezado dice de qué hora son los precios, la lista se recarga sola cuando termina un job y el dashboard toma el mismo precio para las que más suben y bajan. Revisado con una copia de la base real (12 tickers): las 12 cotizaciones de las 16:00 tardaron 17 s y el cambio del día coincide con el que da Yahoo (`chartPreviousClose`); a las 16:55, el job trajo el cierre oficial en su lugar y la lista pasó a él. Vista en claro, oscuro y a 390 px. |
+
+**Decisiones de M1:**
+
+- **Capa aparte del cierre.** La cotización y su snapshot viven en `intraday_quotes`, no en `prices_daily` ni en `metrics_snapshot`: la ficha, el backtesting, el portafolio y las alertas siguen con cierres, y las alertas no se revisan con cotizaciones (3.2). La lista usa la foto de la cotización solo si es de una sesión posterior a su último cierre guardado; cuando el job de precios guarda el cierre, vuelve sola a la de cierre.
+- **Todo lo que depende del precio se recalcula:** precio, cambio del día, rendimientos, técnico (RSI, SMA 200, MACD), riesgo y múltiplos (P/E, market cap, yield, Z de Altman). La barra provisional usa el precio como cierre ajustado (no hay dividendos posteriores); la beta usa solo días con dato del benchmark, así que el día en curso no entra.
+- **Después del cierre publicado** (16:30), el job no pide cotización: si falta el cierre de la sesión, lo descarga y recalcula la foto de cierre, adelantando lo del job de las 18:30. Antes de la primera operación del día Yahoo repite el último cierre y el job no cambia nada.
+- **Intervalos:** 15 min como mínimo para no arriesgar un bloqueo de Yahoo, que dejaría sin precios también al job diario. Algo más frecuente, o en tiempo real, pide otro proveedor de precios.
+- **Solo la lista de interés.** El portafolio y los tickers con alertas siguen con el cierre; se pueden sumar si hace falta.
+- **Bug corregido:** `refresh_prices` guardaba la barra de la sesión en curso que Yahoo trae con el mercado abierto (por ejemplo, al abrir la ficha de un ticker nuevo a media sesión), y el job de la tarde la daba por el cierre. En la base real quedaban 8 barras así, del 1-dic a las 10:07, de pares cargados bajo demanda (TXN 291.41 contra un cierre de 295.00); se corrigen solas la próxima vez que se abre su ficha, porque la carga incremental vuelve a pedir los últimos 15 días.
 
 ### 4.6 Dependencias clave
 

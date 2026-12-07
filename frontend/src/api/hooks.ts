@@ -21,6 +21,7 @@ import {
   type PriceRange,
   type PriceSeries,
   type Ratios,
+  type QuoteSettings,
   type RefreshRequest,
   type SavedScreen,
   type SavedScreenIn,
@@ -317,6 +318,11 @@ export function useDeleteScreen() {
 // --- Jobs --------------------------------------------------------------------------------
 
 /** Estado de los jobs; mientras hay una solicitud en curso se consulta cada 3 s. */
+/** Huella de las últimas ejecuciones terminadas: cambia cuando el worker termina un job. */
+function finishedRuns(jobs: Jobs): string {
+  return jobs.jobs.map((j) => j.last_run?.finished_at ?? '').join('|')
+}
+
 export function useJobs() {
   const client = useQueryClient()
   return useQuery({
@@ -328,12 +334,37 @@ export function useJobs() {
       if (prev?.request && prev.request.state !== 'done' && next.request?.state === 'done') {
         void client.invalidateQueries({ queryKey: ['watchlist'] })
         void client.invalidateQueries({ queryKey: ['alerts'] })
+      } else if (prev && finishedRuns(prev) !== finishedRuns(next)) {
+        // Un job programado (por ejemplo, las cotizaciones de cada hora) trajo precios nuevos.
+        void client.invalidateQueries({ queryKey: ['watchlist'] })
+        void client.invalidateQueries({ queryKey: ['market'] })
       }
       return next
     },
     refetchInterval: (query) => {
       const state = query.state.data?.request?.state
       return state === 'queued' || state === 'running' ? 3_000 : 60_000
+    },
+  })
+}
+
+/** Cada cuánto se cotiza la lista con el mercado abierto (y si el mercado está abierto). */
+export function useQuoteSettings() {
+  return useQuery({
+    queryKey: ['quote-settings'],
+    queryFn: ({ signal }) => getJson<QuoteSettings>('/jobs/quotes', undefined, signal),
+    refetchInterval: 60_000,
+  })
+}
+
+export function useUpdateQuoteSettings() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (minutes: number) =>
+      sendJson<QuoteSettings>('PUT', '/jobs/quotes', { interval_minutes: minutes }),
+    onSuccess: (settings) => {
+      client.setQueryData(['quote-settings'], settings)
+      void client.invalidateQueries({ queryKey: ['jobs'] })
     },
   })
 }

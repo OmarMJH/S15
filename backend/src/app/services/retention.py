@@ -8,6 +8,7 @@
   distingue grupos.
 - `api_calls`: 90 días. `metrics_snapshot`: 1 año. Solicitudes manuales terminadas: 90 días.
 - `news`: 90 días desde su publicación.
+- `intraday_quotes`: 7 días (la del día deja de usarse en cuanto llega el cierre).
 """
 
 from datetime import datetime, timedelta
@@ -16,7 +17,7 @@ from typing import cast
 from sqlalchemy import CursorResult, delete, text
 from sqlalchemy.orm import Session
 
-from app.db.models import ApiCall, JobRequest, MetricsSnapshot, News
+from app.db.models import ApiCall, IntradayQuote, JobRequest, MetricsSnapshot, News
 
 RAW_RETENTION = timedelta(days=30)
 RAW_BATCH = timedelta(hours=1)
@@ -24,6 +25,7 @@ API_CALLS_RETENTION = timedelta(days=90)
 SNAPSHOT_RETENTION = timedelta(days=365)
 REQUESTS_RETENTION = timedelta(days=90)
 NEWS_RETENTION = timedelta(days=90)
+QUOTES_RETENTION = timedelta(days=7)
 
 _DELETE_RAW = text(
     """
@@ -74,6 +76,13 @@ def cleanup(session: Session, now: datetime) -> dict[str, int]:
         ),
         "news": _count(
             session.execute(delete(News).where(News.published_at < now - NEWS_RETENTION))
+        ),
+        "intraday_quotes": _count(
+            session.execute(
+                delete(IntradayQuote).where(
+                    IntradayQuote.session_date < (now - QUOTES_RETENTION).date()
+                )
+            )
         ),
     }
     session.commit()

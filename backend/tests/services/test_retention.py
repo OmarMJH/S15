@@ -6,7 +6,15 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import ApiCall, Instrument, JobRequest, MetricsSnapshot, News, RawResponse
+from app.db.models import (
+    ApiCall,
+    Instrument,
+    IntradayQuote,
+    JobRequest,
+    MetricsSnapshot,
+    News,
+    RawResponse,
+)
 from app.db.upsert import upsert
 from app.services.retention import cleanup
 
@@ -73,6 +81,16 @@ def test_limpieza(db_session: Session) -> None:
                 headline="reciente",
                 source="finnhub",
             ),
+            *(
+                IntradayQuote(
+                    instrument_id=iid,
+                    session_date=(NOW - timedelta(days=days)).date(),
+                    quote_at=NOW - timedelta(days=days),
+                    price=10.0,
+                    source="yfinance",
+                )
+                for iid, days in ((a, 8), (b, 1))
+            ),
         ]
     )
     db_session.commit()
@@ -87,8 +105,10 @@ def test_limpieza(db_session: Session) -> None:
         "metrics_snapshot": 1,
         "job_requests": 1,
         "news": 1,
+        "intraday_quotes": 1,
     }
     assert db_session.scalars(select(News.headline)).all() == ["reciente"]
+    assert db_session.scalars(select(IntradayQuote.instrument_id)).all() == [b]
     kept = set(db_session.scalars(select(RawResponse.id)))
     assert kept == expected
     assert not kept & gone

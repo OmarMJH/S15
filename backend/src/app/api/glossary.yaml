@@ -1309,25 +1309,32 @@ sections:
         term: Lista de interés
         aliases: [watchlist, favoritos, etiquetas]
         summary: >-
-          Los tickers que sigues. Se actualizan solos cada día; lo demás se consulta bajo
-          demanda al abrir la ficha.
+          Los tickers que sigues. Se actualizan solos: los precios, cada hora con el mercado
+          abierto; lo demás, cada día. Lo que no está en la lista se consulta al abrir la ficha.
         details: >-
           Al agregar un ticker se descargan sus datos en ese momento (la primera vez tarda unos
           segundos). Las etiquetas agrupan tickers, por ejemplo "dividendos" o "en vigilancia".
           Los jobs corren mientras la app está encendida (con WSL abierto, o siempre en un
-          servidor): filings de la SEC a diario a las 07:00 y precios en días hábiles a las 18:30
-          (hora de Nueva York). Si estuvo apagada, cada job corre una sola vez al volver.
+          servidor): filings de la SEC a diario a las 07:00, precios de cierre en días hábiles a
+          las 18:30 y, con el mercado abierto, la cotización del momento cada hora (10:00 a 15:00
+          y 16:05, hora de Nueva York). El selector «Precios con el mercado abierto» cambia ese
+          intervalo (15 min a 2 h) o lo apaga. Con la cotización se recalculan el cambio del día,
+          los rendimientos, el técnico, el riesgo y los múltiplos; es provisional y la lista
+          vuelve al cierre oficial cuando llega. Si la app estuvo apagada, cada job corre una sola
+          vez al volver.
 
       - id: snapshot
         term: Foto diaria (snapshot)
         aliases: [snapshot, foto, as of]
         summary: >-
           El último valor de cada métrica y señal de cada ticker de la lista, a la fecha del
-          último cierre.
+          último cierre (o, con el mercado abierto, de la última cotización).
         details: >-
           Se recalcula después de cada job de precios o de filings, al agregar un ticker y con
           «Actualizar ahora». Usa los mismos cálculos de la ficha: múltiplos al último cierre,
-          ratios del último TTM y riesgo del último año. Se guarda un año de fotos.
+          ratios del último TTM y riesgo del último año. Se guarda un año de fotos. Durante la
+          sesión, el job de cotizaciones arma otra foto con el precio del momento como barra
+          provisional del día; esa no se guarda en el historial y deja de usarse con el cierre.
 
       - id: actualizar-ahora
         term: Actualizar ahora

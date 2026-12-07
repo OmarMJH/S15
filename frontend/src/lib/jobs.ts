@@ -13,3 +13,11 @@ export function runSummary(stats: Record<string, number>): string {
     .map(([key, label]) => `${String(stats[key])} ${label}`)
     .join(' · ')
 }
+
+/** Nombre de cada intervalo de cotización (minutos; 0 = solo el cierre). */
+export function intervalLabel(minutes: number): string {
+  if (minutes === 0) return 'Solo al cierre'
+  if (minutes === 60) return 'Cada hora'
+  if (minutes % 60 === 0) return `Cada ${String(minutes / 60)} horas`
+  return `Cada ${String(minutes)} min`
+}

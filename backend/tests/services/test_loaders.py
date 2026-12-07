@@ -81,6 +81,25 @@ def count(session: Session, model: type, instrument_id: int) -> int:
     )
 
 
+def test_no_guarda_la_barra_de_la_sesion_en_curso(db_session: Session) -> None:
+    """Con el mercado abierto Yahoo trae la barra de hoy con el precio del momento: no es un
+    cierre y, si se guardara, el job de la tarde la daría por buena."""
+    inst = instrument(db_session)
+    provider = FakePrices()
+    provider.full = PriceHistory(symbol="TST", bars=bars(date(2024, 1, 1), 10))
+    today = provider.full.bars[-1].date
+
+    result = refresh_prices(
+        db_session, ProviderChain("precios", [provider]), inst, until=today - timedelta(days=1)
+    )
+
+    assert result.bars == 9
+    last = db_session.scalar(
+        select(func.max(PriceDaily.date)).where(PriceDaily.instrument_id == inst.id)
+    )
+    assert last == provider.full.bars[-2].date
+
+
 def test_carga_inicial_completa_y_luego_incremental(db_session: Session) -> None:
     inst = instrument(db_session)
     provider = FakePrices()

@@ -2,7 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { glossary, jobs, prices, screenerMeta, summary, watchlist } from '../test/fixtures'
+import {
+  glossary,
+  jobs,
+  prices,
+  quoteSettings,
+  screenerMeta,
+  summary,
+  watchlist,
+} from '../test/fixtures'
 import { mockFetchJson, renderRoute } from '../test/utils'
 
 vi.mock('../components/charts/PriceChart', () => ({
@@ -18,6 +26,7 @@ const base = {
   '/api/glossary': { body: glossary },
   '/api/screener/meta': { body: screenerMeta },
   '/api/jobs': { body: jobs },
+  '/api/jobs/quotes': { body: quoteSettings },
   '/api/watchlist': { body: watchlist },
   '/api/search': {
     body: { results: [{ ticker: 'KO', name: 'Coca-Cola', exchange: 'NYSE', cik: 21344 }] },
@@ -162,6 +171,48 @@ describe('lista de interés', () => {
       await screen.findByText('En cola: el worker la toma en menos de un minuto.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled()
+  })
+
+  it('con el mercado abierto muestra la hora de la cotización y cambia el intervalo', async () => {
+    const user = userEvent.setup()
+    const live = {
+      ...watchlist,
+      items: [
+        { ...watchlist.items[0], as_of: '2025-03-04', quote_at: '2025-03-04T16:00:30Z' },
+        watchlist.items[1],
+      ],
+    }
+    const fetchMock = mockFetchJson({
+      ...base,
+      '/api/watchlist': { body: live },
+      'PUT /api/jobs/quotes': {
+        respond: (body) => ({
+          ...quoteSettings,
+          interval_minutes: (body as { interval_minutes: number }).interval_minutes,
+        }),
+      },
+    })
+    renderRoute('/lista')
+
+    expect(
+      await screen.findByText(/precios de las .*11:00 \(hora de Nueva York\); 1 ticker al/),
+    ).toBeInTheDocument()
+    const select = await screen.findByLabelText('Precios con el mercado abierto')
+    expect(select).toHaveValue('60')
+    expect(
+      screen.getByText(/Mercado abierto · próxima: .*12:00 \(Nueva York\)/),
+    ).toBeInTheDocument()
+
+    await user.selectOptions(select, 'Cada 15 min')
+
+    await waitFor(() => {
+      expect(calls(fetchMock, 'PUT')).toEqual([
+        { url: '/api/jobs/quotes', body: { interval_minutes: 15 } },
+      ])
+    })
+    await waitFor(() => {
+      expect(select).toHaveValue('15')
+    })
   })
 
   it('sin tickers explica cómo agregarlos', async () => {

@@ -43,10 +43,12 @@ def main() -> None:
     engine = get_engine()
     sessions = get_sessionmaker()
     providers = get_providers()
-    log.info(
-        "worker iniciado",
-        extra={"jobs": {job.name: job.schedule.describe() for job in JOBS}},
-    )
+    try:  # el intervalo de las cotizaciones vive en la base
+        with sessions() as session:
+            schedules = {job.name: job.schedule_for(session).describe() for job in JOBS}
+    except Exception:  # sin base todavía: el ciclo lo reintenta cada minuto
+        schedules = {job.name: job.schedule.describe() for job in JOBS}
+    log.info("worker iniciado", extra={"jobs": schedules})
 
     last_heartbeat: datetime | None = None
     while not stop.is_set():

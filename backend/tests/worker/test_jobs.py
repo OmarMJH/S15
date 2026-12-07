@@ -315,6 +315,7 @@ def test_mantenimiento_no_entra_en_actualizar_ahora() -> None:
         "filings",
         "precios_macro",
         "analistas_eventos",
+        "cotizaciones",
     ]
     assert MAINTENANCE.schedule.describe() == "cada domingo, 03:00 (Nueva York)"
 

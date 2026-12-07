@@ -4,6 +4,9 @@
 - Actualización: últimos ~10 días hábiles (15 naturales), para cubrir feriados y correcciones.
 - Si aparece un split o dividendo nuevo en esa ventana, se recarga el historial completo:
   el proveedor reajusta toda la serie hacia atrás.
+- Con el mercado abierto, Yahoo incluye la barra de la sesión en curso con el precio de ese
+  momento. No se guarda: `prices_daily` solo tiene cierres (la cotización del día va en
+  `intraday_quotes`). Si se guardara, el job de la tarde la tomaría por el cierre.
 """
 
 import logging
@@ -82,9 +85,13 @@ def refresh_prices(
     *,
     force_full: bool = False,
     expected_days: Callable[[date, date], list[date]] | None = None,
+    until: date | None = None,
 ) -> PriceRefresh:
     """Descarga, valida y guarda precios. Si todos los proveedores fallan, registra el error
-    en `data_freshness` y relanza `AllProvidersFailed` (los datos previos quedan intactos)."""
+    en `data_freshness` y relanza `AllProvidersFailed` (los datos previos quedan intactos).
+
+    `until` es la última sesión cerrada: las barras posteriores (la sesión en curso) se
+    descartan."""
     last = last_price_date(session, instrument.id)
     start = None if force_full or last is None else last - INCREMENTAL_WINDOW
 
@@ -114,6 +121,8 @@ def refresh_prices(
         raise
 
     history = result.value
+    if until is not None:
+        history = history.model_copy(update={"bars": [b for b in history.bars if b.date <= until]})
     apply_instrument_type(session, instrument, history)
     upsert(
         session,

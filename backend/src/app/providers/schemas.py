@@ -38,6 +38,18 @@ class PriceHistory(_Model):
     name: str | None = None
 
 
+class QuoteIn(_Model):
+    """Cotización de la sesión en curso (o de la última, si el mercado está cerrado)."""
+
+    symbol: str
+    price: float = Field(gt=0)
+    quote_at: datetime  # hora de la última operación, con zona horaria
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    volume: int | None = None  # acumulado del día
+
+
 # --- SEC ---------------------------------------------------------------------------------
 
 

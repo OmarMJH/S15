@@ -6,6 +6,8 @@ import {
   formatChange,
   formatDate,
   formatFull,
+  formatMarketMoment,
+  formatMarketTime,
   formatValue,
   trend,
 } from './format'
@@ -81,6 +83,21 @@ describe('formatDate', () => {
     expect(formatDate('2026-11-20')).toMatch(/^20 nov 2026$/)
     expect(formatDate(null)).toBe(EMPTY)
     expect(formatDate('no-es-fecha')).toBe(EMPTY)
+  })
+})
+
+describe('hora del mercado', () => {
+  it('en hora de Nueva York, con el día solo si no es hoy', () => {
+    // 16:00 UTC del martes 4-mar-2025 son las 11:00 en Nueva York (EST).
+    expect(formatMarketTime('2025-03-04T16:00:00Z')).toBe('11:00')
+    expect(formatMarketMoment('2025-03-04T16:00:00Z', new Date('2025-03-04T20:00:00Z'))).toBe(
+      '11:00',
+    )
+    expect(n(formatMarketMoment('2025-03-04T16:00:00Z', new Date('2025-03-05T15:00:00Z')))).toMatch(
+      /^martes 4 de mar, 11:00$/,
+    )
+    expect(formatMarketTime(null)).toBe(EMPTY)
+    expect(formatMarketMoment('no-es-fecha')).toBe(EMPTY)
   })
 })
 

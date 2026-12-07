@@ -1,6 +1,7 @@
 /** Nombres en español de los datasets de `data_freshness`. */
 const DATASET_LABELS: Record<string, string> = {
   prices: 'Precios',
+  quotes: 'Cotizaciones intradía',
   fundamentals: 'Fundamentales',
   ticker_catalog: 'Catálogo de tickers',
   'macro:DTB3': 'Tasa libre de riesgo (DTB3)',

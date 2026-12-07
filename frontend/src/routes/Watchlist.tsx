@@ -12,7 +12,13 @@ import { GlossaryLink } from '../components/glossary'
 import { TickerSearch } from '../components/search/TickerSearch'
 import { Card, ErrorState, Loading, Segmented } from '../components/ui'
 import { DateText } from '../components/values'
-import { EditPanel, JobsSummary, RefreshPanel, TagBar } from '../components/watchlist/panels'
+import {
+  EditPanel,
+  JobsSummary,
+  QuoteIntervalControl,
+  RefreshPanel,
+  TagBar,
+} from '../components/watchlist/panels'
 import {
   ScreenerPanel,
   type ActiveScreen,
@@ -21,6 +27,7 @@ import {
 import { WatchlistTreemap } from '../components/watchlist/Treemap'
 import { WatchlistTable } from '../components/watchlist/WatchlistTable'
 import { downloadCsv } from '../lib/download'
+import { formatMarketMoment } from '../lib/format'
 import { applyFilters, inValues, sortItems, toCsv, toggleInValue } from '../lib/screener'
 
 const DEFAULT_SCREEN: ScreenState = {
@@ -88,6 +95,19 @@ export function Watchlist() {
     .filter((d): d is string => Boolean(d))
     .sort()
     .at(-1)
+  // Con el mercado abierto, los precios vienen de la última cotización (job de cotizaciones).
+  const quoted = all.filter((i) => i.quote_at)
+  const quoteAt = quoted
+    .map((i) => i.quote_at)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .at(-1)
+  const atClose = all.filter((i) => !i.quote_at && i.as_of)
+  const closeAsOf = atClose
+    .map((i) => i.as_of)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .at(-1)
   const activeTags = inValues(screen.filters, 'tags').map(Number)
 
   return (
@@ -100,16 +120,33 @@ export function Watchlist() {
           </h1>
           <p className="text-sm text-ink-2">
             {all.length === 1 ? '1 ticker' : `${String(all.length)} tickers`}
-            {asOf && (
+            {quoteAt ? (
               <>
                 {' '}
-                · datos al cierre del <DateText iso={asOf} />
+                · precios de las {formatMarketMoment(quoteAt)} (hora de Nueva York)
+                {closeAsOf && (
+                  <>
+                    {'; '}
+                    {atClose.length === 1 ? '1 ticker' : `${String(atClose.length)} tickers`} al
+                    cierre del <DateText iso={closeAsOf} />
+                  </>
+                )}
               </>
+            ) : (
+              asOf && (
+                <>
+                  {' '}
+                  · datos al cierre del <DateText iso={asOf} />
+                </>
+              )
             )}
-            . Se actualiza sola cada día mientras la app está encendida.
+            . Fundamentales, analistas y noticias se actualizan una vez al día.
           </p>
         </div>
-        <RefreshPanel />
+        <div className="flex flex-wrap items-start justify-end gap-4">
+          <QuoteIntervalControl />
+          <RefreshPanel />
+        </div>
       </header>
 
       <Card>

@@ -23,6 +23,7 @@ import type {
   PortfolioDividends,
   Position,
   PriceSeries,
+  QuoteSettings,
   Ratios,
   Scores,
   ScreenerMeta,
@@ -366,6 +367,14 @@ export const jobs: Jobs = {
       last_run: null,
     },
   ],
+}
+
+export const quoteSettings: QuoteSettings = {
+  interval_minutes: 60,
+  options: [15, 30, 60, 120, 0],
+  default_minutes: 60,
+  market_open: true,
+  next_slot: '2025-03-04T17:00:00Z',
 }
 
 export const ratios: Ratios = {

@@ -166,11 +166,15 @@ def ensure_prices(
 ) -> list[str]:
     """Precios al día (último cierre hábil publicado). Devuelve avisos si quedan atrasados."""
     last = last_price_date(session, inst.id)
-    if last is not None and last >= last_completed_session(now):
+    closed = last_completed_session(now)
+    if last is not None and last >= closed:
         return []
     try:
-        refresh_prices(session, providers.prices, inst)
+        refresh_prices(session, providers.prices, inst, until=closed)
         session.commit()
+        if last is None and last_price_date(session, inst.id) is None:
+            # Solo había la sesión en curso (primer día de cotización).
+            raise NoData(f"{inst.symbol} todavía no tiene ningún cierre")
         return []
     except AllProvidersFailed as exc:
         session.commit()  # conserva el registro del fallo en data_freshness

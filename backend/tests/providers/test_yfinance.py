@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import numpy as np
@@ -233,3 +233,50 @@ def test_estimados_y_propiedad() -> None:
     assert own.holders[0].report_date == date(2026, 9, 30)
     assert own.roster[0].position == "Officer and Director"
     assert parse_ownership(pd.DataFrame(), pd.DataFrame(), pd.DataFrame()).holders == []
+
+
+# --- Cotización de la sesión en curso -------------------------------------------------------
+
+
+def test_cotizacion_con_hora_del_metadato_y_barra_del_dia() -> None:
+    frame = yf_frame([{**bar(349.0), "Volume": 29_467_851}], start="2026-12-07")
+    meta = {
+        "regularMarketPrice": 349.46,
+        "regularMarketTime": pd.Timestamp("2026-12-07 11:00:01-05:00"),
+    }
+    recorder = MemoryRecorder()
+    ticker = FakeTicker(frame, meta)
+
+    quote = provider(ticker, recorder).get_quote("AAPL")
+
+    assert quote.price == 349.46  # el del metadato, no el cierre de la barra
+    assert quote.quote_at == datetime(2026, 12, 7, 16, 0, 1, tzinfo=UTC)
+    assert quote.open == pytest.approx(349.0 * 0.99)
+    assert quote.volume == 29_467_851
+    assert ticker.calls == [
+        {"period": "1d", "interval": "1d", "auto_adjust": False, "actions": False}
+    ]
+    assert recorder.calls[0].endpoint == "quote"
+    assert recorder.raws == []  # la cotización no guarda respuesta cruda
+
+
+def test_cotizacion_con_hora_en_segundos_y_barra_de_otro_dia() -> None:
+    # Antes de abrir: la barra es del viernes y la hora (Unix), del cierre del viernes.
+    friday_close = int(pd.Timestamp("2026-12-04 16:00:00-05:00").timestamp())
+    frame = yf_frame([bar(100.0)], start="2026-12-03")  # jueves: otra sesión
+    quote = provider(
+        FakeTicker(frame, {"regularMarketPrice": 101.5, "regularMarketTime": friday_close})
+    ).get_quote("X")
+    assert quote.price == 101.5
+    assert quote.quote_at == datetime(2026, 12, 4, 21, 0, tzinfo=UTC)
+    assert (quote.open, quote.high, quote.low, quote.volume) == (None, None, None, None)
+
+
+def test_sin_precio_es_empty_data() -> None:
+    recorder = MemoryRecorder()
+    meta = {"regularMarketTime": pd.Timestamp("2026-12-07 11:00:01-05:00")}
+    with pytest.raises(EmptyData):
+        provider(FakeTicker(pd.DataFrame(), meta), recorder).get_quote("X")
+    assert recorder.calls[0].error == "respuesta sin precio"
+    with pytest.raises(EmptyData):  # sin hora tampoco sirve
+        provider(FakeTicker(yf_frame([bar(10.0)]), {"regularMarketPrice": 10.0})).get_quote("X")

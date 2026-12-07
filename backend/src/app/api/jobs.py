@@ -1,15 +1,28 @@
-"""Estado de los jobs del worker y botón "Actualizar ahora" (PLAN.md 2.3)."""
+"""Estado de los jobs del worker, botón "Actualizar ahora" (PLAN.md 2.3) e intervalo de las
+cotizaciones de la lista."""
 
-from fastapi import APIRouter, Response, status
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.api.deps import NowDep, SessionDep
-from app.api.schemas import JobRunOut, JobScheduleOut, JobsOut, RefreshRequestOut
+from app.api.schemas import (
+    JobRunOut,
+    JobScheduleOut,
+    JobsOut,
+    QuoteSettingsIn,
+    QuoteSettingsOut,
+    RefreshRequestOut,
+)
+from app.core.market_calendar import current_session
 from app.db.models import JobRequest, JobRun
-from app.worker.jobs import JOBS
+from app.services import app_settings
+from app.worker.jobs import INTRADAY_QUOTES, JOBS
 from app.worker.runner import REFRESH_JOB
+from app.worker.schedule import DuringSession
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -67,7 +80,7 @@ def jobs_status(session: SessionDep) -> JobsOut:
             JobScheduleOut(
                 job=job.name,
                 label=job.label or job.name,
-                schedule=job.schedule.describe(),
+                schedule=job.schedule_for(session).describe(),
                 manual=job.manual,
                 last_run=_run(latest_runs[job.name]) if job.name in latest_runs else None,
             )
@@ -92,3 +105,40 @@ def request_refresh(session: SessionDep, response: Response, now: NowDep) -> Ref
     session.add(req)
     session.commit()
     return _request(session, req)
+
+
+def _quote_settings(session: Session, now: datetime) -> QuoteSettingsOut:
+    schedule = INTRADAY_QUOTES.schedule_for(session)
+    market = current_session(now)
+    upcoming = schedule.next_slot(now) if isinstance(schedule, DuringSession) else None
+    return QuoteSettingsOut(
+        interval_minutes=app_settings.quote_interval(session),
+        options=list(app_settings.QUOTE_INTERVALS),
+        default_minutes=app_settings.DEFAULT_QUOTE_INTERVAL,
+        market_open=market.open <= now < market.close,
+        next_slot=upcoming.astimezone(UTC) if upcoming else None,
+    )
+
+
+@router.get(
+    "/quotes",
+    response_model=QuoteSettingsOut,
+    summary="Cada cuánto se cotiza la lista con el mercado abierto",
+)
+def quote_settings(session: SessionDep, now: NowDep) -> QuoteSettingsOut:
+    return _quote_settings(session, now)
+
+
+@router.put(
+    "/quotes",
+    response_model=QuoteSettingsOut,
+    summary="Cambia el intervalo; el worker lo aplica en su siguiente ciclo (< 1 min)",
+)
+def update_quote_settings(
+    body: QuoteSettingsIn, session: SessionDep, now: NowDep
+) -> QuoteSettingsOut:
+    try:
+        app_settings.set_quote_interval(session, body.interval_minutes)
+    except app_settings.InvalidSetting as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _quote_settings(session, now)

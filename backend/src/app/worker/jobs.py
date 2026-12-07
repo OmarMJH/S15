@@ -12,6 +12,8 @@ alguna alerta activa (`tracked_instruments`).
   sorpresas, calendario, insiders y noticias (Finnhub), precio objetivo, estimados y short
   interest (yfinance) e institucionales (semanal). Califica el sentimiento de los titulares
   nuevos (3.4).
+- `cotizaciones` (cada 1 h con el mercado abierto, o el intervalo elegido en la lista):
+  precio del momento de la lista de interés y su foto con ese precio (`services.quotes`).
 - `mantenimiento` (domingos, 03:00): limpieza de datos vencidos y respaldo con `pg_dump`
   (se conservan los últimos 8, con copia en una carpeta de Windows).
 
@@ -31,7 +33,7 @@ from app.core.config import get_settings
 from app.db.models import Instrument
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
-from app.services import alerts, events, pit, sentiment, telegram
+from app.services import alerts, app_settings, events, pit, quotes, sentiment, telegram
 from app.services import company_data as cd
 from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
@@ -41,9 +43,10 @@ from app.services.peers import refresh_watchlist_item
 from app.services.portfolio import tracked_instruments
 from app.services.refresh import classify
 from app.services.retention import cleanup
-from app.services.snapshot import refresh_snapshots
+from app.services.snapshot import load_context, refresh_snapshots
+from app.services.watchlist import watchlist_instruments
 from app.worker.runner import Job, JobContext, JobOutcome
-from app.worker.schedule import Daily, TradingDays, Weekly
+from app.worker.schedule import Daily, Disabled, DuringSession, Schedule, TradingDays, Weekly
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +263,28 @@ def analysts_and_events(session: Session, providers: Providers, ctx: JobContext)
     return _outcome(stats, errors, ("fresh", "updated"))
 
 
+def intraday_quotes(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
+    """Cotización del momento de cada ticker de la lista y su foto a ese precio.
+
+    No revisa alertas: siguen siendo de cierre (PLAN.md 3.2)."""
+    stats = {"fresh": 0, "updated": 0, "failed": 0}
+    errors: list[str] = []
+    snapshot_ctx = load_context(session, ctx.now)
+    for inst in watchlist_instruments(session):
+        outcome = quotes.refresh_quote(session, providers, inst, ctx.now, snapshot_ctx)
+        stats[outcome.status] += 1
+        if outcome.warning:
+            errors.append(f"{inst.symbol}: {outcome.warning}")
+    return _outcome(stats, errors, ("fresh", "updated"))
+
+
+def quotes_schedule(session: Session) -> Schedule:
+    minutes = app_settings.quote_interval(session)
+    if minutes == 0:
+        return Disabled("solo con «Actualizar ahora»; la lista usa el cierre diario")
+    return DuringSession(minutes)
+
+
 def maintenance(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
     """Limpieza y respaldo. Si falla el respaldo (o su copia), el job queda parcial."""
     stats: dict[str, object] = dict(cleanup(session, ctx.now))
@@ -298,8 +323,22 @@ ANALYSTS_AND_EVENTS = Job(
     analysts_and_events,
     label="Perfil, analistas y eventos",
 )
+INTRADAY_QUOTES = Job(
+    "cotizaciones",
+    DuringSession(app_settings.DEFAULT_QUOTE_INTERVAL),
+    intraday_quotes,
+    label="Cotizaciones de la lista",
+    schedule_from=quotes_schedule,
+)
 MAINTENANCE = Job(
     "mantenimiento", Weekly(6, time(3, 0)), maintenance, label="Mantenimiento", manual=False
 )
-# En serie y en este orden: los fundamentales nuevos entran al snapshot del job de precios.
-JOBS: tuple[Job, ...] = (FILINGS, PRICES_AND_MACRO, ANALYSTS_AND_EVENTS, MAINTENANCE)
+# En serie y en este orden: los fundamentales nuevos entran al snapshot del job de precios, y
+# las cotizaciones van después del cierre (si ya está guardado, no piden nada).
+JOBS: tuple[Job, ...] = (
+    FILINGS,
+    PRICES_AND_MACRO,
+    ANALYSTS_AND_EVENTS,
+    INTRADAY_QUOTES,
+    MAINTENANCE,
+)

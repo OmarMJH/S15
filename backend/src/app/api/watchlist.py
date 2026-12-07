@@ -1,6 +1,6 @@
 """Lista de interés y etiquetas (PLAN.md 1.11)."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
@@ -18,6 +18,7 @@ from app.api.schemas import (
 )
 from app.services import company_data as cd
 from app.services import watchlist as wl
+from app.services.quotes import current_snapshots
 from app.services.snapshot import SNAPSHOT_VERSION, latest_snapshots, refresh_snapshots
 
 router = APIRouter(tags=["lista de interés"])
@@ -25,6 +26,10 @@ router = APIRouter(tags=["lista de interés"])
 
 def _date(value: Any) -> date | None:
     return date.fromisoformat(value) if isinstance(value, str) else None
+
+
+def _moment(value: Any) -> datetime | None:
+    return datetime.fromisoformat(value) if isinstance(value, str) else None
 
 
 def _item(entry: wl.Entry, snap: dict[str, Any] | None) -> WatchlistItemOut:
@@ -40,6 +45,7 @@ def _item(entry: wl.Entry, snap: dict[str, Any] | None) -> WatchlistItemOut:
         added_at=entry.item.added_at,
         tags=entry.tag_ids,
         as_of=_date(snap.get("as_of")),
+        quote_at=_moment(snap.get("quote_at")),
         altman_zone=snap.get("altman_zone"),
         fundamentals_period_end=_date(snap.get("fundamentals_period_end")),
         values=snap.get("values", {}),
@@ -62,8 +68,8 @@ def _ranked_snapshots(session: SessionDep, entries: list[wl.Entry]) -> dict[int,
     if stale:
         refresh_snapshots(session, stale)
         session.commit()
-        snaps = latest_snapshots(session, [e.instrument.id for e in entries])
-    return with_rankings(snaps)
+    # Con el mercado abierto, la foto con la cotización del momento (si la hay).
+    return with_rankings(current_snapshots(session, [e.instrument for e in entries]))
 
 
 def _one(session: SessionDep, entry: wl.Entry) -> WatchlistItemOut:

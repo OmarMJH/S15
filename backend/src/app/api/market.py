@@ -29,8 +29,8 @@ from app.providers.base import AllProvidersFailed
 from app.services import company_data as cd
 from app.services import market as mk
 from app.services.macro import refresh_series
+from app.services.quotes import current_snapshots
 from app.services.readers import load_macro
-from app.services.snapshot import latest_snapshots
 from app.services.watchlist import watchlist_instruments
 
 router = APIRouter(prefix="/market", tags=["mercado"])
@@ -77,7 +77,7 @@ def market(
 
     # Lista de interés: las que más subieron y bajaron en el día, y sus próximos eventos.
     watch = watchlist_instruments(session)
-    snaps = latest_snapshots(session, [i.id for i in watch])
+    snaps = current_snapshots(session, watch)  # con la cotización del momento, si la hay
     movers = [
         MoverOut(
             ticker=i.symbol,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { runSummary } from './jobs'
+import { intervalLabel, runSummary } from './jobs'
 
 describe('runSummary', () => {
   it('solo lo que no es cero, en orden fijo', () => {
@@ -9,5 +9,17 @@ describe('runSummary', () => {
     )
     expect(runSummary({ not_configured: 1 })).toBe('1 sin configurar')
     expect(runSummary({})).toBe('')
+  })
+})
+
+describe('intervalLabel', () => {
+  it('nombra cada intervalo', () => {
+    expect([15, 30, 60, 120, 0].map(intervalLabel)).toEqual([
+      'Cada 15 min',
+      'Cada 30 min',
+      'Cada hora',
+      'Cada 2 horas',
+      'Solo al cierre',
+    ])
   })
 })
