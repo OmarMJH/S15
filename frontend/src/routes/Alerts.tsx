@@ -362,8 +362,9 @@ export function Alerts() {
           <GlossaryLink entry="alertas" />
         </h1>
         <p className="text-sm text-ink-2">
-          Se revisan con el cierre de cada día, al terminar los jobs del worker (con WSL abierto).
-          Avisan cuando la condición empieza a cumplirse, no cada día que sigue cumpliéndose.
+          Se revisan con el cierre de cada día, al terminar los jobs del worker (mientras la app
+          está encendida). Avisan cuando la condición empieza a cumplirse, no cada día que sigue
+          cumpliéndose.
         </p>
       </header>
 

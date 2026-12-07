@@ -9,8 +9,9 @@
   así que en lote la calificación de un titular cambiaba según los demás (3.7 ms por titular).
 - Se descarga la primera vez en `MODELS_DIR`, de una revisión fija de Hugging Face, y se
   verifica el SHA-256 de cada archivo: si no coincide, no se usa.
-- Se carga para cada lote (0.1 s, ~130 MB) y se libera al terminar, para no ocupar memoria en
-  la API ni en el worker entre una revisión y otra.
+- Se carga para cada lote (0.1 s, ~100 MB) y se libera al terminar (`release_memory`), para no
+  ocupar memoria en la API ni en el worker entre una revisión y otra; queda la librería de
+  onnxruntime (~40 MB) en el proceso que ya calificó.
 - Califica solo el titular: el resumen de Finnhub suele venir cortado o ser genérico.
 - Sin telemetría: onnxruntime 1.32 trae la de Microsoft (1DS) activada en Linux; se apaga con
   ORT_DISABLE_TELEMETRY antes de importarlo.
@@ -33,6 +34,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.analytics.news import Label, Matcher, Scored, company_aliases
+from app.core.memory import release_memory
 from app.db.models import Instrument, News
 
 log = logging.getLogger(__name__)
@@ -216,13 +218,17 @@ class OnnxSentiment:
             providers=["CPUExecutionProvider"],
         )
         rows = []
-        for text in texts:  # uno por uno: en lote el resultado depende de los vecinos
-            encoded = tokenizer.encode(text)
-            feed: dict[str, Any] = {
-                "input_ids": np.array([encoded.ids], dtype=np.int64),
-                "attention_mask": np.array([encoded.attention_mask], dtype=np.int64),
-            }
-            rows.append(np.asarray(session.run(None, feed)[0])[0])
+        try:
+            for text in texts:  # uno por uno: en lote el resultado depende de los vecinos
+                encoded = tokenizer.encode(text)
+                feed: dict[str, Any] = {
+                    "input_ids": np.array([encoded.ids], dtype=np.int64),
+                    "attention_mask": np.array([encoded.attention_mask], dtype=np.int64),
+                }
+                rows.append(np.asarray(session.run(None, feed)[0])[0])
+        finally:
+            del session, tokenizer
+            release_memory()  # el modelo no se queda en la API ni en el worker
         return classifications(softmax(np.array(rows)), self.spec.labels)
 
 

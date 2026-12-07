@@ -1142,6 +1142,7 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 3.5 | Hecho (2026-12-07) | **VPS: listo, sin migrar.** Procedimiento en [`docs/vps.md`](docs/vps.md): servidor Ubuntu con Docker, acceso solo por Tailscale (`tailscale serve`, HTTPS dentro de tu red, sin puertos públicos), restaurar un respaldo con `make restore`, apagar la copia de WSL y traer los respaldos a la PC. Probado en local como un servidor nuevo (proyecto de Compose aislado con sus propios volúmenes): restaurar el respaldo real tardó 4 s, `make up` aplicó las dos migraciones pendientes y una actualización completa (12 tickers, 338 estados point-in-time, 3,475 titulares) tardó 50 s. Memoria medida: 620 MiB entre los tres contenedores en el pico y ~490 MiB en reposo, después de que el worker devuelve al sistema la memoria de cada job (antes se quedaba con 349 MiB). La app ya no dice «con WSL abierto». **Proveedor de pago: no se contrata por ahora** (ver decisiones); el procedimiento para agregarlo queda descrito. |
 | 3.4 | Hecho (2026-12-07) | **M-Score de Beneish** en Ratios: valor, señal contra −1.78, cada índice con su valor, los promedios del estudio y lo que aporta (resalta los que pasan el promedio de las manipuladoras), e historia por año; también en la lista, el screener, la comparación de pares y el backtesting (point-in-time). **Sentimiento de noticias**: un modelo de lenguaje local califica cada titular (positivo, neutral o negativo, con un puntaje de −1 a 1); la tarjeta de noticias muestra el índice de 7 y 30 días, los titulares por día según su tono, el tono de cada titular y cuáles no mencionan a la empresa, con un filtro para ver solo las que sí. El índice de 7 días es columna y filtro de la lista. Revisado con una copia de la base real: el M-Score de las 6 empresas con datos coincide en los 87 años fiscales con un recálculo independiente en pandas (diferencia máx. 9e-16; NVDA −1.15 y DUOL −1.72 con señal); los 3,475 titulares guardados coinciden con una corrida independiente del modelo (mismas etiquetas, puntaje con diferencia máx. 5e-5) y el índice de 7 días de la lista es el mismo de la ficha. En la imagen de Docker, la descarga tarda 7 s y 60 titulares 0.4 s (244 MB de memoria máx.). Vista en claro, oscuro y a 390 px. |
 | 3.3 | Hecho (2026-12-06) | Fundamentales point-in-time en `fundamentals_pit` (un estado por fecha de filing, calculado con las respuestas guardadas) y vista `/backtesting`: cruce de medias o screener (presets y filtros guardados) con rebalanceo mensual, trimestral o anual, curva de capital, drawdown, métricas, operaciones y rebalanceos. Revisado con una copia de la base real: el cruce 50/200 de NVDA en 10 años coincide con un recálculo independiente en pandas (diferencia relativa máx. 5e-9); el último estado point-in-time reproduce exactamente los 63 campos fundamentales del snapshot en 10 empresas; en 46 de 617 trimestres los ingresos TTM originales difieren de los reexpresados de hoy y el backtest usa los originales (por ejemplo, la utilidad de AMD de 2017: +$43 M en el 10-K de febrero de 2018 y −$33 M desde el de 2019; los ingresos TTM de BALL a junio de 2023: $14,554 M entonces, $10,600 M hoy). ~2 s por empresa la primera vez; cada backtest, 1 a 3 s. Vista en claro, oscuro y a 390 px. |
 | 3.2 | Hecho (2026-12-05) | Vista `/alertas`: bandeja de avisos con contador de no leídos en el menú, formulario (también desde «Crear alerta» en la ficha), reglas con lo que vio cada una en la última revisión, pausa, cambio y borrado, y prueba de Telegram. Cinco tipos: precio, cruce de medias, RSI, score y resultados. Se revisan al final de los jobs y llegan por Telegram en un mensaje por revisión. Revisado con una copia de la base real: los cruces de precio (con el split 10:1 de NVDA), de la SMA 50/200 y del RSI 14 coinciden día por día con un recálculo independiente en pandas y TA-Lib en las 7 acciones de la lista con historia suficiente (42 avisos); vista en claro, oscuro y a 390 px. |
@@ -1205,7 +1206,7 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **Telemetría:** onnxruntime 1.32 trae activada en Linux la telemetría de Microsoft; la app la apaga (`ORT_DISABLE_TELEMETRY=1` antes de importarlo, y en la imagen).
 - **Uno por uno:** la cuantización dinámica calcula su escala con todo el lote, así que en lote la calificación de un titular cambiaba según los que iban con él (en 400 titulares reales, 22 cambiaban de etiqueta). Calificar de uno en uno es determinista y sigue siendo rápido.
 - **Qué se califica:** solo el titular (el resumen de Finnhub suele venir cortado o ser genérico), una vez, al descargarlo (job `analistas_eventos` o al abrir la ficha). Cada calificación guarda el modelo y la versión del método; si cambian, se vuelve a calificar lo guardado (90 días).
-- **Memoria:** el modelo se carga para cada lote (0.1 s) y se libera al terminar, para no ocupar ~130 MB en la API ni en el worker entre una revisión y otra. La imagen crece 114 MB (onnxruntime y tokenizers).
+- **Memoria:** el modelo se carga para cada lote (0.1 s) y se libera al terminar, para no ocupar ~100 MB en la API ni en el worker entre una revisión y otra (desde el 3.5 la memoria se devuelve al sistema; queda la librería de onnxruntime, ~40 MB). La imagen crece 114 MB (onnxruntime y tokenizers).
 - **Relevancia:** Finnhub asigna a un ticker muchas notas que no hablan de él (en NVDA, 475 de 1,113 en 30 días lo mencionan). El índice cuenta solo los titulares que mencionan a la empresa: el ticker (con mayúsculas, sin buscar los de una letra) o su nombre sin sufijos legales («NVIDIA», «Exxon Mobil», «Exxon»), más los de `config/news_aliases.yaml` (Google, Facebook, Berkshire). La tarjeta muestra todas, marca las que no la mencionan y puede filtrarlas.
 - **Índice:** promedio del puntaje P(positivo) − P(negativo) de los titulares que la mencionan; N/A con menos de 3. Ventanas de 7 y 30 días que terminan hoy, con los días en hora de Nueva York. Las barras por día empiezan en el primer día con noticias guardadas.
 - **En la lista:** índice de 7 días y titulares que la mencionan, calculados al actualizar la foto (versión 5 del snapshot). No aplica a ETF.
@@ -1214,6 +1215,18 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **M-Score de Beneish:** las 8 variables del estudio de 1999 con el último año fiscal contra el anterior. AQI usa la definición original, 1 − (activo circulante + PP&E neto) / activo total; DEPI usa depreciación y amortización; LVGI suma deuda de largo plazo (0 si no hay) y pasivo circulante; TATA = (utilidad neta − flujo operativo) / activo total. Si faltan datos para un índice se usa 1 (neutral), como en la práctica habitual, hasta 2 índices y se avisa en la tabla; SGI y TATA son obligatorios. N/A para bancos y aseguradoras (sus estados no tienen esas partidas), ETF y emisores 20-F. Umbral −1.78 (el del modelo de 8 variables; −2.22 es el de 5 variables).
 - **Promedios de referencia:** cada índice se muestra junto al promedio de las empresas típicas y de las manipuladoras del estudio, y se resalta cuando un índice con peso positivo pasa el de las manipuladoras.
 - **Versiones:** el M-Score se guarda en `scores` junto al F-Score y la Z (se calcula para lo ya guardado al pedirlo); el point-in-time sube a `PIT_CODE_VERSION = 2` para incluirlo y el snapshot a la versión 5.
+
+**Decisiones del 3.5:**
+
+- **VPS listo, no migrado.** Rentar el servidor requiere una cuenta y un pago tuyos. Conviene migrar si molesta abrir WSL para que corran los jobs y las alertas, o para abrir la app desde el celular.
+- **Acceso solo por Tailscale.** `tailscale serve` publica la app con HTTPS solo para tus dispositivos; ufw cierra todo lo que no llegue por Tailscale y Compose sigue publicando en `127.0.0.1` (Docker se salta ufw con puertos en `0.0.0.0`). Se descartó exponerla a internet con dominio y HTTPS: la app no tiene usuarios ni contraseñas, y agregarlos no se justifica para una persona. `ALLOWED_HOSTS` lleva el nombre de Tailscale del servidor.
+- **Servidor recomendado:** Ubuntu 24.04 x86_64 con 2 GB de RAM, 1–2 vCPU y 20 GB de disco (~US$5–10/mes). Con 1 GB funciona con 2 GB de swap. ARM no está probado.
+- **Memoria:** el worker se quedaba con la memoria de su job más pesado (glibc la conserva). Ahora, después de cada job y de cada lote de sentimiento, llama a `malloc_trim` (`core/memory.py`): en la misma actualización completa, el pico del worker bajó de 390 a 296 MiB y el reposo de 349 a 170 MiB.
+- **Una sola copia activa:** al migrar se apaga la de WSL (`make down`). Con las dos, cada job corre dos veces y las alertas de Telegram llegan repetidas.
+- **Respaldos:** el job semanal escribe en el volumen y en `/srv/s15-respaldos` del servidor; la copia fuera se trae a la PC con `rsync` por Tailscale al menos una vez al mes, y conviene activar los snapshots del proveedor.
+- **Textos de la app:** «mientras la app está encendida» en lugar de «con WSL abierto», que valen para los dos casos.
+- **Proveedor de pago: no se contrata por ahora.** Con la base real: en la bitácora (23-nov a 7-dic), 267 llamadas a yfinance y 189 a Finnhub, sin un solo error (los 88 errores de la SEC fueron de red, con WSL sin conexión). Las 8 acciones de la lista tienen precio objetivo, estimados, propiedad y short interest. Los únicos huecos son fundamentales: ASML reporta 20-F (estados IFRS) y ANT todavía no presenta un 10-Q o 10-K con XBRL (se llenará sola con el primero). FMP Starter (~US$29/mes) cubriría a ASML, pero eso exige integrar estados IFRS a la normalización y al point-in-time: un entregable L, no S.
+- **Sin adaptador a ciegas.** FMP no tiene key de prueba (responde 401) y la definición de terminado pide revisar con datos reales, así que no se escribe un adaptador que no se puede validar. Se reconsidera si: (1) yfinance falla varios días seguidos en Estado de datos; entonces conviene primero un respaldo gratuito de precios (Tiingo, con key gratis, da precios diarios con dividendos y splits), o (2) se quieren fundamentales de emisores 20-F; entonces, FMP. Agregarlo sigue siendo lo que dice 2.4: adaptador en `providers/`, su fábrica en `registry.py`, su lugar en `config/providers.yaml`, su key en `.env` y su cobertura en `scripts/provider_coverage.py`.
 
 ### 4.6 Dependencias clave
 
@@ -1437,11 +1450,14 @@ docker compose up -d      # las migraciones se aplican al arrancar
 
 ### 6.11 Migración a la nube (si se decide)
 
-1. Crear un VPS e instalar Docker.
-2. Clonar el repo y copiar `.env`.
-3. Restaurar el último respaldo.
-4. Instalar Tailscale y cerrar el firewall a todo lo que no venga de Tailscale.
-5. Configurar los respaldos hacia fuera del servidor.
+Procedimiento completo y probado en [`docs/vps.md`](docs/vps.md) (3.5):
+
+1. Crear un VPS Ubuntu 24.04 (2 GB de RAM) e instalar Docker y Tailscale; cerrar con ufw todo lo que no llegue por Tailscale.
+2. Clonar el repo, copiar `.env` y poner en él el nombre de Tailscale (`ALLOWED_HOSTS`) y la carpeta de respaldos (`BACKUP_COPY_DIR`).
+3. Restaurar el último respaldo (`make restore`) y arrancar (`make up`).
+4. Publicar la app en la red de Tailscale (`tailscale serve --bg 8000`).
+5. Apagar la copia de WSL (`make down`).
+6. Traer los respaldos a la PC con `rsync` al menos una vez al mes.
 
 ### 6.12 Decisiones de la sección 6
 
@@ -1450,6 +1466,7 @@ docker compose up -d      # las migraciones se aplican al arrancar
 | Docker Desktop o Docker Engine en WSL | Docker Engine en WSL, activado con systemd para que arranque junto con WSL (6.3) |
 | Mantener WSL encendido sin terminales abiertas | No (2026-11-22). WSL se abre a mano; si está cerrado a la hora de un job, el worker lo recupera al arrancar (2.3) |
 | Copia de respaldos fuera de WSL | Copia automática a una carpeta de Windows (6.5) |
+| Migrar a un VPS | Listo y probado en local, sin migrar (2026-12-07, 3.5): acceso solo por Tailscale, 2 GB de RAM, [`docs/vps.md`](docs/vps.md) |
 
 Sin preguntas abiertas en esta sección.
 

@@ -371,3 +371,7 @@ make restore FILE=backups/s15-....dump        # restaura sobre la base de uso di
 make restore FILE=/mnt/c/Users/<usuario>/Documents/S15-DATA/s15-....dump   # desde la copia de Windows
 docker compose exec worker ls -l /backups     # respaldos automáticos dentro del volumen
 ```
+
+## Llevarla a un VPS
+
+Para que los jobs y las alertas corran sin abrir WSL y abrir la app desde el celular, [`docs/vps.md`](docs/vps.md) explica cómo moverla a un servidor de ~US$5–10 al mes con 2 GB de RAM, entrando solo por Tailscale (sin exponerla a internet) y llevando los datos con un respaldo.

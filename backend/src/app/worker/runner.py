@@ -28,6 +28,7 @@ from typing import Any, Literal
 from sqlalchemy import Connection, func, select, update
 from sqlalchemy.orm import Session
 
+from app.core.memory import release_memory
 from app.db.models import JobRequest, JobRun
 from app.providers.registry import Providers
 from app.worker.schedule import Schedule
@@ -155,6 +156,7 @@ def run_job(
     run.finished_at = clock()
     session.commit()
     log.info("job terminado", extra={"job": job.name, "status": run.status, "stats": run.stats})
+    release_memory()  # entre jobs el worker no necesita lo que usó este
     return run
 
 

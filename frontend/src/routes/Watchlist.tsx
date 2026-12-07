@@ -106,7 +106,7 @@ export function Watchlist() {
                 · datos al cierre del <DateText iso={asOf} />
               </>
             )}
-            . Se actualiza sola cada día con WSL abierto.
+            . Se actualiza sola cada día mientras la app está encendida.
           </p>
         </div>
         <RefreshPanel />

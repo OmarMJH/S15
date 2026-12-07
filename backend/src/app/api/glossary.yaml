@@ -1314,9 +1314,9 @@ sections:
         details: >-
           Al agregar un ticker se descargan sus datos en ese momento (la primera vez tarda unos
           segundos). Las etiquetas agrupan tickers, por ejemplo "dividendos" o "en vigilancia".
-          Los jobs corren con WSL abierto: filings de la SEC a diario a las 07:00 y precios en
-          días hábiles a las 18:30 (hora de Nueva York). Si WSL estuvo cerrado, cada job corre
-          una sola vez al abrirlo.
+          Los jobs corren mientras la app está encendida (con WSL abierto, o siempre en un
+          servidor): filings de la SEC a diario a las 07:00 y precios en días hábiles a las 18:30
+          (hora de Nueva York). Si estuvo apagada, cada job corre una sola vez al volver.
 
       - id: snapshot
         term: Foto diaria (snapshot)
@@ -1902,7 +1902,8 @@ sections:
     where: [Alertas]
     intro: >-
       Las alertas se revisan con los cierres guardados al terminar los jobs de precios, filings y
-      analistas, así que solo corren con WSL abierto y nunca con precios intradía.
+      analistas, así que solo corren mientras la app está encendida y nunca con precios
+      intradía.
     entries:
       - id: alertas
         term: Alertas
@@ -1913,7 +1914,7 @@ sections:
         details: >-
           Avisan solo cuando la condición empieza a cumplirse: si sigue cumpliéndose no se repite,
           y vuelve a avisar después de dejar de cumplirse. Al crear o reanudar una regla no avisa
-          de lo que ya se cumple. Si WSL estuvo cerrado varios días, al abrirlo se revisa cada
+          de lo que ya se cumple. Si la app estuvo apagada varios días, al volver se revisa cada
           sesión que faltó (un cruce que se deshizo también avisa) y se manda un solo mensaje.
           Un ticker con alerta propia se actualiza cada día aunque no esté en la lista.
         keys: [alerts]
