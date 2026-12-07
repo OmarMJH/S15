@@ -24,6 +24,7 @@ import {
   type ActiveScreen,
   type ScreenState,
 } from '../components/watchlist/ScreenerPanel'
+import { IntradayGrid } from '../components/watchlist/Intraday'
 import { WatchlistTreemap } from '../components/watchlist/Treemap'
 import { WatchlistTable } from '../components/watchlist/WatchlistTable'
 import { downloadCsv } from '../lib/download'
@@ -36,7 +37,7 @@ const DEFAULT_SCREEN: ScreenState = {
   sort: { field: 'ticker', desc: false },
 }
 
-type View = 'tabla' | 'mapa'
+type View = 'tabla' | 'mapa' | 'dia' | 'semana'
 
 export function Watchlist() {
   const list = useWatchlist()
@@ -198,6 +199,8 @@ export function Watchlist() {
               options={[
                 { value: 'tabla', label: 'Tabla' },
                 { value: 'mapa', label: 'Mapa' },
+                { value: 'dia', label: 'Día' },
+                { value: 'semana', label: 'Semana' },
               ]}
               onChange={setView}
             />
@@ -237,8 +240,13 @@ export function Watchlist() {
       )}
 
       <Card>
-        {view === 'mapa' ? (
+        {view === 'mapa' && all.length > 0 ? (
           <WatchlistTreemap items={filtered} />
+        ) : (view === 'dia' || view === 'semana') && all.length > 0 ? (
+          <IntradayGrid
+            items={sortItems(filtered, screen.sort)}
+            range={view === 'dia' ? '1D' : '1S'}
+          />
         ) : (
           <WatchlistTable
             items={filtered}

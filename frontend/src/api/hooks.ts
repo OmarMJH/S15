@@ -22,6 +22,8 @@ import {
   type PriceSeries,
   type Ratios,
   type QuoteSettings,
+  type IntradayRange,
+  type WatchlistIntraday,
   type RefreshRequest,
   type SavedScreen,
   type SavedScreenIn,
@@ -231,6 +233,17 @@ export function useWatchlist() {
     queryKey: ['watchlist'],
     queryFn: ({ signal }) => getJson<Watchlist>('/watchlist', undefined, signal),
     staleTime: 60_000,
+  })
+}
+
+/** Barras de 15 min de la lista (vistas Día y Semana). Cuelga de `['watchlist']`, así que se
+ * recarga con la lista al terminar cada job. */
+export function useWatchlistIntraday(range: IntradayRange) {
+  return useQuery({
+    queryKey: ['watchlist', 'intraday', range],
+    queryFn: ({ signal }) => getJson<WatchlistIntraday>('/watchlist/intraday', { range }, signal),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
   })
 }
 

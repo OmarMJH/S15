@@ -875,3 +875,26 @@ class IntradayQuote(Base):
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     loaded_at: Mapped[datetime] = _loaded_at()
+
+
+class IntradayBar(Base):
+    """Barras de 15 minutos de los tickers de la lista (vistas Día y Semana).
+
+    Llegan en la misma consulta que la cotización: cada actualización reescribe las de las
+    últimas 5 sesiones, así que la barra en curso se completa en la siguiente. `ts` es el
+    inicio de la barra; los precios no se ajustan.
+    """
+
+    __tablename__ = "intraday_bars"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    open: Mapped[float | None] = mapped_column(Double)
+    high: Mapped[float | None] = mapped_column(Double)
+    low: Mapped[float | None] = mapped_column(Double)
+    close: Mapped[float] = mapped_column(Double, nullable=False)
+    volume: Mapped[int | None] = mapped_column(BigInteger)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()

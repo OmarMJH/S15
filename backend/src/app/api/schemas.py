@@ -11,6 +11,7 @@ from app.api.labels import Format
 Signal = Literal["alcista", "bajista", "neutral"]
 PriceRange = Literal["1M", "6M", "YTD", "1A", "5A", "MAX"]
 Interval = Literal["D", "W", "M"]
+IntradayRange = Literal["1D", "1S"]
 PeriodKind = Literal["annual", "quarterly", "ttm"]
 
 
@@ -607,6 +608,37 @@ class WatchlistItemOut(BaseModel):
 class WatchlistOut(BaseModel):
     items: list[WatchlistItemOut]
     tags: list[TagOut]
+
+
+class MarketSessionOut(BaseModel):
+    day: date
+    open: datetime
+    close: datetime
+
+
+class IntradaySeriesOut(BaseModel):
+    ticker: str
+    reference: float | None = Field(description="Último cierre antes del rango: base del cambio")
+    prices: list[float | None] = Field(
+        description="Cierre de cada barra de 15 min, alineado con `slots`; null si no hay"
+    )
+    last: float | None = Field(
+        description="Precio vigente de la lista si es de la última sesión; si no, última barra"
+    )
+    change: float | None = Field(description="`last` contra `reference`")
+
+
+class WatchlistIntradayOut(BaseModel):
+    range: IntradayRange
+    bar_minutes: int
+    sessions: list[MarketSessionOut] = Field(
+        description="Sesiones del rango (vacío si todavía no hay barras)"
+    )
+    slots: list[datetime] = Field(description="Inicio de cada barra de 15 min del rango, en UTC")
+    series: list[IntradaySeriesOut]
+    base_day: date | None = Field(description="Fecha del cierre contra el que se mide el cambio")
+    updated_at: datetime | None = Field(description="Última descarga de barras del rango")
+    live: bool = Field(description="La última sesión del rango sigue abierta")
 
 
 class WatchlistAdd(BaseModel):

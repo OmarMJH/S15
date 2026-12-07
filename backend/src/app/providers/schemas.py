@@ -50,6 +50,25 @@ class QuoteIn(_Model):
     volume: int | None = None  # acumulado del día
 
 
+class IntradayBarIn(_Model):
+    """Barra de 15 minutos de la sesión regular; `ts` es su inicio, con zona horaria."""
+
+    ts: datetime
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    close: float = Field(gt=0)  # sin ajustar; la última puede estar en curso
+    volume: int | None = None
+
+
+class IntradayIn(_Model):
+    """Una consulta intradía: la cotización y las barras de las últimas sesiones."""
+
+    symbol: str
+    quote: QuoteIn
+    bars: list[IntradayBarIn]
+
+
 # --- SEC ---------------------------------------------------------------------------------
 
 

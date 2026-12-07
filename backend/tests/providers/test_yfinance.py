@@ -235,48 +235,88 @@ def test_estimados_y_propiedad() -> None:
     assert parse_ownership(pd.DataFrame(), pd.DataFrame(), pd.DataFrame()).holders == []
 
 
-# --- Cotización de la sesión en curso -------------------------------------------------------
+# --- Cotización y barras de 15 minutos ------------------------------------------------------
 
 
-def test_cotizacion_con_hora_del_metadato_y_barra_del_dia() -> None:
-    frame = yf_frame([{**bar(349.0), "Volume": 29_467_851}], start="2026-12-07")
+def intraday_frame(rows: list[tuple[str, dict[str, float]]]) -> pd.DataFrame:
+    """Forma de `history(interval="15m")`: índice con la hora de inicio de cada barra en NY."""
+    index = pd.DatetimeIndex([pd.Timestamp(ts, tz="America/New_York") for ts, _ in rows])
+    return pd.DataFrame([r for _, r in rows], index=index.rename("Datetime"))
+
+
+FIFTEEN = intraday_frame(
+    [
+        ("2026-12-04 15:45", bar(350.0)),  # viernes
+        ("2026-12-07 09:30", {**bar(348.0), "Open": 347.5, "High": 349.0, "Low": 347.0}),
+        ("2026-12-07 09:45", {**bar(349.0), "High": 352.0, "Low": 348.0, "Volume": 500_000}),
+        ("2026-12-07 10:00", {**bar(float("nan")), "Volume": float("nan")}),  # fila vacía
+        ("2026-12-07 10:45", {**bar(349.4), "High": 350.0, "Low": 345.0, "Volume": 70_000}),
+    ]
+)
+
+
+def test_intradia_con_la_cotizacion_del_metadato() -> None:
     meta = {
         "regularMarketPrice": 349.46,
         "regularMarketTime": pd.Timestamp("2026-12-07 11:00:01-05:00"),
+        "regularMarketDayHigh": 352.5,
+        "regularMarketDayLow": 344.9,
+        "regularMarketVolume": 1_600_000,
     }
     recorder = MemoryRecorder()
-    ticker = FakeTicker(frame, meta)
+    ticker = FakeTicker(FIFTEEN, meta)
 
-    quote = provider(ticker, recorder).get_quote("AAPL")
+    data = provider(ticker, recorder).get_intraday("AAPL")
 
+    assert [b.ts for b in data.bars] == [
+        datetime(2026, 12, 4, 20, 45, tzinfo=UTC),
+        datetime(2026, 12, 7, 14, 30, tzinfo=UTC),
+        datetime(2026, 12, 7, 14, 45, tzinfo=UTC),
+        datetime(2026, 12, 7, 15, 45, tzinfo=UTC),
+    ]
+    assert data.bars[-1].close == 349.4
+    quote = data.quote
     assert quote.price == 349.46  # el del metadato, no el cierre de la barra
     assert quote.quote_at == datetime(2026, 12, 7, 16, 0, 1, tzinfo=UTC)
-    assert quote.open == pytest.approx(349.0 * 0.99)
-    assert quote.volume == 29_467_851
+    assert quote.open == 347.5  # la primera barra de la sesión
+    assert (quote.high, quote.low, quote.volume) == (352.5, 344.9, 1_600_000)
     assert ticker.calls == [
-        {"period": "1d", "interval": "1d", "auto_adjust": False, "actions": False}
+        {
+            "period": "5d",
+            "interval": "15m",
+            "auto_adjust": False,
+            "actions": False,
+            "prepost": False,
+        }
     ]
-    assert recorder.calls[0].endpoint == "quote"
-    assert recorder.raws == []  # la cotización no guarda respuesta cruda
+    assert recorder.calls[0].endpoint == "intraday"
+    assert recorder.raws == []  # no guarda respuesta cruda
 
 
-def test_cotizacion_con_hora_en_segundos_y_barra_de_otro_dia() -> None:
-    # Antes de abrir: la barra es del viernes y la hora (Unix), del cierre del viernes.
+def test_sin_datos_del_dia_en_el_metadato_usa_las_barras() -> None:
+    # Hora en segundos Unix (otra versión de yfinance) y sin máximo, mínimo ni volumen.
+    at = int(pd.Timestamp("2026-12-07 11:00:01-05:00").timestamp())
+    quote = provider(FakeTicker(FIFTEEN, {"regularMarketPrice": 349.46, "regularMarketTime": at}))
+    data = quote.get_intraday("X").quote
+    assert data.quote_at == datetime(2026, 12, 7, 16, 0, 1, tzinfo=UTC)
+    assert (data.high, data.low, data.volume) == (352.0, 345.0, 1_000 + 500_000 + 70_000)
+
+
+def test_antes_de_abrir_el_dia_es_el_de_la_cotizacion() -> None:
     friday_close = int(pd.Timestamp("2026-12-04 16:00:00-05:00").timestamp())
-    frame = yf_frame([bar(100.0)], start="2026-12-03")  # jueves: otra sesión
-    quote = provider(
-        FakeTicker(frame, {"regularMarketPrice": 101.5, "regularMarketTime": friday_close})
-    ).get_quote("X")
-    assert quote.price == 101.5
-    assert quote.quote_at == datetime(2026, 12, 4, 21, 0, tzinfo=UTC)
-    assert (quote.open, quote.high, quote.low, quote.volume) == (None, None, None, None)
+    friday = FIFTEEN.iloc[:1]
+    data = provider(
+        FakeTicker(friday, {"regularMarketPrice": 350.1, "regularMarketTime": friday_close})
+    ).get_intraday("X")
+    assert data.quote.quote_at == datetime(2026, 12, 4, 21, 0, tzinfo=UTC)
+    assert data.quote.open == pytest.approx(350.0 * 0.99)
 
 
 def test_sin_precio_es_empty_data() -> None:
     recorder = MemoryRecorder()
     meta = {"regularMarketTime": pd.Timestamp("2026-12-07 11:00:01-05:00")}
     with pytest.raises(EmptyData):
-        provider(FakeTicker(pd.DataFrame(), meta), recorder).get_quote("X")
+        provider(FakeTicker(pd.DataFrame(), meta), recorder).get_intraday("X")
     assert recorder.calls[0].error == "respuesta sin precio"
     with pytest.raises(EmptyData):  # sin hora tampoco sirve
-        provider(FakeTicker(yf_frame([bar(10.0)]), {"regularMarketPrice": 10.0})).get_quote("X")
+        provider(FakeTicker(FIFTEEN, {"regularMarketPrice": 10.0})).get_intraday("X")

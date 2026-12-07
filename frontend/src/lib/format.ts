@@ -141,6 +141,27 @@ export function formatMarketTime(iso: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? EMPTY : marketTimeFormat.format(date)
 }
 
+const marketWeekdayFormat = new Intl.DateTimeFormat(LOCALE, {
+  weekday: 'short',
+  day: 'numeric',
+  timeZone: 'America/New_York',
+})
+
+/** Día corto del mercado para ejes: "2025-02-26T14:30:00Z" → "mié 26". */
+export function formatMarketWeekday(iso: string | null | undefined): string {
+  if (!iso) return EMPTY
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? EMPTY : marketWeekdayFormat.format(date).replace(/\./g, '')
+}
+
+/** Sesión de NYSE por su fecha: "2025-03-04" → "martes 4 de mar". */
+export function formatSessionDay(day: string | null | undefined): string {
+  if (!day) return EMPTY
+  // Mediodía UTC cae en el mismo día en Nueva York.
+  const date = new Date(`${day}T17:00:00Z`)
+  return Number.isNaN(date.getTime()) ? EMPTY : marketDayFormat.format(date).replace(/\./g, '')
+}
+
 /** Día y hora del mercado: "lunes 7 de dic, 11:00"; solo la hora si es el mismo día que `now`. */
 export function formatMarketMoment(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return EMPTY

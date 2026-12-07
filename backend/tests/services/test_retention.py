@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     ApiCall,
     Instrument,
+    IntradayBar,
     IntradayQuote,
     JobRequest,
     MetricsSnapshot,
@@ -91,6 +92,12 @@ def test_limpieza(db_session: Session) -> None:
                 )
                 for iid, days in ((a, 8), (b, 1))
             ),
+            *(
+                IntradayBar(
+                    instrument_id=a, ts=NOW - timedelta(days=days), close=10.0, source="yfinance"
+                )
+                for days in (15, 13)
+            ),
         ]
     )
     db_session.commit()
@@ -106,7 +113,9 @@ def test_limpieza(db_session: Session) -> None:
         "job_requests": 1,
         "news": 1,
         "intraday_quotes": 1,
+        "intraday_bars": 1,
     }
+    assert db_session.scalars(select(IntradayBar.ts)).all() == [NOW - timedelta(days=13)]
     assert db_session.scalars(select(News.headline)).all() == ["reciente"]
     assert db_session.scalars(select(IntradayQuote.instrument_id)).all() == [b]
     kept = set(db_session.scalars(select(RawResponse.id)))

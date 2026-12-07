@@ -10,6 +10,7 @@ import {
   screenerMeta,
   summary,
   watchlist,
+  watchlistIntraday,
 } from '../test/fixtures'
 import { mockFetchJson, renderRoute } from '../test/utils'
 
@@ -376,5 +377,71 @@ describe('screener', () => {
       }),
     ).toBeInTheDocument()
     expect(screen.getByText(/1 ticker sin market cap/)).toBeInTheDocument()
+  })
+
+  it('vistas Día y Semana con el recorrido de cada ticker', async () => {
+    const user = userEvent.setup()
+    const week = {
+      ...watchlistIntraday,
+      range: '1S',
+      sessions: ['02-26', '02-27', '02-28', '03-03', '03-04'].map((d) => ({
+        day: `2025-${d}`,
+        open: `2025-${d}T14:30:00Z`,
+        close: `2025-${d}T21:00:00Z`,
+      })),
+      base_day: '2025-02-25',
+    }
+    const fetchMock = mockFetchJson({
+      ...base,
+      ...screens,
+      '/api/watchlist/intraday': { body: watchlistIntraday },
+      '/api/watchlist/intraday?range=1S': { body: week },
+    })
+    renderRoute('/lista')
+    await screen.findByRole('table', { name: 'Lista de interés' })
+
+    await user.click(screen.getByRole('radio', { name: 'Día' }))
+
+    expect(
+      await screen.findByText(/Sesión del martes 4 de mar \(en curso\), en barras de 15 min/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Cambio contra el cierre del lunes 3 de mar/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: /^DEMO: recorrido del día, ▲ \+2\.0/ }),
+    ).toBeInTheDocument()
+    // SPY todavía no tiene barras: su tarjeta lo dice en lugar de la gráfica.
+    expect(screen.getByText(/Sin precios intradía todavía/)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Lista de interés' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Semana' }))
+
+    expect(
+      await screen.findByText(
+        /Últimas 5 sesiones, del miércoles 26 de feb al martes 4 de mar \(en curso\)/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^DEMO: recorrido de la semana/ })).toBeInTheDocument()
+    const urls = calls(fetchMock, 'GET').map((c) => c.url)
+    expect(urls.filter((u) => u.includes('/watchlist/intraday'))).toEqual([
+      expect.stringContaining('range=1D'),
+      expect.stringContaining('range=1S'),
+    ])
+  })
+
+  it('vista Día sin barras explica cuándo llegan', async () => {
+    const user = userEvent.setup()
+    mockFetchJson({
+      ...base,
+      ...screens,
+      '/api/watchlist/intraday': {
+        body: { ...watchlistIntraday, sessions: [], slots: [], updated_at: null, live: false },
+      },
+    })
+    renderRoute('/lista')
+    await screen.findByRole('table', { name: 'Lista de interés' })
+
+    await user.click(screen.getByRole('radio', { name: 'Día' }))
+
+    expect(await screen.findByText(/Todavía no hay precios intradía/)).toBeInTheDocument()
   })
 })

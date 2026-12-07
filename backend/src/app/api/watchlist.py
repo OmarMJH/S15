@@ -1,22 +1,27 @@
 """Lista de interés y etiquetas (PLAN.md 1.11)."""
 
-from datetime import date, datetime
-from typing import Any
+from datetime import UTC, date, datetime
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.analytics.screener import with_rankings
 from app.api.deps import NowDep, ProvidersDep, SessionDep
 from app.api.schemas import (
+    IntradayRange,
+    IntradaySeriesOut,
+    MarketSessionOut,
     TagIn,
     TagOut,
     TagPatch,
     WatchlistAdd,
+    WatchlistIntradayOut,
     WatchlistItemOut,
     WatchlistOut,
     WatchlistPatch,
 )
 from app.services import company_data as cd
+from app.services import intraday
 from app.services import watchlist as wl
 from app.services.quotes import current_snapshots
 from app.services.snapshot import SNAPSHOT_VERSION, latest_snapshots, refresh_snapshots
@@ -95,6 +100,44 @@ def get_watchlist(session: SessionDep) -> WatchlistOut:
     snaps = _ranked_snapshots(session, entries)
     return WatchlistOut(
         items=[_item(e, snaps.get(e.instrument.id)) for e in entries], tags=_tags(session)
+    )
+
+
+@router.get(
+    "/watchlist/intraday",
+    response_model=WatchlistIntradayOut,
+    summary="Recorrido de 15 min de la lista (vistas Día y Semana)",
+)
+def get_watchlist_intraday(
+    session: SessionDep,
+    now: NowDep,
+    range: Annotated[
+        IntradayRange, Query(description="1D: última sesión con barras; 1S: las últimas 5")
+    ] = "1D",
+) -> WatchlistIntradayOut:
+    entries = wl.entries(session)
+    view = intraday.intraday_view(session, [e.instrument for e in entries], now, range)
+    return WatchlistIntradayOut(
+        range=range,
+        bar_minutes=intraday.BAR_MINUTES,
+        sessions=[
+            MarketSessionOut(day=s.day, open=s.open.astimezone(UTC), close=s.close.astimezone(UTC))
+            for s in view.sessions
+        ],
+        slots=[slot.astimezone(UTC) for slot in view.slots],
+        series=[
+            IntradaySeriesOut(
+                ticker=s.instrument.symbol,
+                reference=s.reference,
+                prices=s.prices,
+                last=s.last,
+                change=s.change,
+            )
+            for s in view.series
+        ],
+        base_day=view.base_day,
+        updated_at=view.updated_at,
+        live=view.live,
     )
 
 

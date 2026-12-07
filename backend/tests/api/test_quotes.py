@@ -1,4 +1,5 @@
-"""Cotizaciones intradía de la lista: job, foto con la barra provisional, preferencia y API.
+"""Cotizaciones intradía de la lista: job, barras de 15 min, foto con la barra provisional,
+preferencia, vistas Día y Semana y API.
 
 Martes 4-mar-2025 (EST = UTC-5). La lista se arma el lunes con el cierre del lunes.
 """
@@ -10,9 +11,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Instrument, IntradayQuote, PriceDaily
-from app.providers.schemas import QuoteIn
-from app.services import app_settings
+from app.core.market_calendar import sessions
+from app.db.models import Instrument, IntradayBar, IntradayQuote, PriceDaily
+from app.providers.schemas import IntradayBarIn, IntradayIn, QuoteIn
+from app.services import app_settings, quotes
+from app.services.intraday import slots_for
+from app.services.snapshot import load_context
 from app.worker.jobs import INTRADAY_QUOTES, PRICES_AND_MACRO
 from app.worker.runner import pending_slot, run_pending
 from tests.api.conftest import Fakes
@@ -21,8 +25,40 @@ from tests.worker.helpers import Clock
 pytestmark = pytest.mark.db
 
 
-def et(day: int, hour: int, minute: int = 0, second: int = 0) -> datetime:
-    return datetime(2025, 3, day, hour, minute, second, tzinfo=UTC) + timedelta(hours=5)
+FIFTEEN = timedelta(minutes=15)
+
+
+def et(day: int, hour: int, minute: int = 0, second: int = 0, *, month: int = 3) -> datetime:
+    return datetime(2025, month, day, hour, minute, second, tzinfo=UTC) + timedelta(hours=5)
+
+
+def session_bars(month: int, day: int, closes: list[float]) -> list[IntradayBarIn]:
+    """Barras de 15 min desde la apertura (9:30) con esos cierres."""
+    start = et(day, 9, 30, month=month)
+    return [
+        IntradayBarIn(ts=start + i * FIFTEEN, open=c, high=c, low=c, close=c, volume=1_000)
+        for i, c in enumerate(closes)
+    ]
+
+
+def intraday(
+    price: float,
+    quote_at: datetime,
+    bars: list[IntradayBarIn],
+    *,
+    open: float | None = None,
+    high: float | None = None,
+    low: float | None = None,
+    volume: int | None = None,
+) -> IntradayIn:
+    quote = QuoteIn(
+        symbol="DEMO", price=price, quote_at=quote_at, open=open, high=high, low=low, volume=volume
+    )
+    return IntradayIn(symbol="DEMO", quote=quote, bars=bars)
+
+
+def count(session: Session, model: type[IntradayBar] | type[IntradayQuote]) -> int:
+    return session.scalar(select(func.count()).select_from(model)) or 0
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +80,12 @@ def last_close(session: Session, symbol: str) -> tuple[date, float]:
     return row.date, row.close
 
 
+def close_on(session: Session, day: date) -> float:
+    close = session.scalar(select(PriceDaily.close).where(PriceDaily.date == day))
+    assert close is not None
+    return close
+
+
 def demo_item(client: TestClient) -> dict[str, object]:
     (item,) = client.get("/api/watchlist").json()["items"]
     assert isinstance(item, dict)
@@ -56,10 +98,11 @@ def test_cotiza_la_lista_y_el_cierre_la_reemplaza(
     assert client.post("/api/watchlist", json={"ticker": "DEMO"}).status_code == 201
     monday, close = last_close(db_session, "DEMO")
     assert monday == date(2025, 3, 3)
-    fakes.prices.quotes["DEMO"] = QuoteIn(
-        symbol="DEMO",
-        price=close * 1.02,
-        quote_at=et(4, 10, 59, 30),
+    tuesday = [close * (1 + r) for r in (0.005, 0.01, 0.0, -0.005, 0.01, 0.02)]  # 9:30-10:45
+    fakes.prices.intraday["DEMO"] = intraday(
+        close * 1.02,
+        et(4, 10, 59, 30),
+        [*session_bars(3, 3, [close] * 26), *session_bars(3, 4, tuesday)],
         open=close,
         high=close * 1.03,
         low=close * 0.99,
@@ -85,11 +128,12 @@ def test_cotiza_la_lista_y_el_cierre_la_reemplaza(
     (mover,) = client.get("/api/market").json()["gainers"]
     assert mover["change_1d"] == pytest.approx(0.02)
     assert last_close(db_session, "DEMO")[0] == monday
+    assert count(db_session, IntradayBar) == 26 + 6  # la misma consulta trae las barras
 
     # En la misma hora no se repite.
     clock.advance(minutes=20)
     assert run_pending(db_session, providers, [INTRADAY_QUOTES], clock) == []
-    assert fakes.prices.quote_calls == ["DEMO"]
+    assert fakes.prices.intraday_calls == ["DEMO"]
 
     # 18:31: el job de precios guarda el cierre del martes y manda sobre la cotización.
     fakes.prices.last_day = date(2025, 3, 4)
@@ -102,10 +146,12 @@ def test_cotiza_la_lista_y_el_cierre_la_reemplaza(
     assert tuesday == date(2025, 3, 4)
     assert (item["as_of"], item["quote_at"]) == ("2025-03-04", None)
     assert item["values"]["price"] == pytest.approx(tuesday_close)  # type: ignore[index]
-    # La de las 16:05 quedó pendiente, pero con el cierre guardado no pide nada.
+    # La de las 16:05 quedó pendiente: con el cierre guardado solo completa las barras del día
+    # (las últimas son de las 11:05) y la lista sigue con el cierre.
     (late,) = run_pending(db_session, providers, [INTRADAY_QUOTES], clock)
-    assert late.stats == {"fresh": 1, "updated": 0, "failed": 0}
-    assert fakes.prices.quote_calls == ["DEMO"]
+    assert late.stats == {"fresh": 0, "updated": 1, "failed": 0}
+    assert fakes.prices.intraday_calls == ["DEMO", "DEMO"]
+    assert demo_item(client)["quote_at"] is None
 
 
 def test_antes_de_la_primera_operacion_no_cambia_nada(
@@ -114,14 +160,15 @@ def test_antes_de_la_primera_operacion_no_cambia_nada(
     client.post("/api/watchlist", json={"ticker": "DEMO"})
     _, close = last_close(db_session, "DEMO")
     # Martes 9:50: el proveedor todavía repite el cierre del lunes.
-    fakes.prices.quotes["DEMO"] = QuoteIn(symbol="DEMO", price=close, quote_at=et(3, 16))
+    fakes.prices.intraday["DEMO"] = intraday(close, et(3, 16), session_bars(3, 3, [close] * 26))
     clock = Clock(et(4, 9, 50))
     fakes.now = clock.now
 
     (run,) = run_pending(db_session, fakes.providers(), [INTRADAY_QUOTES], clock)
 
     assert run.stats == {"fresh": 1, "updated": 0, "failed": 0}
-    assert db_session.scalar(select(func.count()).select_from(IntradayQuote)) == 0
+    assert count(db_session, IntradayQuote) == 0
+    assert count(db_session, IntradayBar) == 26  # las barras sí se guardan
     assert demo_item(client)["quote_at"] is None
 
 
@@ -130,17 +177,31 @@ def test_con_el_cierre_publicado_trae_el_cierre_en_vez_de_cotizar(
 ) -> None:
     """WSL se abre a las 17:00: la de las 16:05 quedó pendiente y el cierre ya se publicó."""
     client.post("/api/watchlist", json={"ticker": "DEMO"})
+    _, close = last_close(db_session, "DEMO")
     fakes.prices.last_day = date(2025, 3, 4)
+    fakes.prices.intraday["DEMO"] = intraday(close, et(4, 16), session_bars(3, 4, [close] * 26))
     clock = Clock(et(4, 17))
     fakes.now = clock.now
+    providers = fakes.providers()
 
-    (run,) = run_pending(db_session, fakes.providers(), [INTRADAY_QUOTES], clock)
+    (run,) = run_pending(db_session, providers, [INTRADAY_QUOTES], clock)
 
     assert (run.scheduled_for, run.stats) == (et(4, 16, 5), {"fresh": 0, "updated": 1, "failed": 0})
-    assert fakes.prices.quote_calls == []
     item = demo_item(client)
     assert (item["as_of"], item["quote_at"]) == ("2025-03-04", None)
     assert item["values"]["price"] == pytest.approx(last_close(db_session, "DEMO")[1])  # type: ignore[index]
+    # Una consulta para las barras del día, pero la cotización no se usa.
+    assert fakes.prices.intraday_calls == ["DEMO"]
+    assert (count(db_session, IntradayQuote), count(db_session, IntradayBar)) == (0, 26)
+
+    # Con las barras descargadas después del cierre, el día ya está completo.
+    inst = db_session.scalars(select(Instrument).where(Instrument.symbol == "DEMO")).one()
+    later = et(4, 17, 10)
+    again = quotes.refresh_quote(
+        db_session, providers, inst, later, load_context(db_session, later)
+    )
+    assert again.status == "fresh"
+    assert fakes.prices.intraday_calls == ["DEMO"]
 
 
 def test_falla_de_la_cotizacion_deja_el_cierre(
@@ -195,3 +256,68 @@ def test_intervalo_elegible(client: TestClient, db_session: Session) -> None:
     assert pending_slot(db_session, INTRADAY_QUOTES, et(4, 11, 20)) is None
     jobs = {j["job"]: j for j in client.get("/api/jobs").json()["jobs"]}
     assert jobs["cotizaciones"]["schedule"].startswith("solo con «Actualizar ahora»")
+
+
+def test_vistas_dia_y_semana(client: TestClient, fakes: Fakes, db_session: Session) -> None:
+    client.post("/api/watchlist", json={"ticker": "DEMO"})
+    _, close = last_close(db_session, "DEMO")
+    week = [(2, 26), (2, 27), (2, 28), (3, 3)]
+    earlier = [b for month, day in week for b in session_bars(month, day, [close] * 26)]
+    tuesday = [close * 1.01, close * 1.02]  # 9:30 y 9:45 (en curso)
+    fakes.prices.intraday["DEMO"] = intraday(
+        close * 1.02, et(4, 9, 59), [*earlier, *session_bars(3, 4, tuesday)]
+    )
+    clock = Clock(et(4, 10, 0, 20))
+    fakes.now = clock.now
+    run_pending(db_session, fakes.providers(), [INTRADAY_QUOTES], clock)
+
+    day = client.get("/api/watchlist/intraday", params={"range": "1D"}).json()
+
+    assert day["sessions"] == [
+        {"day": "2025-03-04", "open": "2025-03-04T14:30:00Z", "close": "2025-03-04T21:00:00Z"}
+    ]
+    assert (len(day["slots"]), day["slots"][0], day["slots"][-1]) == (
+        26,
+        "2025-03-04T14:30:00Z",
+        "2025-03-04T20:45:00Z",
+    )
+    (demo,) = day["series"]
+    assert demo["prices"][:2] == pytest.approx(tuesday)
+    assert demo["prices"][2:] == [None] * 24  # lo que falta de la sesión
+    assert demo["reference"] == pytest.approx(close)
+    assert demo["last"] == pytest.approx(close * 1.02)  # el precio de la lista
+    assert demo["change"] == pytest.approx(demo_item(client)["values"]["change_1d"])  # type: ignore[index]
+    assert (day["base_day"], day["live"], day["bar_minutes"]) == ("2025-03-03", True, 15)
+    assert datetime.fromisoformat(day["updated_at"]) == clock.now
+
+    week_view = client.get("/api/watchlist/intraday", params={"range": "1S"}).json()
+
+    days = ["2025-02-26", "2025-02-27", "2025-02-28", "2025-03-03", "2025-03-04"]
+    assert [s["day"] for s in week_view["sessions"]] == days
+    assert len(week_view["slots"]) == 5 * 26
+    (demo,) = week_view["series"]
+    assert demo["prices"][: 4 * 26] == pytest.approx([close] * 4 * 26)
+    assert week_view["base_day"] == "2025-02-25"
+    reference = close_on(db_session, date(2025, 2, 25))
+    assert demo["reference"] == pytest.approx(reference)
+    assert demo["change"] == pytest.approx(close * 1.02 / reference - 1)
+
+
+def test_vistas_sin_barras(client: TestClient) -> None:
+    client.post("/api/watchlist", json={"ticker": "DEMO"})
+
+    body = client.get("/api/watchlist/intraday").json()
+
+    assert (body["range"], body["sessions"], body["slots"]) == ("1D", [], [])
+    assert body["series"] == [
+        {"ticker": "DEMO", "reference": None, "prices": [], "last": None, "change": None}
+    ]
+    assert (body["updated_at"], body["live"]) == (None, False)
+    assert client.get("/api/watchlist/intraday", params={"range": "1M"}).status_code == 422
+
+
+def test_rejilla_de_15_min_con_cierre_anticipado() -> None:
+    # Viernes después de Acción de Gracias: NYSE cierra a las 13:00.
+    friday = sessions(date(2025, 11, 28), date(2025, 11, 28))
+    slots = slots_for(friday)
+    assert (len(slots), slots[0].hour, slots[-1].hour, slots[-1].minute) == (14, 9, 12, 45)

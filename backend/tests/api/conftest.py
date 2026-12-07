@@ -25,6 +25,7 @@ from app.providers.schemas import (
     FilingRef,
     HolderIn,
     InsiderTransactionIn,
+    IntradayIn,
     MacroObservationIn,
     MacroSeriesData,
     NewsIn,
@@ -33,7 +34,6 @@ from app.providers.schemas import (
     PriceHistory,
     PriceTargetIn,
     ProfileIn,
-    QuoteIn,
     QuoteInfoIn,
     RecommendationIn,
     RosterIn,
@@ -87,9 +87,9 @@ class FakePrices:
         self.unknown = {"NOEXISTE"}
         # Splits por ticker; los precios sintéticos ya se consideran ajustados.
         self.splits: dict[str, list[tuple[date, float]]] = {}
-        # Cotización del momento por ticker (job de cotizaciones).
-        self.quotes: dict[str, QuoteIn] = {}
-        self.quote_calls: list[str] = []
+        # Cotización y barras de 15 min por ticker (job de cotizaciones).
+        self.intraday: dict[str, IntradayIn] = {}
+        self.intraday_calls: list[str] = []
 
     def get_history(
         self, symbol: str, start: date | None = None, *, instrument_id: int | None = None
@@ -105,11 +105,11 @@ class FakePrices:
         ]
         return history.model_copy(update={"actions": [*history.actions, *splits]})
 
-    def get_quote(self, symbol: str) -> QuoteIn:
-        self.quote_calls.append(symbol)
-        if self.fail or symbol not in self.quotes:
+    def get_intraday(self, symbol: str) -> IntradayIn:
+        self.intraday_calls.append(symbol)
+        if self.fail or symbol not in self.intraday:
             raise EmptyData(self.name, f"sin cotización para {symbol}")
-        return self.quotes[symbol]
+        return self.intraday[symbol]
 
 
 def demo_facts() -> CompanyFacts:

@@ -8,6 +8,8 @@ import {
   formatFull,
   formatMarketMoment,
   formatMarketTime,
+  formatMarketWeekday,
+  formatSessionDay,
   formatValue,
   trend,
 } from './format'
@@ -98,6 +100,14 @@ describe('hora del mercado', () => {
     )
     expect(formatMarketTime(null)).toBe(EMPTY)
     expect(formatMarketMoment('no-es-fecha')).toBe(EMPTY)
+  })
+
+  it('días de sesión para ejes y encabezados', () => {
+    // 3:00 UTC del miércoles todavía es martes en Nueva York.
+    expect(n(formatMarketWeekday('2025-03-05T03:00:00Z'))).toBe('mar 4')
+    expect(n(formatSessionDay('2025-03-04'))).toBe('martes 4 de mar')
+    expect(formatSessionDay(null)).toBe(EMPTY)
+    expect(formatMarketWeekday('x')).toBe(EMPTY)
   })
 })
 

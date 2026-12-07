@@ -463,6 +463,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/watchlist/intraday": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorrido de 15 min de la lista (vistas Día y Semana) */
+        get: operations["get_watchlist_intraday_api_watchlist_intraday_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/watchlist/{ticker}": {
         parameters: {
             query?: never;
@@ -2331,6 +2348,31 @@ export interface components {
             /** Derivative */
             derivative: boolean;
         };
+        /** IntradaySeriesOut */
+        IntradaySeriesOut: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * Reference
+             * @description Último cierre antes del rango: base del cambio
+             */
+            reference: number | null;
+            /**
+             * Prices
+             * @description Cierre de cada barra de 15 min, alineado con `slots`; null si no hay
+             */
+            prices: (number | null)[];
+            /**
+             * Last
+             * @description Precio vigente de la lista si es de la última sesión; si no, última barra
+             */
+            last: number | null;
+            /**
+             * Change
+             * @description `last` contra `reference`
+             */
+            change: number | null;
+        };
         /** IssueOut */
         IssueOut: {
             /** Id */
@@ -2502,6 +2544,24 @@ export interface components {
             pending_series: string[];
             /** Warnings */
             warnings: string[];
+        };
+        /** MarketSessionOut */
+        MarketSessionOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Open
+             * Format: date-time
+             */
+            open: string;
+            /**
+             * Close
+             * Format: date-time
+             */
+            close: string;
         };
         /** MetricOut */
         MetricOut: {
@@ -4105,6 +4165,43 @@ export interface components {
              */
             tags: number[];
         };
+        /** WatchlistIntradayOut */
+        WatchlistIntradayOut: {
+            /**
+             * Range
+             * @enum {string}
+             */
+            range: "1D" | "1S";
+            /** Bar Minutes */
+            bar_minutes: number;
+            /**
+             * Sessions
+             * @description Sesiones del rango (vacío si todavía no hay barras)
+             */
+            sessions: components["schemas"]["MarketSessionOut"][];
+            /**
+             * Slots
+             * @description Inicio de cada barra de 15 min del rango, en UTC
+             */
+            slots: string[];
+            /** Series */
+            series: components["schemas"]["IntradaySeriesOut"][];
+            /**
+             * Base Day
+             * @description Fecha del cierre contra el que se mide el cambio
+             */
+            base_day: string | null;
+            /**
+             * Updated At
+             * @description Última descarga de barras del rango
+             */
+            updated_at: string | null;
+            /**
+             * Live
+             * @description La última sesión del rango sigue abierta
+             */
+            live: boolean;
+        };
         /** WatchlistItemOut */
         WatchlistItemOut: {
             /** Ticker */
@@ -5142,6 +5239,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchlistItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_watchlist_intraday_api_watchlist_intraday_get: {
+        parameters: {
+            query?: {
+                /** @description 1D: última sesión con barras; 1S: las últimas 5 */
+                range?: "1D" | "1S";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistIntradayOut"];
                 };
             };
             /** @description Validation Error */

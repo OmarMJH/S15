@@ -1323,6 +1323,21 @@ sections:
           vuelve al cierre oficial cuando llega. Si la app estuvo apagada, cada job corre una sola
           vez al volver.
 
+      - id: vistas-dia-semana
+        term: Vistas Día y Semana
+        aliases: [intradía, 15 minutos, recorrido del día]
+        summary: >-
+          En la lista, una gráfica por ticker con su precio cada 15 minutos en la última sesión
+          (Día) o en las últimas 5 (Semana).
+        details: >-
+          Las barras llegan en la misma consulta que la cotización de la lista, así que se
+          actualizan a su ritmo (cada hora por omisión): la línea crece con cada actualización y
+          un punto marca la última. Cada barra se dibuja en su hora de inicio con su cierre, como
+          en Yahoo. La línea punteada es el cierre anterior al rango y el cambio se mide contra él
+          (en Semana, contra el cierre previo a la primera sesión). Cada gráfica tiene su propia
+          escala para que se vea el movimiento de cada ticker; para comparar tamaños usa el
+          porcentaje. Se guardan 14 días de barras.
+
       - id: snapshot
         term: Foto diaria (snapshot)
         aliases: [snapshot, foto, as of]

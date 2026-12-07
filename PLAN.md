@@ -611,7 +611,7 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
 | Filings | Diario | Revisa en SEC `submissions` si hay 10-Q/10-K nuevos de la lista. Si los hay, descarga `companyfacts` y recalcula fundamentales, ratios y scores. Calcula los estados point-in-time que falten (3.3). |
 | Analistas y eventos | Diario | Recomendaciones, sorpresas, calendario, insiders y noticias (Finnhub); califica el tono de los titulares nuevos (3.4). |
 | Perfiles y pares | Semanal | Perfil, industria y pares. |
-| Cotizaciones de la lista | Cada hora con el mercado abierto (15 min, 30 min, 2 h o apagado, a elegir en la lista) | Precio del momento de la lista de interés y su snapshot a ese precio, aparte del de cierre (M1, 4.5.2). |
+| Cotizaciones de la lista | Cada hora con el mercado abierto (15 min, 30 min, 2 h o apagado, a elegir en la lista) | Precio del momento de la lista de interés y su snapshot a ese precio, aparte del de cierre (M1, 4.5.2), más sus barras de 15 min de las últimas 5 sesiones (M2). |
 | Mantenimiento | Semanal | Limpieza de caché vencida y respaldo de la base (`pg_dump`). |
 
 - **Recuperación sin repeticiones:** como WSL se abre a mano (6.3), lo normal es que al arrancar haya horarios que pasaron con todo apagado. Cada minuto, el worker calcula el último horario de cada job y lo compara con `job_runs`:
@@ -847,6 +847,7 @@ Todas llevan además `source` y `loaded_at`. Cambios al construirlo (2.6): `news
 | `data_issues` | `id` | `instrument_id`, `dataset`, `check`, `details`, `detected_at`, `resolved` | MVP |
 | `job_runs` | `id` | `job`, `scheduled_for` (horario que cubre), `started_at`, `finished_at`, `status` (`running`, `success`, `partial`, `error`, `interrupted`), `stats` (JSON), `error`, `request_id` (solicitud manual que la originó) | MVP (2026-11-25) |
 | `job_requests` | `id` | `job`, `params`, `requested_at`, `picked_at`, `done_at` | Fase 2 (hecho, 2.1) |
+| `intraday_bars` | `instrument_id`, `ts` (inicio de la barra) | `open`, `high`, `low`, `close` (sin ajustar), `volume`, `source`, `loaded_at` | 2026-12-07 (M2, 4.5.2) |
 | `app_settings` | `key` | `value` (JSON), `updated_at`. Hoy solo `quote_interval_minutes` | 2026-12-07 (M1, 4.5.2) |
 
 #### Retención y tamaño
@@ -858,6 +859,7 @@ Todas llevan además `source` y `loaded_at`. Cambios al construirlo (2.6): `news
 | `news` | 90 días |
 | `metrics_snapshot` | 1 año (permite alertas por cambio de señal) |
 | `intraday_quotes` | 7 días (la del día deja de usarse al llegar el cierre) |
+| `intraday_bars` | 14 días (la vista Semana usa las últimas 5 sesiones) |
 | Todo lo demás | Sin borrar |
 
 Tamaño esperado: del orden de 1 GB o menos con ~100 tickers en la lista y algunos cientos consultados. El mayor volumen son `xbrl_facts` y `raw_responses`.
@@ -1242,6 +1244,8 @@ Mejoras pedidas después de cerrar la fase 3 (la fase 3 queda como estaba).
 | # | Entregable | Estado | Notas |
 |---|-----------|--------|-------|
 | M1 | Cotizaciones de la lista durante la sesión, con intervalo elegible | Hecho (2026-12-07) | Job `cotizaciones`: con el mercado abierto pide el precio del momento de cada ticker de la lista (yfinance, `history(period="1d")`: precio y hora de la última operación, más apertura, máximo, mínimo y volumen del día) y recalcula su snapshot con esa cotización como barra provisional del día. Horarios en punto (cada hora: 10:00 … 15:00) y uno al cierre + 5 min; respeta feriados y cierres anticipados. En la lista, el selector «Precios con el mercado abierto» (cada 15 min, 30 min, 1 h —por omisión—, 2 h o solo al cierre) se guarda en `app_settings` y el worker lo aplica en su siguiente ciclo; dice si el mercado está abierto y cuándo es la siguiente. El encabezado dice de qué hora son los precios, la lista se recarga sola cuando termina un job y el dashboard toma el mismo precio para las que más suben y bajan. Revisado con una copia de la base real (12 tickers): las 12 cotizaciones de las 16:00 tardaron 17 s y el cambio del día coincide con el que da Yahoo (`chartPreviousClose`); a las 16:55, el job trajo el cierre oficial en su lugar y la lista pasó a él. Vista en claro, oscuro y a 390 px. |
+
+| M2 | Vistas Día y Semana en la lista | Hecho (2026-12-07) | Junto a Tabla y Mapa, una gráfica por ticker con su precio cada 15 min en la última sesión (Día) o en las últimas 5 (Semana), en % contra el cierre anterior al rango (línea punteada), con un punto en la última actualización, líneas en cada hora (Día) o en cada sesión (Semana) y escala propia. Respetan los filtros y el orden del screener. La consulta del job `cotizaciones` pasa a `history(period="5d", interval="15m")`: trae la cotización (metadato `regularMarket*`) y las barras en una sola llamada, que se guardan en `intraday_bars` (`GET /api/watchlist/intraday?range=1D\|1S`). Después del cierre, si las barras del día se bajaron antes de que terminara la sesión, se piden una vez más. Revisado con una copia de la base real (12 tickers): ruta del cierre en 35 s (12 cierres + 12 descargas intradía, 130 barras por ticker); una segunda corrida no hizo llamadas; el cambio de la vista Día es idéntico al de la tabla en los 12, la última barra queda a menos de 0.13 % del cierre oficial y la base de la Semana de NVDA (152.55) coincide con el `chartPreviousClose` de Yahoo. Vista en claro, oscuro y a 390 px. |
 
 **Decisiones de M1:**
 

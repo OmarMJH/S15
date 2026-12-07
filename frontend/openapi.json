@@ -1420,6 +1420,55 @@
         }
       }
     },
+    "/api/watchlist/intraday": {
+      "get": {
+        "tags": [
+          "lista de interés"
+        ],
+        "summary": "Recorrido de 15 min de la lista (vistas Día y Semana)",
+        "operationId": "get_watchlist_intraday_api_watchlist_intraday_get",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1D",
+                "1S"
+              ],
+              "type": "string",
+              "description": "1D: última sesión con barras; 1S: las últimas 5",
+              "default": "1D",
+              "title": "Range"
+            },
+            "description": "1D: última sesión con barras; 1S: las últimas 5"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistIntradayOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/watchlist/{ticker}": {
       "patch": {
         "tags": [
@@ -6945,6 +6994,74 @@
         ],
         "title": "InsiderTradeOut"
       },
+      "IntradaySeriesOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Último cierre antes del rango: base del cambio"
+          },
+          "prices": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Prices",
+            "description": "Cierre de cada barra de 15 min, alineado con `slots`; null si no hay"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last",
+            "description": "Precio vigente de la lista si es de la última sesión; si no, última barra"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change",
+            "description": "`last` contra `reference`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "reference",
+          "prices",
+          "last",
+          "change"
+        ],
+        "title": "IntradaySeriesOut"
+      },
       "IssueOut": {
         "properties": {
           "id": {
@@ -7420,6 +7537,32 @@
           "warnings"
         ],
         "title": "MarketOut"
+      },
+      "MarketSessionOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "open": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Open"
+          },
+          "close": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Close"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "open",
+          "close"
+        ],
+        "title": "MarketSessionOut"
       },
       "MetricOut": {
         "properties": {
@@ -12365,6 +12508,89 @@
           "ticker"
         ],
         "title": "WatchlistAdd"
+      },
+      "WatchlistIntradayOut": {
+        "properties": {
+          "range": {
+            "type": "string",
+            "enum": [
+              "1D",
+              "1S"
+            ],
+            "title": "Range"
+          },
+          "bar_minutes": {
+            "type": "integer",
+            "title": "Bar Minutes"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/MarketSessionOut"
+            },
+            "type": "array",
+            "title": "Sessions",
+            "description": "Sesiones del rango (vacío si todavía no hay barras)"
+          },
+          "slots": {
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "type": "array",
+            "title": "Slots",
+            "description": "Inicio de cada barra de 15 min del rango, en UTC"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/IntradaySeriesOut"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "base_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Day",
+            "description": "Fecha del cierre contra el que se mide el cambio"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "Última descarga de barras del rango"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live",
+            "description": "La última sesión del rango sigue abierta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "range",
+          "bar_minutes",
+          "sessions",
+          "slots",
+          "series",
+          "base_day",
+          "updated_at",
+          "live"
+        ],
+        "title": "WatchlistIntradayOut"
       },
       "WatchlistItemOut": {
         "properties": {

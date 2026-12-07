@@ -24,6 +24,7 @@ import type {
   Position,
   PriceSeries,
   QuoteSettings,
+  WatchlistIntraday,
   Ratios,
   Scores,
   ScreenerMeta,
@@ -375,6 +376,31 @@ export const quoteSettings: QuoteSettings = {
   default_minutes: 60,
   market_open: true,
   next_slot: '2025-03-04T17:00:00Z',
+}
+
+/** Martes 4-mar-2025: barras de 15 min de 9:30 a 10:45 (la última en curso). */
+const tuesdaySlots = Array.from({ length: 26 }, (_, i) =>
+  new Date(Date.parse('2025-03-04T14:30:00Z') + i * 15 * 60_000).toISOString().replace('.000', ''),
+)
+
+export const watchlistIntraday: WatchlistIntraday = {
+  range: '1D',
+  bar_minutes: 15,
+  sessions: [{ day: '2025-03-04', open: '2025-03-04T14:30:00Z', close: '2025-03-04T21:00:00Z' }],
+  slots: tuesdaySlots,
+  series: [
+    {
+      ticker: 'DEMO',
+      reference: 100,
+      prices: [100.5, 101, 100, 99.5, 101, 102, ...Array<null>(20).fill(null)],
+      last: 102,
+      change: 0.02,
+    },
+    { ticker: 'SPY', reference: 500, prices: Array<null>(26).fill(null), last: null, change: null },
+  ],
+  base_day: '2025-03-03',
+  updated_at: '2025-03-04T16:00:20Z',
+  live: true,
 }
 
 export const ratios: Ratios = {

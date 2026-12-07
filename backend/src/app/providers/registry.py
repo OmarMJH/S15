@@ -25,12 +25,12 @@ from app.providers.schemas import (
     EarningsSurpriseIn,
     EstimateIn,
     InsiderTransactionIn,
+    IntradayIn,
     MacroSeriesData,
     NewsIn,
     OwnershipIn,
     PriceHistory,
     ProfileIn,
-    QuoteIn,
     QuoteInfoIn,
     RecommendationIn,
     TickerEntry,
@@ -48,7 +48,7 @@ class PriceProvider(NamedProvider, Protocol):
     def get_history(
         self, symbol: str, start: date | None = None, *, instrument_id: int | None = None
     ) -> PriceHistory: ...
-    def get_quote(self, symbol: str) -> QuoteIn: ...
+    def get_intraday(self, symbol: str) -> IntradayIn: ...
 
 
 class FundamentalsProvider(NamedProvider, Protocol):

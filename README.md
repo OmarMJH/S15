@@ -202,6 +202,8 @@ En **Lista** (`/lista`) agregas los tickers que sigues, con notas y etiquetas. E
 
 **Precios durante la sesión.** Con el mercado abierto, la lista toma el precio del momento cada hora (10:00, 11:00 … 15:00 y una última a las 16:05, hora de Nueva York). El selector «Precios con el mercado abierto» lo cambia a cada 15 o 30 min, cada 2 horas o solo al cierre, y dice cuándo llega la siguiente. Con ese precio se recalculan el cambio del día, los rendimientos, el técnico, el riesgo y los múltiplos (P/E, market cap, yield…), y el encabezado dice de qué hora son. Es provisional: la ficha, el backtesting y las alertas siguen con cierres, y cuando llega el cierre oficial la lista vuelve a él.
 
+**Vistas Día y Semana.** Junto a Tabla y Mapa, la lista tiene una gráfica por ticker con su precio cada 15 minutos en la última sesión (Día) o en las últimas 5 (Semana), contra el cierre anterior. Las barras llegan en la misma consulta que la cotización, así que la línea crece con cada actualización y un punto marca la última. Respetan los filtros y el orden del screener.
+
 El **screener** de la misma vista filtra la lista por cualquier métrica, señal, sector, zona de Altman o etiqueta. Trae presets (Value, Quality, Growth, Dividendos, Magic Formula, Momentum), filtros guardados, columnas a elegir, exportación a CSV y un mapa por sector (tamaño = market cap, color = rendimiento del periodo).
 
 Los ETF y fondos (VOO, IAU, SLV…) se reconocen con el tipo que reporta el proveedor de precios. Muestran precio, técnico y riesgo, pero no estados financieros, scores ni valoración, aunque presenten 10-K como los fideicomisos de oro o plata.
@@ -286,8 +288,8 @@ Los tickers de la lista, las posiciones abiertas del portafolio y los tickers co
 | `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts`. Calcula los fundamentales point-in-time que falten para el backtesting |
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y el portafolio, de los índices y de los 11 ETFs sectoriales, las 17 series de FRED del dashboard y snapshot de la lista |
 | `analistas_eventos` | Diario, 06:00 | Analistas, calendario, insiders, noticias, precio objetivo, estimados y short interest; industria, pares e institucionales cada 7 días |
-| `cotizaciones` | Cada hora con el mercado abierto (elegible en la lista) | Precio del momento de la lista de interés y su snapshot a ese precio. Si el cierre ya se publicó, trae el cierre |
-| `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año, cotizaciones de más de 7 días) y genera el respaldo semanal |
+| `cotizaciones` | Cada hora con el mercado abierto (elegible en la lista) | Precio del momento de la lista de interés, su snapshot a ese precio y sus barras de 15 min de las últimas 5 sesiones (vistas Día y Semana). Si el cierre ya se publicó, trae el cierre y completa las barras del día |
+| `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año, cotizaciones de más de 7 días, barras de 15 min de más de 14) y genera el respaldo semanal |
 
 Al terminar `filings`, `precios_macro` y `analistas_eventos` se revisan las alertas (las cotizaciones no las disparan).
 

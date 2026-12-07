@@ -41,6 +41,8 @@ from app.providers.schemas import (
     CorporateActionIn,
     EstimateIn,
     HolderIn,
+    IntradayBarIn,
+    IntradayIn,
     OwnershipIn,
     PriceBar,
     PriceHistory,
@@ -116,37 +118,76 @@ def _moment(value: Any) -> datetime | None:
     return moment
 
 
-def parse_quote(symbol: str, frame: pd.DataFrame, meta: dict[str, Any]) -> QuoteIn | None:
-    """Cotización con el metadato de `history(period="1d")` y su barra del día.
+INTRADAY_PERIOD = "5d"  # las últimas 5 sesiones (vista Semana)
+INTRADAY_INTERVAL = "15m"
+_QUOTE_META = (
+    "regularMarketPrice",
+    "regularMarketTime",
+    "regularMarketDayHigh",
+    "regularMarketDayLow",
+    "regularMarketVolume",
+)
 
-    El precio y la hora salen del metadato (`regularMarketPrice`, `regularMarketTime`); la
-    apertura, el máximo, el mínimo y el volumen, de la barra, si es de la misma sesión.
+
+def _bars(frame: pd.DataFrame) -> list[IntradayBarIn]:
+    if frame.empty:
+        return []
+    index = pd.DatetimeIndex(frame.index)
+    index = index.tz_localize(NEW_YORK) if index.tz is None else index
+    data = frame.reindex(columns=["Open", "High", "Low", "Close", "Volume"])
+    bars: list[IntradayBarIn] = []
+    for ts, op, hi, lo, cl, vol in zip(index, *(data[c].to_numpy() for c in data), strict=True):
+        close, volume = _num(cl), _num(vol)
+        if close is None or close <= 0:
+            continue
+        bars.append(
+            IntradayBarIn(
+                ts=ts.to_pydatetime().astimezone(UTC),
+                open=_num(op),
+                high=_num(hi),
+                low=_num(lo),
+                close=close,
+                volume=int(volume) if volume is not None else None,
+            )
+        )
+    return bars
+
+
+def parse_intraday(symbol: str, frame: pd.DataFrame, meta: dict[str, Any]) -> IntradayIn | None:
+    """Barras de 15 minutos y cotización de `history(period="5d", interval="15m")`.
+
+    El precio, la hora, el máximo, el mínimo y el volumen del día salen del metadato
+    (`regularMarket*`); la apertura, de la primera barra de esa sesión. Si al metadato le
+    falta algo, se arma con las barras de la sesión.
     """
     quote_at = _moment(meta.get("regularMarketTime"))
     if quote_at is None:
         return None
-    row: dict[str, Any] = {}
-    if not frame.empty:
-        index = pd.DatetimeIndex(frame.index)
-        last = index[-1]
-        same_day = last.tz_convert(NEW_YORK).date() if last.tzinfo else last.date()
-        if same_day == quote_at.astimezone(NEW_YORK).date():
-            row = {str(k): v for k, v in frame.iloc[-1].items()}
     try:
-        price = _num(meta.get("regularMarketPrice")) or _num(row.get("Close"))
-        volume = _num(row.get("Volume"))
-        values = {k: _num(row.get(k.capitalize())) for k in ("open", "high", "low")}
+        bars = _bars(frame)
+        day = quote_at.astimezone(NEW_YORK).date()
+        today = [b for b in bars if b.ts.astimezone(NEW_YORK).date() == day]
+        price = _num(meta.get("regularMarketPrice")) or (bars[-1].close if bars else None)
+        high = _num(meta.get("regularMarketDayHigh"))
+        low = _num(meta.get("regularMarketDayLow"))
+        volume = _num(meta.get("regularMarketVolume"))
     except (TypeError, ValueError):
         return None
     if price is None or price <= 0:
         return None
-    return QuoteIn(
+    highs = [b.high for b in today if b.high is not None]
+    lows = [b.low for b in today if b.low is not None]
+    volumes = [b.volume for b in today if b.volume is not None]
+    quote = QuoteIn(
         symbol=symbol,
         price=price,
         quote_at=quote_at,
-        volume=int(volume) if volume is not None else None,
-        **values,
+        open=today[0].open if today else None,
+        high=high or (max(highs) if highs else None),
+        low=low or (min(lows) if lows else None),
+        volume=int(volume) if volume is not None else (sum(volumes) if volumes else None),
     )
+    return IntradayIn(symbol=symbol, quote=quote, bars=bars)
 
 
 # --- Analistas, propiedad y short interest (entregable 2.6) --------------------------------
@@ -518,11 +559,11 @@ class YFinanceProvider(_AnalysisMixin):
         self._record(started, 200, None)
         return frame, _metadata(ticker)
 
-    def get_quote(self, symbol: str) -> QuoteIn:
-        """Precio de la sesión en curso: una consulta ligera (`period="1d"`).
+    def get_intraday(self, symbol: str) -> IntradayIn:
+        """Cotización y barras de 15 minutos de las últimas 5 sesiones, en una sola consulta.
 
-        No se guarda la respuesta cruda: la cotización misma queda en `intraday_quotes` y se
-        reemplaza en cada consulta; el cierre oficial llega con `get_history`.
+        No se guarda la respuesta cruda: las barras quedan en `intraday_bars` y se reescriben
+        en cada consulta; el cierre oficial llega con `get_history`.
         """
         retrying = make_retrying(
             max_attempts=self.max_attempts,
@@ -530,35 +571,37 @@ class YFinanceProvider(_AnalysisMixin):
             max_wait=60.0,
             sleep=self.sleep,
         )
-        return retrying(self._download_quote, symbol)
+        return retrying(self._download_intraday, symbol)
 
-    def _download_quote(self, symbol: str) -> QuoteIn:
+    def _download_intraday(self, symbol: str) -> IntradayIn:
         self.limiter.acquire()
         started = time.perf_counter()
         try:
             ticker = self.ticker_factory(symbol)
-            frame = ticker.history(period="1d", interval="1d", auto_adjust=False, actions=False)
+            frame = ticker.history(
+                period=INTRADAY_PERIOD,
+                interval=INTRADAY_INTERVAL,
+                auto_adjust=False,
+                actions=False,
+                prepost=False,
+            )
             meta = getattr(ticker, "history_metadata", None)
             getter = getattr(meta, "get", None)
-            info = (
-                {k: getter(k) for k in ("regularMarketPrice", "regularMarketTime")}
-                if callable(getter)
-                else {}
-            )
+            info = {k: getter(k) for k in _QUOTE_META} if callable(getter) else {}
         except Exception as exc:
             error: ProviderError = (
                 RateLimited(self.name, "límite de peticiones")
                 if _is_rate_limit(exc)
                 else ProviderUnavailable(self.name, f"{type(exc).__name__}: {exc}")
             )
-            self._record(started, None, str(error), endpoint="quote")
+            self._record(started, None, str(error), endpoint="intraday")
             raise error from exc
-        quote = parse_quote(symbol, frame if frame is not None else pd.DataFrame(), info)
-        if quote is None:
-            self._record(started, 200, "respuesta sin precio", endpoint="quote")
+        data = parse_intraday(symbol, frame if frame is not None else pd.DataFrame(), info)
+        if data is None:
+            self._record(started, 200, "respuesta sin precio", endpoint="intraday")
             raise EmptyData(self.name, f"sin cotización para {symbol}")
-        self._record(started, 200, None, endpoint="quote")
-        return quote
+        self._record(started, 200, None, endpoint="intraday")
+        return data
 
     def _record(
         self, started: float, status: int | None, error: str | None, *, endpoint: str = "history"
