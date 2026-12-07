@@ -11,6 +11,7 @@ from starlette.types import Scope
 from app import __version__
 from app.api import (
     alerts,
+    backtests,
     companies,
     data_status,
     events,
@@ -71,6 +72,7 @@ def create_app() -> FastAPI:
         portfolio.router,
         portfolio_analysis.router,
         alerts.router,
+        backtests.router,
         jobs.router,
     ):
         app.include_router(router, prefix="/api")

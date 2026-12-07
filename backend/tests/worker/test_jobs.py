@@ -7,8 +7,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Instrument, JobRequest, MetricsSnapshot
-from app.services import freshness
+from app.db.models import Instrument, JobRequest, MetricsSnapshot, RawResponse
+from app.services import freshness, pit
 from app.services import watchlist as wl
 from app.worker.jobs import (
     ANALYSTS_AND_EVENTS,
@@ -19,7 +19,8 @@ from app.worker.jobs import (
     prices_and_macro,
 )
 from app.worker.runner import REFRESH_JOB, JobContext, mark_interrupted, run_pending
-from tests.api.conftest import Fakes
+from tests.api.conftest import Fakes, demo_facts
+from tests.normalization.factsbuilder import sec_payload
 from tests.worker.helpers import FRIDAY_SLOT, THURSDAY, THURSDAY_SLOT, WEDNESDAY_SLOT, Clock
 
 pytestmark = pytest.mark.db
@@ -216,6 +217,43 @@ def test_filings_una_revision_por_horario(db_session: Session, clock: Clock) -> 
     assert wednesday.stats["updated"] == 1
     assert wednesday.stats["snapshots"] == 1
     assert (fakes.sec.submissions_calls, fakes.sec.facts_calls) == (2, 1)
+
+
+def test_filings_calcula_los_estados_point_in_time_que_faltan(
+    db_session: Session, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fakes = _with_demo(db_session, clock, "SPY")
+    demo = db_session.scalars(select(Instrument).where(Instrument.symbol == "DEMO")).one()
+    db_session.add(
+        RawResponse(
+            provider="sec_edgar",
+            endpoint="companyfacts",
+            params={},
+            instrument_id=demo.id,
+            status=200,
+            payload=sec_payload(demo_facts()),
+        )
+    )
+    db_session.commit()
+    clock.now = datetime(2025, 3, 4, 13, 0, tzinfo=UTC)
+
+    (first,) = run_pending(db_session, fakes.providers(), [FILINGS], clock)
+
+    assert first.stats["pit"] == len(pit.filing_dates(demo_facts()))
+    assert pit.load_history(db_session, demo.id)
+
+    # Al día siguiente no falta ninguno; si uno falla, el job lo reporta y sigue.
+    monkeypatch.setattr(pit, "refresh", _fail)
+    clock.now = datetime(2025, 3, 5, 13, 0, tzinfo=UTC)
+    (second,) = run_pending(db_session, fakes.providers(), [FILINGS], clock)
+    assert "pit" not in second.stats
+    assert second.error == "DEMO: falló el cálculo point-in-time (ver los logs)"
+
+
+def _fail(session: Session, inst: Instrument) -> pit.PitRefresh:
+    if inst.symbol == "DEMO":
+        raise RuntimeError("falla de prueba")
+    return pit.PitRefresh(0, None)
 
 
 def test_filings_sin_sec_no_cuenta_como_falla(db_session: Session, clock: Clock) -> None:

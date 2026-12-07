@@ -4,7 +4,8 @@
 alguna alerta activa (`tracked_instruments`).
 
 - `filings` (diario, 07:00): revisa en la SEC si hay 10-Q/10-K nuevos de la lista.
-  `companyfacts` solo se descarga si hay filing nuevo.
+  `companyfacts` solo se descarga si hay filing nuevo. Al final calcula los estados
+  point-in-time que falten (3.3).
 - `precios_macro` (días hábiles de NYSE, 18:30): precios de la lista, de los índices y de los 11
   ETFs sectoriales, las series de FRED del dashboard (incluidas DTB3 y DGS10) y el snapshot.
 - `analistas_eventos` (diario, 06:00): industria y pares (cada 7 días), recomendaciones,
@@ -29,7 +30,7 @@ from app.core.config import get_settings
 from app.db.models import Instrument
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
-from app.services import alerts, events, telegram
+from app.services import alerts, events, pit, telegram
 from app.services import company_data as cd
 from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
@@ -86,6 +87,22 @@ def check_alerts(
     session.commit()
     if delivery.status == "failed":
         errors.append(f"Telegram: {delivery.error}")
+
+
+def refresh_pit(session: Session, stats: dict[str, int], errors: list[str]) -> None:
+    """Estados point-in-time de la lista para el backtesting (3.3); solo calcula los que
+    faltan: la primera vez toda la historia (~2 s por empresa), después cada filing nuevo."""
+    computed = 0
+    for inst in tracked_instruments(session):
+        try:
+            computed += pit.refresh(session, inst).computed
+            session.commit()
+        except Exception:
+            session.rollback()
+            logger.exception("falló el cálculo point-in-time de %s", inst.symbol)
+            errors.append(f"{inst.symbol}: falló el cálculo point-in-time (ver los logs)")
+    if computed:
+        stats["pit"] = computed
 
 
 def _refresh_split(session: Session, providers: Providers, inst: Instrument) -> None:
@@ -190,6 +207,7 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
     if changed:
         stats["snapshots"] = refresh_snapshots(session, changed)
         session.commit()
+    refresh_pit(session, stats, errors)
     check_alerts(session, ctx, stats, errors)
     return _outcome(stats, errors, ("fresh", "unchanged", "updated"))
 

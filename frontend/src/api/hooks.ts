@@ -8,6 +8,8 @@ import {
   type AlertRuleIn,
   type AlertRulePatch,
   type AlertRules,
+  type Backtest,
+  type BacktestIn,
   type TelegramTest,
   type Unread,
   type CompanySummary,
@@ -600,5 +602,14 @@ export function useMarkAlertsRead() {
 export function useTestTelegram() {
   return useMutation({
     mutationFn: () => sendJson<TelegramTest>('POST', '/alerts/telegram/test'),
+  })
+}
+
+// --- Backtesting (3.3) -------------------------------------------------------------------
+
+/** Corre un backtest; no se guarda en caché: cada corrida usa los datos de ese momento. */
+export function useRunBacktest() {
+  return useMutation({
+    mutationFn: (body: BacktestIn) => sendJson<Backtest>('POST', '/backtests', body),
   })
 }

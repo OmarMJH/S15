@@ -2455,6 +2455,62 @@
         }
       }
     },
+    "/api/backtests": {
+      "post": {
+        "tags": [
+          "backtesting"
+        ],
+        "summary": "Corre un backtest: cruce de medias de un ticker o screener con rebalanceo",
+        "operationId": "run_backtest_api_backtests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SmaBacktestIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ScreenBacktestIn"
+                  }
+                ],
+                "title": "Body",
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "sma_cross": "#/components/schemas/SmaBacktestIn",
+                    "screen": "#/components/schemas/ScreenBacktestIn"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -3376,6 +3432,455 @@
           "warnings"
         ],
         "title": "AnalystsOut"
+      },
+      "BacktestLineOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "strategy",
+              "buy_hold",
+              "universe",
+              "benchmark"
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Valor de la cartera al cierre de cada sesión"
+          },
+          "final_value": {
+            "type": "number",
+            "title": "Final Value"
+          },
+          "total_return": {
+            "type": "number",
+            "title": "Total Return"
+          },
+          "cagr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cagr"
+          },
+          "volatility": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volatility"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "max_drawdown": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Drawdown"
+          },
+          "max_drawdown_peak": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Drawdown Peak"
+          },
+          "max_drawdown_trough": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Drawdown Trough"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "values",
+          "final_value",
+          "total_return",
+          "cagr",
+          "volatility",
+          "sharpe",
+          "max_drawdown",
+          "max_drawdown_peak",
+          "max_drawdown_trough"
+        ],
+        "title": "BacktestLineOut"
+      },
+      "BacktestOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sma_cross",
+              "screen"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "capital": {
+            "type": "number",
+            "title": "Capital"
+          },
+          "cost_pct": {
+            "type": "number",
+            "title": "Cost Pct"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestLineOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "La estrategia primero"
+          },
+          "drawdown": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Drawdown",
+            "description": "De la estrategia, alineado con `dates`"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/BacktestStatsOut"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestTradeOut"
+            },
+            "type": "array",
+            "title": "Trades"
+          },
+          "rebalances": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestRebalanceOut"
+            },
+            "type": "array",
+            "title": "Rebalances"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "pit_computed": {
+            "type": "integer",
+            "title": "Pit Computed",
+            "description": "Estados point-in-time calculados en esta corrida"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "start",
+          "end",
+          "capital",
+          "cost_pct",
+          "dates",
+          "lines",
+          "drawdown",
+          "stats",
+          "trades",
+          "rebalances",
+          "warnings",
+          "pit_computed"
+        ],
+        "title": "BacktestOut"
+      },
+      "BacktestPickOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Valor del campo de orden"
+          },
+          "filed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filed",
+            "description": "Filing cuyos fundamentales se usaron"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "value",
+          "filed"
+        ],
+        "title": "BacktestPickOut"
+      },
+      "BacktestRebalanceOut": {
+        "properties": {
+          "signal": {
+            "type": "string",
+            "format": "date",
+            "title": "Signal",
+            "description": "Cierre con el que se evaluó el filtro"
+          },
+          "executed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executed",
+            "description": "Apertura en la que se operó"
+          },
+          "evaluated": {
+            "type": "integer",
+            "title": "Evaluated"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestPickOut"
+            },
+            "type": "array",
+            "title": "Picks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "signal",
+          "executed",
+          "evaluated",
+          "passed",
+          "picks"
+        ],
+        "title": "BacktestRebalanceOut"
+      },
+      "BacktestStatsOut": {
+        "properties": {
+          "trades": {
+            "type": "integer",
+            "title": "Trades"
+          },
+          "closed": {
+            "type": "integer",
+            "title": "Closed"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate",
+            "description": "Operaciones cerradas con ganancia"
+          },
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average",
+            "description": "Rendimiento promedio de las cerradas"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst"
+          },
+          "exposure": {
+            "type": "number",
+            "title": "Exposure",
+            "description": "Fracción de sesiones con alguna posición"
+          },
+          "average_invested": {
+            "type": "number",
+            "title": "Average Invested"
+          },
+          "costs": {
+            "type": "number",
+            "title": "Costs",
+            "description": "Costos pagados en total, en USD"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trades",
+          "closed",
+          "win_rate",
+          "average",
+          "best",
+          "worst",
+          "exposure",
+          "average_invested",
+          "costs"
+        ],
+        "title": "BacktestStatsOut"
+      },
+      "BacktestTradeOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "entry_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Entry Date"
+          },
+          "entry_price": {
+            "type": "number",
+            "title": "Entry Price",
+            "description": "Apertura ajustada por splits y dividendos"
+          },
+          "exit_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Date",
+            "description": "Vacía si sigue abierta al final"
+          },
+          "exit_price": {
+            "type": "number",
+            "title": "Exit Price"
+          },
+          "return": {
+            "type": "number",
+            "title": "Return",
+            "description": "Con dividendos y sin costos"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "entry_date",
+          "entry_price",
+          "exit_date",
+          "exit_price",
+          "return",
+          "sessions"
+        ],
+        "title": "BacktestTradeOut"
       },
       "Bar": {
         "properties": {
@@ -9669,6 +10174,152 @@
         ],
         "title": "ScoresOut"
       },
+      "ScreenBacktestIn": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "Primera sesión; por omisión, 10 años antes del fin"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "Última sesión; por omisión, el último cierre"
+          },
+          "capital": {
+            "type": "number",
+            "maximum": 1000000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Capital",
+            "description": "Capital inicial en USD",
+            "default": 10000
+          },
+          "cost_pct": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Cost Pct",
+            "description": "Costo de cada compra o venta, en % del monto (comisión + deslizamiento)",
+            "default": 0.1
+          },
+          "kind": {
+            "type": "string",
+            "const": "screen",
+            "title": "Kind",
+            "default": "screen"
+          },
+          "universe": {
+            "type": "string",
+            "enum": [
+              "watchlist",
+              "tickers"
+            ],
+            "title": "Universe",
+            "default": "watchlist"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Tickers",
+            "description": "Con universe = tickers",
+            "default": []
+          },
+          "filters": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RangeFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/FlagFilter"
+                },
+                {
+                  "$ref": "#/components/schemas/InFilter"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "flag": "#/components/schemas/FlagFilter",
+                  "in": "#/components/schemas/InFilter",
+                  "range": "#/components/schemas/RangeFilter"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Filters",
+            "default": []
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreenSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_positions": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Positions"
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "month",
+              "quarter",
+              "year"
+            ],
+            "title": "Frequency",
+            "default": "quarter"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Nombre del filtro"
+          }
+        },
+        "type": "object",
+        "title": "ScreenBacktestIn",
+        "description": "Cada periodo compra en partes iguales lo que pasa los filtros (o los N primeros)."
+      },
       "ScreenSort": {
         "properties": {
           "field": {
@@ -10064,6 +10715,84 @@
           "counts"
         ],
         "title": "SignalSummary"
+      },
+      "SmaBacktestIn": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "Primera sesión; por omisión, 10 años antes del fin"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "Última sesión; por omisión, el último cierre"
+          },
+          "capital": {
+            "type": "number",
+            "maximum": 1000000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Capital",
+            "description": "Capital inicial en USD",
+            "default": 10000
+          },
+          "cost_pct": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Cost Pct",
+            "description": "Costo de cada compra o venta, en % del monto (comisión + deslizamiento)",
+            "default": 0.1
+          },
+          "kind": {
+            "type": "string",
+            "const": "sma_cross",
+            "title": "Kind",
+            "default": "sma_cross"
+          },
+          "ticker": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Ticker"
+          },
+          "fast": {
+            "type": "integer",
+            "maximum": 400.0,
+            "minimum": 2.0,
+            "title": "Fast",
+            "default": 50
+          },
+          "slow": {
+            "type": "integer",
+            "maximum": 400.0,
+            "minimum": 3.0,
+            "title": "Slow",
+            "default": 200
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker"
+        ],
+        "title": "SmaBacktestIn",
+        "description": "Comprado mientras la SMA rápida está arriba de la lenta; en efectivo si no."
       },
       "SourceInfo": {
         "properties": {

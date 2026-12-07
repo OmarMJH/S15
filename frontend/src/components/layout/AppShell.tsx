@@ -13,6 +13,7 @@ const NAV = [
   { to: '/lista', label: 'Lista' },
   { to: '/portafolio', label: 'Portafolio' },
   { to: '/alertas', label: 'Alertas' },
+  { to: '/backtesting', label: 'Backtesting' },
   { to: '/comparar', label: 'Comparar' },
   { to: '/glosario', label: 'Glosario' },
   { to: '/datos', label: 'Estado de datos' },
@@ -74,8 +75,8 @@ export function AppShell() {
             <img src="/favicon.svg" alt="" className="h-6 w-6" />
             <span>S15</span>
           </Link>
-          <div className="order-last w-full sm:order-none sm:w-80">
-            <TickerSearch />
+          <div className="order-last w-full sm:order-none sm:w-64">
+            <TickerSearch placeholder="Buscar ticker o empresa…" />
           </div>
           <nav
             className="order-1 -mx-2 flex w-full flex-wrap gap-x-1 text-sm sm:order-none sm:mx-0 sm:w-auto"

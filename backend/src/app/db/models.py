@@ -798,3 +798,27 @@ class AlertEvent(Base):
     created_at: Mapped[datetime] = _loaded_at()
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# --- Datos point-in-time (fase 3, entregable 3.3) ----------------------------------------
+
+
+class FundamentalsPit(Base):
+    """Fundamentales como se conocían al presentar cada 10-K/10-Q (PLAN.md 3.3).
+
+    Una fila por fecha de presentación: `state` es lo que la normalización daba con los hechos
+    presentados hasta ese día (los valores originales, antes de cualquier reexpresión
+    posterior). El backtesting usa la última fila anterior a cada fecha. `version` es la huella
+    de la normalización con la que se calculó: si cambia, se recalcula.
+    """
+
+    __tablename__ = "fundamentals_pit"
+
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    filed: Mapped[date] = mapped_column(Date, primary_key=True)
+    version: Mapped[str] = mapped_column(String(80), nullable=False)
+    period_end: Mapped[date | None] = mapped_column(Date)
+    state: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    loaded_at: Mapped[datetime] = _loaded_at()

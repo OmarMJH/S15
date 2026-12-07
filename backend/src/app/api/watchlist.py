@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
 
-from app.analytics.screener import magic_formula_ranks
+from app.analytics.screener import with_rankings
 from app.api.deps import NowDep, ProvidersDep, SessionDep
 from app.api.schemas import (
     TagIn,
@@ -16,7 +16,6 @@ from app.api.schemas import (
     WatchlistOut,
     WatchlistPatch,
 )
-from app.normalization.sectors import FINANCIERO, SERVICIOS_PUBLICOS
 from app.services import company_data as cd
 from app.services import watchlist as wl
 from app.services.snapshot import SNAPSHOT_VERSION, latest_snapshots, refresh_snapshots
@@ -48,35 +47,6 @@ def _item(entry: wl.Entry, snap: dict[str, Any] | None) -> WatchlistItemOut:
         na=snap.get("na", {}),
         spark=snap.get("spark", []),
     )
-
-
-MAGIC_EXCLUDED = frozenset({FINANCIERO, SERVICIOS_PUBLICOS})
-NA_MAGIC_SECTOR = "el Magic Formula excluye financieras y servicios públicos"
-
-
-def with_rankings(snaps: dict[int, dict[str, Any]]) -> dict[int, dict[str, Any]]:
-    """Agrega `magic_formula_rank`: posición dentro de la lista (es relativo, no se guarda)."""
-    out = {
-        iid: {**s, "values": {**s.get("values", {})}, "na": {**s.get("na", {})}}
-        for iid, s in snaps.items()
-    }
-    candidates: dict[str, tuple[float, float]] = {}
-    for iid, snap in out.items():
-        values, na = snap["values"], snap["na"]
-        ey, roc = values.get("earnings_yield"), values.get("return_on_capital")
-        if snap.get("sector") in MAGIC_EXCLUDED:
-            na["magic_formula_rank"] = NA_MAGIC_SECTOR
-        elif ey is None or roc is None:
-            na["magic_formula_rank"] = na.get("earnings_yield") or na.get(
-                "return_on_capital", "faltan datos"
-            )
-        else:
-            candidates[str(iid)] = (ey, roc)
-    ranks = magic_formula_ranks(candidates)
-    for iid, snap in out.items():
-        rank = ranks.get(str(iid))
-        snap["values"]["magic_formula_rank"] = float(rank) if rank is not None else None
-    return out
 
 
 def _ranked_snapshots(session: SessionDep, entries: list[wl.Entry]) -> dict[int, dict[str, Any]]:

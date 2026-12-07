@@ -3,9 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.analytics.screener import NA_MAGIC_SECTOR, with_rankings
 from app.api.schemas import RangeFilter, ScreenDefinition, ScreenSort
 from app.api.screener import PRESETS, definition_errors
-from app.api.watchlist import NA_MAGIC_SECTOR, with_rankings
 
 G5 = 1.1**5
 

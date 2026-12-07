@@ -1400,3 +1400,118 @@ class UnreadOut(BaseModel):
 class TelegramTestOut(BaseModel):
     ok: bool
     error: str | None
+
+
+# --- Backtesting (3.3) -------------------------------------------------------------------
+
+BacktestFrequency = Literal["month", "quarter", "year"]
+
+
+class BacktestCommonIn(BaseModel):
+    start: date | None = Field(
+        default=None, description="Primera sesión; por omisión, 10 años antes del fin"
+    )
+    end: date | None = Field(
+        default=None, description="Última sesión; por omisión, el último cierre"
+    )
+    capital: float = Field(default=10_000, gt=0, le=1e9, description="Capital inicial en USD")
+    cost_pct: float = Field(
+        default=0.1,
+        ge=0,
+        le=5,
+        description="Costo de cada compra o venta, en % del monto (comisión + deslizamiento)",
+    )
+
+
+class SmaBacktestIn(BacktestCommonIn):
+    """Comprado mientras la SMA rápida está arriba de la lenta; en efectivo si no."""
+
+    kind: Literal["sma_cross"] = "sma_cross"
+    ticker: str = Field(min_length=1, max_length=16)
+    fast: int = Field(default=50, ge=2, le=400)
+    slow: int = Field(default=200, ge=3, le=400)
+
+
+class ScreenBacktestIn(BacktestCommonIn):
+    """Cada periodo compra en partes iguales lo que pasa los filtros (o los N primeros)."""
+
+    kind: Literal["screen"] = "screen"
+    universe: Literal["watchlist", "tickers"] = "watchlist"
+    tickers: list[str] = Field(default=[], max_length=40, description="Con universe = tickers")
+    filters: list[ScreenFilter] = []
+    sort: ScreenSort | None = None
+    max_positions: int | None = Field(default=None, ge=1, le=50)
+    frequency: BacktestFrequency = "quarter"
+    label: str | None = Field(default=None, max_length=80, description="Nombre del filtro")
+
+
+BacktestIn = Annotated[SmaBacktestIn | ScreenBacktestIn, Field(discriminator="kind")]
+
+
+class BacktestLineOut(BaseModel):
+    key: Literal["strategy", "buy_hold", "universe", "benchmark"]
+    label: str
+    values: list[float] = Field(description="Valor de la cartera al cierre de cada sesión")
+    final_value: float
+    total_return: float
+    cagr: float | None
+    volatility: float | None
+    sharpe: float | None
+    max_drawdown: float | None
+    max_drawdown_peak: date | None
+    max_drawdown_trough: date | None
+
+
+class BacktestStatsOut(BaseModel):
+    trades: int
+    closed: int
+    win_rate: float | None = Field(description="Operaciones cerradas con ganancia")
+    average: float | None = Field(description="Rendimiento promedio de las cerradas")
+    best: float | None
+    worst: float | None
+    exposure: float = Field(description="Fracción de sesiones con alguna posición")
+    average_invested: float
+    costs: float = Field(description="Costos pagados en total, en USD")
+
+
+class BacktestTradeOut(BaseModel):
+    ticker: str
+    entry_date: date
+    entry_price: float = Field(description="Apertura ajustada por splits y dividendos")
+    exit_date: date | None = Field(description="Vacía si sigue abierta al final")
+    exit_price: float
+    return_: float = Field(alias="return", description="Con dividendos y sin costos")
+    sessions: int
+
+    model_config = {"populate_by_name": True}
+
+
+class BacktestPickOut(BaseModel):
+    ticker: str
+    value: float | None = Field(description="Valor del campo de orden")
+    filed: date | None = Field(description="Filing cuyos fundamentales se usaron")
+
+
+class BacktestRebalanceOut(BaseModel):
+    signal: date = Field(description="Cierre con el que se evaluó el filtro")
+    executed: date | None = Field(description="Apertura en la que se operó")
+    evaluated: int
+    passed: int
+    picks: list[BacktestPickOut]
+
+
+class BacktestOut(BaseModel):
+    kind: Literal["sma_cross", "screen"]
+    title: str
+    start: date
+    end: date
+    capital: float
+    cost_pct: float
+    dates: list[date]
+    lines: list[BacktestLineOut] = Field(description="La estrategia primero")
+    drawdown: list[float] = Field(description="De la estrategia, alineado con `dates`")
+    stats: BacktestStatsOut
+    trades: list[BacktestTradeOut]
+    rebalances: list[BacktestRebalanceOut]
+    warnings: list[str]
+    pit_computed: int = Field(description="Estados point-in-time calculados en esta corrida")

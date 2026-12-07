@@ -108,6 +108,32 @@ def test_cubre_las_alertas() -> None:
     assert ALERT_KEYS - covered(load_glossary()) == set()
 
 
+# Datos de la vista Backtesting que enlazan al glosario.
+BACKTEST_KEYS = {
+    "backtesting",
+    "backtest_sma",
+    "backtest_screen",
+    "point_in_time",
+    "backtest_cost",
+    "backtest_universe",
+    "total_return",
+    "final_value",
+    "win_rate",
+    "average_trade",
+    "exposure",
+    "average_invested",
+    "survivorship_bias",
+    "cagr_1y",
+    "volatility",
+    "sharpe",
+    "max_drawdown",
+}
+
+
+def test_cubre_el_backtesting() -> None:
+    assert BACKTEST_KEYS - covered(load_glossary()) == set()
+
+
 def test_partidas_reportadas_traen_sus_tags_xbrl() -> None:
     glossary = load_glossary()
     entries = {key: e for s in glossary.sections for e in s.entries for key in e.keys}

@@ -1,6 +1,6 @@
 # S15 · Análisis de acciones
 
-Herramienta personal para analizar acciones de EUA (NYSE y NASDAQ) desde el navegador. Junta en una sola ficha el análisis técnico, los estados financieros, los ratios, la valoración y el riesgo de cualquier empresa, vigila una lista de interés que se actualiza sola y sigue tu portafolio.
+Herramienta personal para analizar acciones de EUA (NYSE y NASDAQ) desde el navegador. Junta en una sola ficha el análisis técnico, los estados financieros, los ratios, la valoración y el riesgo de cualquier empresa, vigila una lista de interés que se actualiza sola, sigue tu portafolio y prueba estrategias con datos históricos.
 
 - **Datos gratuitos y públicos:** precios de Yahoo Finance (yfinance), estados financieros de la SEC (XBRL de los 10-K y 10-Q) y tasas de la Reserva Federal (FRED).
 - **Cierre diario:** sin intradía ni tiempo real.
@@ -255,13 +255,31 @@ Los avisos quedan en la bandeja de la vista, con un contador de no leídos en el
 
 Llega un mensaje por revisión con todos los avisos nuevos. Si Telegram falla, el job queda como parcial en Estado de datos y los avisos pendientes se reintentan en las siguientes revisiones durante 3 días. El token nunca se escribe en los logs.
 
+### Backtesting
+
+En **Backtesting** (`/backtesting`) pruebas cómo le habría ido a una regla con los datos guardados, contra SPY:
+
+- **Cruce de medias:** en un ticker, invertido mientras la SMA rápida (50 por omisión) está arriba de la lenta (200) y en efectivo cuando queda abajo. Se compara también contra comprar y mantener el ticker.
+- **Screener:** los filtros y el orden de un preset o de un filtro guardado de la Lista, sobre tu lista de interés o hasta 40 tickers que escribas. Rebalancea cada mes, trimestre o año en partes iguales, con todos los que pasan o solo los N primeros. Se compara también contra el universo completo en partes iguales.
+
+Muestra CAGR, volatilidad, Sharpe y máximo drawdown de cada línea, la curva de capital (lineal o logarítmica), el drawdown, las operaciones con su rendimiento y, en el screener, quién entró en cada rebalanceo.
+
+Cómo simula:
+
+- La señal sale con el cierre y se opera en la **apertura siguiente**. Precios ajustados (dividendos reinvertidos), acciones fraccionarias, sin apalancamiento ni ventas en corto. El efectivo rinde la tasa del T-bill a 3 meses.
+- **Costo por operación** de 0.1 % del monto operado por omisión (comisión y deslizamiento).
+- **Fundamentales point-in-time:** en cada fecha usa los del último 10-K o 10-Q presentado antes de ese día, con sus cifras originales aunque después se hayan corregido. Se calculan con las respuestas de la SEC ya guardadas: el job `filings` los mantiene al día para la lista, y la primera vez que pruebas un ticker fuera de ella tarda unos segundos más.
+- El resultado avisa sus sesgos: solo hay empresas que cotizan hoy (sesgo de supervivencia), tu lista se eligió sabiendo a quién le fue bien, y el sector y las etiquetas son los de hoy.
+
+Los backtests no se guardan: cada corrida usa los datos de ese momento.
+
 ### Actualización automática
 
 Los tickers de la lista, las posiciones abiertas del portafolio y los tickers con alguna alerta activa se actualizan solos (horarios de Nueva York):
 
 | Job | Cuándo | Qué hace |
 |-----|--------|----------|
-| `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts` |
+| `filings` | Diario, 07:00 | Revisa en la SEC si hay 10-K/10-Q nuevos; solo con filing nuevo descarga `companyfacts`. Calcula los fundamentales point-in-time que falten para el backtesting |
 | `precios_macro` | Días hábiles de NYSE, 18:30 | Precios de la lista y el portafolio, de los índices y de los 11 ETFs sectoriales, las 17 series de FRED del dashboard y snapshot de la lista |
 | `analistas_eventos` | Diario, 06:00 | Analistas, calendario, insiders, noticias, precio objetivo, estimados y short interest; industria, pares e institucionales cada 7 días |
 | `mantenimiento` | Domingos, 03:00 | Borra datos vencidos (respuestas crudas, bitácora de llamadas, snapshots de más de un año) y genera el respaldo semanal |
@@ -309,6 +327,7 @@ Las variables de cada proveedor están en la tabla del [inicio rápido](#2-desca
 - **Mapa de conceptos:** `backend/src/app/normalization/concepts.yaml` (tags XBRL → conceptos).
 - **CIKs anteriores:** `predecessors.yaml`, para empresas que cambiaron de CIK.
 - **Reprocesar:** cada empresa guarda la versión de la normalización con la que se calculó (una huella de los dos YAML y de `NORMALIZATION_CODE_VERSION` en `services/fundamentals.py`). Si cambia, se vuelve a normalizar sola con las respuestas guardadas la próxima vez que se abre su ficha o se arma su snapshot, sin llamar a la SEC. Al cambiar el cálculo en Python hay que subir `NORMALIZATION_CODE_VERSION`. `make renormalize` (o `make renormalize TICKERS="XOM MCD"`) sigue disponible para forzarlo.
+- **Point-in-time (backtesting):** la tabla `fundamentals_pit` guarda, por empresa y fecha de filing, lo que se conocía ese día (normalizando solo los hechos presentados hasta entonces). Cada estado lleva la versión de la normalización, `PIT_CODE_VERSION` (en `services/pit.py`) y los splits; si alguna cambia, se recalcula solo en el siguiente job `filings` o backtest.
 - **Validación:** la tabla contra los 10-K está en [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Los fixtures de regresión se regeneran con `backend/scripts/build_sec_fixtures.py`.
 
 ### Glosario

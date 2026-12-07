@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backtests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corre un backtest: cruce de medias de un ticker o screener con rebalanceo */
+        post: operations["run_backtest_api_backtests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -1139,6 +1156,182 @@ export interface components {
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** BacktestLineOut */
+        BacktestLineOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "strategy" | "buy_hold" | "universe" | "benchmark";
+            /** Label */
+            label: string;
+            /**
+             * Values
+             * @description Valor de la cartera al cierre de cada sesión
+             */
+            values: number[];
+            /** Final Value */
+            final_value: number;
+            /** Total Return */
+            total_return: number;
+            /** Cagr */
+            cagr: number | null;
+            /** Volatility */
+            volatility: number | null;
+            /** Sharpe */
+            sharpe: number | null;
+            /** Max Drawdown */
+            max_drawdown: number | null;
+            /** Max Drawdown Peak */
+            max_drawdown_peak: string | null;
+            /** Max Drawdown Trough */
+            max_drawdown_trough: string | null;
+        };
+        /** BacktestOut */
+        BacktestOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sma_cross" | "screen";
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Capital */
+            capital: number;
+            /** Cost Pct */
+            cost_pct: number;
+            /** Dates */
+            dates: string[];
+            /**
+             * Lines
+             * @description La estrategia primero
+             */
+            lines: components["schemas"]["BacktestLineOut"][];
+            /**
+             * Drawdown
+             * @description De la estrategia, alineado con `dates`
+             */
+            drawdown: number[];
+            stats: components["schemas"]["BacktestStatsOut"];
+            /** Trades */
+            trades: components["schemas"]["BacktestTradeOut"][];
+            /** Rebalances */
+            rebalances: components["schemas"]["BacktestRebalanceOut"][];
+            /** Warnings */
+            warnings: string[];
+            /**
+             * Pit Computed
+             * @description Estados point-in-time calculados en esta corrida
+             */
+            pit_computed: number;
+        };
+        /** BacktestPickOut */
+        BacktestPickOut: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * Value
+             * @description Valor del campo de orden
+             */
+            value: number | null;
+            /**
+             * Filed
+             * @description Filing cuyos fundamentales se usaron
+             */
+            filed: string | null;
+        };
+        /** BacktestRebalanceOut */
+        BacktestRebalanceOut: {
+            /**
+             * Signal
+             * Format: date
+             * @description Cierre con el que se evaluó el filtro
+             */
+            signal: string;
+            /**
+             * Executed
+             * @description Apertura en la que se operó
+             */
+            executed: string | null;
+            /** Evaluated */
+            evaluated: number;
+            /** Passed */
+            passed: number;
+            /** Picks */
+            picks: components["schemas"]["BacktestPickOut"][];
+        };
+        /** BacktestStatsOut */
+        BacktestStatsOut: {
+            /** Trades */
+            trades: number;
+            /** Closed */
+            closed: number;
+            /**
+             * Win Rate
+             * @description Operaciones cerradas con ganancia
+             */
+            win_rate: number | null;
+            /**
+             * Average
+             * @description Rendimiento promedio de las cerradas
+             */
+            average: number | null;
+            /** Best */
+            best: number | null;
+            /** Worst */
+            worst: number | null;
+            /**
+             * Exposure
+             * @description Fracción de sesiones con alguna posición
+             */
+            exposure: number;
+            /** Average Invested */
+            average_invested: number;
+            /**
+             * Costs
+             * @description Costos pagados en total, en USD
+             */
+            costs: number;
+        };
+        /** BacktestTradeOut */
+        BacktestTradeOut: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /**
+             * Entry Price
+             * @description Apertura ajustada por splits y dividendos
+             */
+            entry_price: number;
+            /**
+             * Exit Date
+             * @description Vacía si sigue abierta al final
+             */
+            exit_date: string | null;
+            /** Exit Price */
+            exit_price: number;
+            /**
+             * Return
+             * @description Con dividendos y sin costos
+             */
+            return: number;
+            /** Sessions */
+            sessions: number;
         };
         /** Bar */
         Bar: {
@@ -3132,6 +3325,70 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /**
+         * ScreenBacktestIn
+         * @description Cada periodo compra en partes iguales lo que pasa los filtros (o los N primeros).
+         */
+        ScreenBacktestIn: {
+            /**
+             * Start
+             * @description Primera sesión; por omisión, 10 años antes del fin
+             */
+            start?: string | null;
+            /**
+             * End
+             * @description Última sesión; por omisión, el último cierre
+             */
+            end?: string | null;
+            /**
+             * Capital
+             * @description Capital inicial en USD
+             * @default 10000
+             */
+            capital: number;
+            /**
+             * Cost Pct
+             * @description Costo de cada compra o venta, en % del monto (comisión + deslizamiento)
+             * @default 0.1
+             */
+            cost_pct: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "screen";
+            /**
+             * Universe
+             * @default watchlist
+             * @enum {string}
+             */
+            universe: "watchlist" | "tickers";
+            /**
+             * Tickers
+             * @description Con universe = tickers
+             * @default []
+             */
+            tickers: string[];
+            /**
+             * Filters
+             * @default []
+             */
+            filters: (components["schemas"]["RangeFilter"] | components["schemas"]["FlagFilter"] | components["schemas"]["InFilter"])[];
+            sort?: components["schemas"]["ScreenSort"] | null;
+            /** Max Positions */
+            max_positions?: number | null;
+            /**
+             * Frequency
+             * @default quarter
+             * @enum {string}
+             */
+            frequency: "month" | "quarter" | "year";
+            /**
+             * Label
+             * @description Nombre del filtro
+             */
+            label?: string | null;
+        };
         /** ScreenSort */
         ScreenSort: {
             /** Field */
@@ -3252,6 +3509,51 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        /**
+         * SmaBacktestIn
+         * @description Comprado mientras la SMA rápida está arriba de la lenta; en efectivo si no.
+         */
+        SmaBacktestIn: {
+            /**
+             * Start
+             * @description Primera sesión; por omisión, 10 años antes del fin
+             */
+            start?: string | null;
+            /**
+             * End
+             * @description Última sesión; por omisión, el último cierre
+             */
+            end?: string | null;
+            /**
+             * Capital
+             * @description Capital inicial en USD
+             * @default 10000
+             */
+            capital: number;
+            /**
+             * Cost Pct
+             * @description Costo de cada compra o venta, en % del monto (comisión + deslizamiento)
+             * @default 0.1
+             */
+            cost_pct: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "sma_cross";
+            /** Ticker */
+            ticker: string;
+            /**
+             * Fast
+             * @default 50
+             */
+            fast: number;
+            /**
+             * Slow
+             * @default 200
+             */
+            slow: number;
         };
         /** SourceInfo */
         SourceInfo: {
@@ -5446,6 +5748,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramTestOut"];
+                };
+            };
+        };
+    };
+    run_backtest_api_backtests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmaBacktestIn"] | components["schemas"]["ScreenBacktestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -433,9 +433,8 @@ Mercado (calculado con precios):
 
 - **Portafolio** *(hecho, 3.1)*: transacciones (compras, ventas, depósitos, retiros y correcciones de dividendos, a mano o por CSV) y todo lo que se calcula de ellas: posiciones a costo promedio, efectivo, ganancia realizada y no realizada, rendimiento ponderado por tiempo contra SPY y por dinero, asignación por sector y posición (barras), riesgo (volatilidad, Sharpe, Sortino, beta, alfa, drawdown, VaR, correlación) e ingresos por dividendos. Decisiones en 4.5.1. Fuera del 3.1: optimización (frontera eficiente).
 - **Alertas** *(hecho, 3.2)*: el cierre cruza un nivel (ajustado por splits), cruce de la SMA 50 y la SMA 200, RSI 14 cruza un umbral, cambia el F-Score o la zona Z de Altman, y reporte de resultados próximo. Cada regla revisa un ticker, la lista de interés, el portafolio o ambos. Avisos en una bandeja de la app y, opcional, por Telegram. Decisiones en 4.5.1.
-- **Backtesting:** reglas simples (cruces de medias, screener periódico con rebalanceo). Muestra la curva de capital vs. benchmark, métricas (CAGR, Sharpe, máximo drawdown, % de aciertos) y una tabla de operaciones.
-  - ⚠️ Requiere datos *point-in-time* (fecha de publicación del filing) para evitar el *look-ahead*.
-  - ⚠️ Si se limita a la lista de interés, los resultados tienen sesgo de selección: la lista se eligió hoy, sabiendo qué empresas salieron bien.
+- **Backtesting** *(hecho, 3.3)*: cruce de medias en un ticker (contra comprar y mantener y SPY) y screener periódico con rebalanceo en partes iguales sobre la lista de interés o hasta 40 tickers (contra el universo igual ponderado y SPY). Muestra la curva de capital, el drawdown, CAGR, volatilidad, Sharpe, máximo drawdown, % de aciertos, exposición, la tabla de operaciones y quién entró en cada rebalanceo. Los fundamentales son *point-in-time* (los del último filing presentado antes de cada fecha, con sus cifras originales). Decisiones en 4.5.1.
+  - ⚠️ Si se limita a la lista de interés, los resultados tienen sesgo de selección: la lista se eligió hoy, sabiendo qué empresas salieron bien. El resultado lo avisa, junto con el sesgo de supervivencia.
 
 ---
 
@@ -508,7 +507,7 @@ Mercado (calculado con precios):
 | **Portafolio** | Módulo M: Posiciones · Análisis · Dividendos · Transacciones | Fase 3 (hecho, 3.1) |
 | **Estado de datos** | Última actualización por fuente y ticker, errores de los jobs, uso de cuota de cada API (ver 2.11) | MVP |
 | **Glosario** | Qué mide cada dato y cómo se calcula, con búsqueda; cada métrica de la ficha enlaza a su entrada | MVP |
-| **Backtesting** | Módulo O | Fase 3 |
+| **Backtesting** | Módulo O: cruce de medias o screener con rebalanceo, contra SPY y comprar y mantener o el universo igual ponderado | Fase 3 (hecho, 3.3) |
 
 ---
 
@@ -609,7 +608,7 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
 | Job | Cuándo | Qué hace |
 |-----|--------|----------|
 | Precios y macro | Días hábiles de NYSE, 18:30 | Precios de la lista de interés, de las posiciones abiertas del portafolio y benchmarks, series de FRED. Recalcula indicadores, métricas y señales. |
-| Filings | Diario | Revisa en SEC `submissions` si hay 10-Q/10-K nuevos de la lista. Si los hay, descarga `companyfacts` y recalcula fundamentales, ratios y scores. |
+| Filings | Diario | Revisa en SEC `submissions` si hay 10-Q/10-K nuevos de la lista. Si los hay, descarga `companyfacts` y recalcula fundamentales, ratios y scores. Calcula los estados point-in-time que falten (3.3). |
 | Analistas y eventos | Diario | Recomendaciones, sorpresas, calendario, insiders y noticias (Finnhub). |
 | Perfiles y pares | Semanal | Perfil, industria y pares. |
 | Mantenimiento | Semanal | Limpieza de caché vencida y respaldo de la base (`pg_dump`). |
@@ -793,6 +792,7 @@ Sin preguntas abiertas en esta sección.
 | `financials` | `instrument_id` + `period_type` + `period_end` + `concept` | `period_type` (Q / FY / TTM), `period_start`, `fiscal_year`, `fiscal_quarter`, `value`, `source_tag`, `derived` (sí/no), `filed` | MVP |
 | `fundamental_metrics` | `instrument_id` + `period_type` + `period_end` + `metric` | `value`. Ratios que no dependen del precio: márgenes, ROE, rotaciones, crecimiento | MVP |
 | `scores` | `instrument_id` + `period_end` + `score` | `fiscal_year`, `value`, `details` (JSON con el resultado de cada criterio o componente, el modelo, la zona y el motivo si es N/A) | Fase 2 (hecho, 2.3) |
+| `fundamentals_pit` | `instrument_id` + `filed` | `version`, `period_end`, `state` (JSON con lo que se conocía ese día: TTM, métricas TTM y del último año fiscal, F-Score). Uno por fecha de 10-K/10-Q | Fase 3 (hecho, 3.3) |
 
 Los múltiplos de valoración (P/E, EV/EBITDA…) no se guardan por periodo porque dependen del precio de cada día. Se calculan al vuelo: precio del día ÷ métrica TTM vigente en esa fecha. Su último valor queda en el snapshot.
 
@@ -891,7 +891,7 @@ La misma secuencia corre en el job diario (lista de interés) y en la consulta b
    - Trimestre: el hecho de 3 meses si existe. Si no, acumulado − acumulado anterior; el flujo de efectivo de los 10-Q casi siempre viene acumulado.
    - Q4 = anual − acumulado a 9 meses.
    - TTM = suma de 4 trimestres (flujos) o último trimestre (saldos). EPS TTM = suma de los 4 EPS diluidos trimestrales.
-7. **Varios valores para un mismo periodo:** se muestra el del filing más reciente. Se guarda `filed` para reconstruir la versión point-in-time en la fase 3.
+7. **Varios valores para un mismo periodo:** se muestra el del filing más reciente. Se guarda `filed` para reconstruir la versión point-in-time: el 3.3 normaliza, para cada fecha de filing, solo los hechos presentados hasta ese día y lo guarda en `fundamentals_pit`.
 8. **Conceptos derivados** cuando la empresa no los reporta: `utilidad bruta = ingresos − costo de ventas`, `EBITDA = EBIT + D&A`, `deuda total = deuda LP + porción circulante + préstamos CP`, etc.
 
 **Trampas conocidas:**
@@ -1138,10 +1138,11 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 | 3.4 | Sentimiento de noticias con NLP y Beneish M-Score | M |
 | 3.5 | Opcionales: migrar a un VPS, agregar un proveedor de pago | S cada uno |
 
-### 4.5.1 Estado de la fase 3 (2026-12-05)
+### 4.5.1 Estado de la fase 3 (2026-12-06)
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 3.3 | Hecho (2026-12-06) | Fundamentales point-in-time en `fundamentals_pit` (un estado por fecha de filing, calculado con las respuestas guardadas) y vista `/backtesting`: cruce de medias o screener (presets y filtros guardados) con rebalanceo mensual, trimestral o anual, curva de capital, drawdown, métricas, operaciones y rebalanceos. Revisado con una copia de la base real: el cruce 50/200 de NVDA en 10 años coincide con un recálculo independiente en pandas (diferencia relativa máx. 5e-9); el último estado point-in-time reproduce exactamente los 63 campos fundamentales del snapshot en 10 empresas; en 46 de 617 trimestres los ingresos TTM originales difieren de los reexpresados de hoy y el backtest usa los originales (por ejemplo, la utilidad de AMD de 2017: +$43 M en el 10-K de febrero de 2018 y −$33 M desde el de 2019; los ingresos TTM de BALL a junio de 2023: $14,554 M entonces, $10,600 M hoy). ~2 s por empresa la primera vez; cada backtest, 1 a 3 s. Vista en claro, oscuro y a 390 px. |
 | 3.2 | Hecho (2026-12-05) | Vista `/alertas`: bandeja de avisos con contador de no leídos en el menú, formulario (también desde «Crear alerta» en la ficha), reglas con lo que vio cada una en la última revisión, pausa, cambio y borrado, y prueba de Telegram. Cinco tipos: precio, cruce de medias, RSI, score y resultados. Se revisan al final de los jobs y llegan por Telegram en un mensaje por revisión. Revisado con una copia de la base real: los cruces de precio (con el split 10:1 de NVDA), de la SMA 50/200 y del RSI 14 coinciden día por día con un recálculo independiente en pandas y TA-Lib en las 7 acciones de la lista con historia suficiente (42 avisos); vista en claro, oscuro y a 390 px. |
 | 3.1 | Hecho (2026-12-03) | Vista `/portafolio` con cuatro pestañas. Posiciones: totales, TWR, TIR, abiertas y cerradas. Análisis: base 100 contra SPY, valor contra aportado, rendimientos por periodo, asignación, riesgo en tres columnas y matriz de correlaciones. Dividendos: recibidos, proyectados, próximos y corrección por pago. Transacciones: captura, importación con vista previa y exportación CSV. Revisado con precios reales y 11 transacciones de ejemplo (con el split 10:1 de NVDA) en claro, oscuro y a 390 px; valor, TWR, TIR y riesgo coinciden con un recálculo independiente en pandas. |
 
@@ -1174,6 +1175,20 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **Errores:** si la revisión de alertas falla, el job queda `partial` pero conserva lo que descargó.
 - **Jobs:** los tickers con alguna alerta activa entran a los jobs igual que los de la lista de interés.
 - **Retención:** reglas, estados y avisos no se borran. Borrar una regla conserva sus avisos.
+
+**Decisiones del 3.3:**
+
+- **Point-in-time:** un estado por cada fecha en que la empresa presentó un 10-K o 10-Q (también enmiendas). Para cada fecha se normalizan solo los hechos de `companyfacts` con `filed` hasta ese día, con el mismo código de la ficha, así que una reexpresión posterior no cambia lo que se sabía. Se usa desde la sesión siguiente, porque no se guarda la hora de publicación. Guarda lo que necesitan los ratios del snapshot: el TTM, las métricas TTM, las del último año fiscal (y el margen operativo de los 4 anteriores, para su estabilidad) y el F-Score.
+- **Splits:** EPS, dividendos por acción y acciones van en la base de splits actual, igual que los precios ajustados. La versión de cada estado junta la de la normalización, `PIT_CODE_VERSION` y los splits; si cambia, se recalcula.
+- **Cuándo se calcula:** solo lo que falta, con las respuestas de la SEC ya guardadas (sin llamarla): el job `filings` lo hace para la lista, el portafolio y las alertas, y un backtest para los tickers de su universo que no lo tengan. La primera vez tarda unos 2 s por empresa.
+- **Simulación:** la señal sale con el cierre y se ejecuta en la apertura siguiente, ajustada como el cierre (apertura × cierre ajustado / cierre). Precios ajustados (dividendos reinvertidos), acciones fraccionarias, sin apalancamiento ni cortos. El efectivo rinde el T-bill a 3 meses (DTB3); sin FRED no rinde y se avisa. El costo es un % del monto operado (0.1 % por omisión, hasta 5 %) que sale del mismo dinero. Las operaciones abiertas al final se valúan al último cierre.
+- **Cruce de medias:** 100 % en el ticker mientras la SMA rápida está arriba de la lenta (cierre ajustado) y en efectivo si no; mientras la lenta no tiene historia se queda en efectivo y se avisa. Se compara contra comprar y mantener el ticker y contra SPY.
+- **Screener:** los mismos filtros y orden del screener (presets o filtros guardados, que se arman en la Lista). Universo: la lista de interés de hoy o hasta 40 tickers. Rebalancea el primer día y al último cierre de cada mes, trimestre o año, en partes iguales, con todos los que pasan o solo los N primeros; si nadie pasa, queda en efectivo. Se compara contra el universo igual ponderado (mismas fechas y costo) y contra SPY.
+- **Datos en cada fecha:** precio, rendimientos, técnico y riesgo con la historia hasta esa fecha; fundamentales point-in-time; el ranking Magic Formula se recalcula dentro del universo. El sector, la industria y las etiquetas son los de hoy. Un ticker sin cierre en los últimos 10 días no se evalúa, y los que empiezan a cotizar después entran cuando tienen precio.
+- **Métricas:** CAGR (con días / 365.25), volatilidad, Sharpe (contra el T-bill) y máximo drawdown con las funciones de la pestaña Riesgo. Una operación va de la compra a la venta completa de un ticker (ajustar el peso no la cierra); el % de aciertos y la operación promedio cuentan solo las cerradas.
+- **Avisos del resultado:** sesgo de supervivencia, sesgo de selección de la lista de interés, historia más corta que el periodo, calentamiento de la SMA, tickers que entran tarde y tickers sin fundamentales (ETF, 20-F).
+- **Sin guardar:** los backtests no se guardan; cada corrida usa los datos de ese momento.
+- **Límites:** solo largos y en USD, sin impuestos; las empresas que reportan 20-F y los ETF no tienen fundamentales; el universo no incluye empresas deslistadas, y el campo PEG queda N/A como en el snapshot (requiere estimados).
 
 ### 4.6 Dependencias clave
 

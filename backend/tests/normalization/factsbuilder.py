@@ -1,5 +1,7 @@
 """Constructor de `companyfacts` sintéticos para las pruebas de normalización."""
 
+import gzip
+import json
 from collections import defaultdict
 from datetime import date, timedelta
 from itertools import count
@@ -93,3 +95,24 @@ class Facts:
         return CompanyFacts.model_validate(
             {"cik": cik, "entity_name": "Demo", "facts": {k: dict(v) for k, v in self.data.items()}}
         )
+
+
+def sec_payload(facts: CompanyFacts) -> bytes:
+    """`companyfacts` con el formato de la SEC, comprimido como en `raw_responses`."""
+    body = {
+        "cik": facts.cik,
+        "entityName": facts.entity_name,
+        "facts": {
+            taxonomy: {
+                tag: {
+                    "units": {
+                        unit: [f.model_dump(mode="json") for f in items]
+                        for unit, items in units.items()
+                    }
+                }
+                for tag, units in tags.items()
+            }
+            for taxonomy, tags in facts.facts.items()
+        },
+    }
+    return gzip.compress(json.dumps(body).encode())

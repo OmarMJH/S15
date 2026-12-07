@@ -27,6 +27,8 @@ from app.services.fundamentals import FOREIGN_FILERS, renormalize_if_stale
 from app.services.macro import RISK_FREE_SHORT
 from app.services.ratios import RATIO_KEYS, current_ratios, dps_ttm
 from app.services.readers import (
+    FinancialTable,
+    StoredMetric,
     load_dividends,
     load_financials,
     load_macro,
@@ -100,6 +102,21 @@ def golden_cross_sessions(sma_fast: pd.Series, sma_slow: pd.Series) -> int | Non
     return len(diff) - 1 - first_above
 
 
+# Grupos de campos que dependen solo del precio; el backtesting calcula solo los que usa.
+PriceGroup = str
+RETURNS, TECHNICAL, RISK = "returns", "technical", "risk"
+PRICE_GROUPS: tuple[PriceGroup, ...] = (RETURNS, TECHNICAL, RISK)
+TECHNICAL_KEYS = (
+    "rsi_14",
+    "pct_from_high",
+    "golden_cross_days",
+    "signals_bullish",
+    "signals_bearish",
+)
+RISK_KEYS = ("volatility", "beta", "sharpe", "max_drawdown_1y")
+FLAG_KEYS = ("above_sma200", "golden_cross", "macd_bullish")
+
+
 def _technical(prices: pd.DataFrame) -> tuple[dict[str, float | None], dict[str, bool | None]]:
     ohlc = technical.adjust_ohlc(prices)
     close = ohlc["close"]
@@ -154,6 +171,33 @@ def _risk(prices: pd.DataFrame, ctx: SnapshotContext) -> dict[str, float | None]
     }
 
 
+def price_values(
+    prices: pd.DataFrame,
+    ctx: SnapshotContext,
+    groups: Iterable[PriceGroup] = PRICE_GROUPS,
+) -> tuple[dict[str, float | None], dict[str, bool | None]]:
+    """Campos que dependen solo del precio, al último día de `prices`.
+
+    El precio y el cambio del día siempre van; `groups` elige rendimientos, técnico y riesgo.
+    """
+    wanted = set(groups)
+    close = prices["close"]
+    values: dict[str, float | None] = {
+        "price": float(close.iloc[-1]),
+        "change_1d": float(close.iloc[-1] / close.iloc[-2] - 1) if len(close) > 1 else None,
+    }
+    flags: dict[str, bool | None] = {}
+    if RETURNS in wanted:
+        total = risk.period_returns(prices["adj_close"])
+        values.update({key: total[label] for key, label in RETURN_PERIODS.items()})
+    if TECHNICAL in wanted:
+        tech_values, flags = _technical(prices)
+        values.update(tech_values)
+    if RISK in wanted:
+        values.update(_risk(prices, ctx))
+    return values, flags
+
+
 def _spark(prices: pd.DataFrame) -> list[float]:
     """Cierres semanales del último año (para la miniatura de la tabla)."""
     close = prices["close"]
@@ -172,6 +216,97 @@ def _fundamentals_note(session: Session, inst: Instrument) -> str | None:
     return None
 
 
+@dataclass(frozen=True)
+class FundamentalInputs:
+    """Lo que el snapshot toma de los fundamentales: el último TTM con sus métricas, las del
+    último año fiscal (y el margen operativo de los anteriores) y el último F-Score.
+
+    Salen de las tablas (`stored_inputs`) o de un estado point-in-time (`services.pit`).
+    """
+
+    ttm: FinancialTable
+    metrics_ttm: dict[date, dict[str, StoredMetric]]
+    metrics_fy: dict[date, dict[str, StoredMetric]]
+    piotroski: Metric
+
+    @property
+    def period_end(self) -> date:
+        return self.ttm.periods[-1].period_end
+
+
+def stored_inputs(session: Session, inst: Instrument, sic: str | None) -> FundamentalInputs | None:
+    """Insumos fundamentales guardados hoy; `None` si no hay TTM."""
+    ttm = load_financials(session, inst.id, "TTM")
+    if not ttm.periods:
+        return None
+    ensure_scores(session, inst.id, sic)
+    f_scores = load_scores(session, inst.id).get(PIOTROSKI, [])
+    if f_scores:
+        last = f_scores[-1]
+        f_score = Metric(last.value, last.details.get("na_reason"))
+    else:
+        f_score = Metric.na("faltan datos")
+    return FundamentalInputs(
+        ttm=ttm,
+        metrics_ttm=load_metrics(session, inst.id, "TTM"),
+        metrics_fy=load_metrics(session, inst.id, "FY"),
+        piotroski=f_score,
+    )
+
+
+def fundamental_ratios(
+    *,
+    price: float,
+    dps: float,
+    inputs: FundamentalInputs | None,
+    reason: str,
+    sic: str | None,
+) -> tuple[dict[str, Metric], str | None]:
+    """Ratios, scores y estabilidad del snapshot al precio dado, y la zona de Altman.
+
+    Sin insumos, todo es N/A por `reason` salvo el dividend yield (los ETF también pagan).
+    """
+    if inputs is None:
+        ratios = {key: Metric.na(reason) for key in (*RATIO_KEYS, *EXTRA_KEYS)}
+        ratios["dividend_yield"] = Metric(dps / price) if price > 0 else Metric.na("precio ≤ 0")
+        return ratios, None
+    financial = is_financial_company(sic)
+    ttm, metrics_fy = inputs.ttm, inputs.metrics_fy
+    ratios = current_ratios(
+        price=price,
+        dps=dps,
+        ttm=ttm,
+        metrics_ttm=inputs.metrics_ttm,
+        metrics_fy=metrics_fy,
+        financial=financial,
+    )
+    ratios["return_on_capital"] = return_on_capital(ttm.latest(), financial_company=financial)
+    margins = [metrics_fy[d].get("operating_margin") for d in sorted(metrics_fy)[-5:]]
+    ratios["operating_margin_stability"] = stability(
+        [m.value if m else None for m in margins], min_points=STABILITY_MIN_YEARS
+    )
+    ratios["piotroski"] = inputs.piotroski
+    z = current_altman(ttm.latest(), price=price, sic=sic, financial_company=financial)
+    ratios["altman_z"] = Metric(z.value, z.na_reason)
+    return ratios, z.zone
+
+
+def merge_values(
+    values: dict[str, float | None], ratios: dict[str, Metric]
+) -> tuple[dict[str, float | None], dict[str, str]]:
+    """Une los campos de precio con los ratios y arma el motivo de cada N/A."""
+    out = dict(values)
+    na: dict[str, str] = {}
+    for key, metric in ratios.items():
+        out[key] = _num(metric.value)
+        if out[key] is None and metric.na_reason:
+            na[key] = metric.na_reason
+    for key, value in out.items():
+        if value is None and key not in na:
+            na[key] = "historia insuficiente"
+    return {k: _num(v) for k, v in out.items()}, na
+
+
 def compute_snapshot(
     session: Session, inst: Instrument, ctx: SnapshotContext
 ) -> dict[str, Any] | None:
@@ -180,67 +315,26 @@ def compute_snapshot(
     if prices.empty:
         return None
     last_ts = prices.index[-1]
-    close = prices["close"]
-    price = float(close.iloc[-1])
     profile = session.get(CompanyProfile, inst.id)
+    sic = profile.sic if profile else None
 
-    values: dict[str, float | None] = {
-        "price": price,
-        "change_1d": float(close.iloc[-1] / close.iloc[-2] - 1) if len(close) > 1 else None,
-    }
-    total = risk.period_returns(prices["adj_close"])
-    values.update({key: total[label] for key, label in RETURN_PERIODS.items()})
-    tech_values, flags = _technical(prices)
-    values.update(tech_values)
-    values.update(_risk(prices, ctx))
-
-    na: dict[str, str] = {}
+    values, flags = price_values(prices, ctx)
+    price = values["price"]
+    assert price is not None
     dps = dps_ttm(load_dividends(session, inst.id), last_ts)
     note = _fundamentals_note(session, inst)
+    inputs = None
     if note is None:
         renormalize_if_stale(session, inst)  # solo con respuestas guardadas
-    ttm = load_financials(session, inst.id, "TTM") if note is None else None
-    period_end: date | None = None
-    zone: str | None = None
-    if ttm is None or not ttm.periods:
-        reason = note or "fundamentales no disponibles"
-        ratios = {key: Metric.na(reason) for key in (*RATIO_KEYS, *EXTRA_KEYS)}
-        ratios["dividend_yield"] = Metric(dps / price) if price > 0 else Metric.na("precio ≤ 0")
-    else:
-        period_end = ttm.periods[-1].period_end
-        sic = profile.sic if profile else None
-        financial = is_financial_company(sic)
-        metrics_fy = load_metrics(session, inst.id, "FY")
-        ratios = current_ratios(
-            price=price,
-            dps=dps,
-            ttm=ttm,
-            metrics_ttm=load_metrics(session, inst.id, "TTM"),
-            metrics_fy=metrics_fy,
-            financial=financial,
-        )
-        ratios["return_on_capital"] = return_on_capital(ttm.latest(), financial_company=financial)
-        margins = [metrics_fy[d].get("operating_margin") for d in sorted(metrics_fy)[-5:]]
-        ratios["operating_margin_stability"] = stability(
-            [m.value if m else None for m in margins], min_points=STABILITY_MIN_YEARS
-        )
-        ensure_scores(session, inst.id, sic)
-        f_scores = load_scores(session, inst.id).get(PIOTROSKI, [])
-        if f_scores:
-            last = f_scores[-1]
-            ratios["piotroski"] = Metric(last.value, last.details.get("na_reason"))
-        else:
-            ratios["piotroski"] = Metric.na("faltan datos")
-        z = current_altman(ttm.latest(), price=price, sic=sic, financial_company=financial)
-        ratios["altman_z"] = Metric(z.value, z.na_reason)
-        zone = z.zone
-    for key, metric in ratios.items():
-        values[key] = _num(metric.value)
-        if values[key] is None and metric.na_reason:
-            na[key] = metric.na_reason
-    for key, value in values.items():
-        if value is None and key not in na:
-            na[key] = "historia insuficiente"
+        inputs = stored_inputs(session, inst, sic)
+    ratios, zone = fundamental_ratios(
+        price=price,
+        dps=dps,
+        inputs=inputs,
+        reason=note or "fundamentales no disponibles",
+        sic=sic,
+    )
+    merged, na = merge_values(values, ratios)
 
     return {
         "version": SNAPSHOT_VERSION,
@@ -249,9 +343,9 @@ def compute_snapshot(
         "industry": (industry_label(profile.industry) or profile.sic_description)
         if profile
         else None,
-        "fundamentals_period_end": period_end.isoformat() if period_end else None,
+        "fundamentals_period_end": inputs.period_end.isoformat() if inputs else None,
         "altman_zone": zone,
-        "values": {k: _num(v) for k, v in values.items()},
+        "values": merged,
         "flags": flags,
         "na": na,
         "spark": _spark(prices),

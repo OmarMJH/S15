@@ -1895,6 +1895,143 @@ sections:
           calendario sale de Finnhub.
         keys: [alert_earnings]
 
+  # --- Backtesting ------------------------------------------------------------------------
+  - key: backtesting
+    label: Backtesting
+    where: [Backtesting]
+    intro: >-
+      Un backtest dice cómo le habría ido a una regla con los datos del pasado. Sirve para
+      descartar ideas, no para prometer rendimientos: el pasado no se repite y siempre queda algo
+      de lo que hoy se sabe metido en la prueba.
+    entries:
+      - id: backtesting
+        term: Backtesting
+        aliases: [backtest, prueba histórica, simulación]
+        summary: >-
+          Simula una estrategia día por día con precios históricos y la compara contra comprar y
+          mantener y contra SPY.
+        details: >-
+          La señal se calcula con el cierre del día y la operación se hace en la apertura de la
+          sesión siguiente. Usa precios ajustados (con los dividendos reinvertidos), acciones
+          fraccionarias, sin apalancamiento ni ventas en corto. El efectivo rinde la tasa del
+          T-bill a 3 meses. Las operaciones que siguen abiertas al final se valúan al último
+          cierre.
+        keys: [backtesting]
+
+      - id: backtest-cruce-medias
+        term: Estrategia de cruce de medias
+        aliases: [SMA cross, cruce dorado, golden cross, seguimiento de tendencia]
+        summary: >-
+          Invierte todo en el ticker mientras la media móvil rápida está arriba de la lenta y
+          pasa a efectivo cuando queda abajo.
+        formula: "Invertido si SMA rápida > SMA lenta (con el cierre ajustado)"
+        details: >-
+          Las medias necesitan historia: mientras la lenta no tiene sus N sesiones, la estrategia
+          se queda en efectivo (el resultado lo avisa). Por omisión, 50 y 200 sesiones.
+        keys: [backtest_sma]
+
+      - id: backtest-screener
+        term: Estrategia de screener
+        aliases: [rebalanceo, factor, estrategia de filtros]
+        summary: >-
+          En cada fecha de rebalanceo aplica los filtros del screener al universo, se queda con
+          los que pasan (o con los N primeros según el orden) y reparte el dinero en partes
+          iguales.
+        details: >-
+          Rebalancea el primer día y al cierre de cada mes, trimestre o año. Los precios, la
+          técnica y el riesgo se calculan con la historia hasta esa fecha; los fundamentales son
+          point-in-time. Si nadie pasa los filtros, se queda en efectivo hasta el siguiente
+          rebalanceo. El ranking Magic Formula se recalcula dentro del universo en cada fecha.
+        keys: [backtest_screen]
+
+      - id: point-in-time
+        term: Datos point-in-time
+        aliases: [PIT, as-reported, sesgo de anticipación, look-ahead bias]
+        summary: >-
+          Los fundamentales tal como se conocían en cada fecha: los del último 10-K o 10-Q
+          presentado antes de ese día, con sus valores originales.
+        details: >-
+          Se guarda un estado por cada fecha de filing en la SEC y se usa desde la sesión
+          siguiente. Si después la empresa corrige una cifra, el backtest sigue usando la original
+          hasta la fecha de la corrección. Sin esto, el backtest elegiría con datos que todavía no
+          existían. El EPS y las acciones van en la base de splits actual, igual que los precios
+          ajustados. El sector y las etiquetas sí son los de hoy.
+        na: ["sin filings presentados antes de esta fecha", "ETF o empresa que reporta 20-F"]
+        keys: [point_in_time]
+
+      - id: costo-operacion
+        term: Costo por operación
+        aliases: [comisión, slippage, deslizamiento, costos de transacción]
+        summary: >-
+          Porcentaje del monto comprado o vendido que se pierde en cada operación (comisión más
+          diferencia entre el precio esperado y el obtenido).
+        formula: "Costo = % × |monto operado|"
+        details: >-
+          0.1 % por omisión. Se descuenta del mismo dinero que se invierte, así que comprar con
+          10,000 deja un poco menos de 10,000 invertidos. Rebalancear seguido multiplica el costo.
+        keys: [backtest_cost]
+
+      - id: universo-igual-ponderado
+        term: Universo igual ponderado
+        aliases: [benchmark del universo, equal weight]
+        summary: >-
+          Todo el universo en partes iguales, sin filtros. Es la referencia justa para un
+          screener: muestra si los filtros agregan algo sobre simplemente tener esos tickers.
+        details: >-
+          Se rebalancea en las mismas fechas y con el mismo costo que la estrategia. Un ticker
+          que empieza a cotizar después del inicio entra a las dos en el primer rebalanceo en
+          que ya tiene precio.
+        keys: [backtest_universe]
+
+      - id: rendimiento-total
+        term: Rendimiento total y valor final
+        aliases: [total return, capital final]
+        summary: Cuánto creció el capital inicial en todo el periodo, con dividendos y costos.
+        formula: "Valor final / Capital inicial − 1"
+        details: >-
+          El CAGR, la volatilidad, el Sharpe y el máximo drawdown del resultado se calculan sobre
+          la curva diaria del backtest, con el mismo método que en la pestaña Riesgo.
+        keys: [total_return, final_value]
+
+      - id: aciertos
+        term: Porcentaje de aciertos
+        aliases: [win rate, tasa de éxito, operaciones ganadoras]
+        summary: Qué parte de las operaciones cerradas terminó con ganancia.
+        formula: "Operaciones cerradas con rendimiento > 0 / operaciones cerradas"
+        details: >-
+          Una operación va de la compra a la venta completa de un ticker; los rebalanceos que
+          solo ajustan el peso no la cierran. Las abiertas al final no cuentan.
+        reading: >-
+          Un porcentaje bajo no es malo por sí solo: las estrategias de tendencia suelen perder
+          seguido poco y ganar pocas veces mucho. Míralo junto con la operación promedio.
+        keys: [win_rate, average_trade]
+
+      - id: exposicion
+        term: Exposición e invertido promedio
+        aliases: [tiempo invertido, exposure, tiempo en el mercado]
+        summary: >-
+          La exposición es la parte de las sesiones en que hubo alguna posición; el invertido
+          promedio, qué parte del dinero estuvo invertida en promedio.
+        formula: >-
+          Exposición = sesiones con posición / sesiones. Invertido promedio = promedio diario de
+          (valor invertido / valor total), al cierre.
+        reading: >-
+          Una estrategia con 50 % de exposición que rinde igual que SPY lo hizo con la mitad del
+          tiempo en el mercado. Casi siempre las dos coinciden: la estrategia invierte todo o
+          nada; quedan distintas si un ticker elegido no tenía precio para comprarse.
+        keys: [exposure, average_invested]
+
+      - id: sesgo-supervivencia
+        term: Sesgo de supervivencia
+        aliases: [survivorship bias, sesgo de selección]
+        summary: >-
+          El universo solo tiene empresas que existen hoy: las que quebraron, fueron compradas o
+          dejaron de cotizar no están, así que el pasado se ve mejor de lo que fue.
+        details: >-
+          Con la lista de interés se suma otro sesgo: la armaste sabiendo a quién le fue bien.
+          Por eso el resultado se compara contra el universo igual ponderado y no solo contra SPY.
+        keys: [survivorship_bias]
+
   # --- Estados financieros ----------------------------------------------------------------
   - key: income
     label: Estado de resultados
