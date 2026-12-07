@@ -335,6 +335,16 @@ def test_estrategia_que_nunca_entra_lo_dice(client: TestClient) -> None:
             422,
             "lista de interés está vacía",
         ),
+        (
+            {
+                "kind": "screen",
+                "universe": "tickers",
+                "tickers": ["DEMO"],
+                "filters": [{"kind": "range", "field": "news_sentiment_7d", "min": 0.2}],
+            },
+            422,
+            "no tiene historia",
+        ),
     ],
 )
 def test_errores_explican_que_corregir(

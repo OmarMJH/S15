@@ -1117,6 +1117,18 @@
               "type": "string",
               "title": "Ticker"
             }
+          },
+          {
+            "name": "only_mentions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Solo los titulares que mencionan a la empresa",
+              "default": false,
+              "title": "Only Mentions"
+            },
+            "description": "Solo los titulares que mencionan a la empresa"
           }
         ],
         "responses": {
@@ -3948,6 +3960,163 @@
           "volume"
         ],
         "title": "Bar"
+      },
+      "BeneishIndexOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight",
+            "description": "Coeficiente del modelo"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Valor que entra al modelo (1 si se sustituyó)"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution",
+            "description": "Coeficiente × valor"
+          },
+          "neutral": {
+            "type": "boolean",
+            "title": "Neutral",
+            "description": "Sin datos: se usó 1 (sin cambio contra el año anterior)"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "typical": {
+            "type": "number",
+            "title": "Typical",
+            "description": "Promedio de las empresas no manipuladoras (Beneish 1999)"
+          },
+          "manipulators": {
+            "type": "number",
+            "title": "Manipulators",
+            "description": "Promedio de las manipuladoras (Beneish 1999)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "weight",
+          "value",
+          "contribution",
+          "neutral",
+          "note",
+          "typical",
+          "manipulators"
+        ],
+        "title": "BeneishIndexOut"
+      },
+      "BeneishOut": {
+        "properties": {
+          "fiscal_year": {
+            "type": "integer",
+            "title": "Fiscal Year"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "flagged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagged",
+            "description": "M mayor que el umbral: posible manipulación"
+          },
+          "threshold": {
+            "type": "number",
+            "title": "Threshold"
+          },
+          "na_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Na Reason"
+          },
+          "indices": {
+            "items": {
+              "$ref": "#/components/schemas/BeneishIndexOut"
+            },
+            "type": "array",
+            "title": "Indices"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ScorePoint"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fiscal_year",
+          "period_end",
+          "value",
+          "flagged",
+          "threshold",
+          "na_reason",
+          "indices",
+          "history"
+        ],
+        "title": "BeneishOut"
       },
       "ChartEventOut": {
         "properties": {
@@ -7434,6 +7603,40 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "sentiment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "positiva",
+                  "neutral",
+                  "negativa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentiment",
+            "description": "Tono del titular; None: sin calificar"
+          },
+          "sentiment_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentiment Score",
+            "description": "P(positiva) − P(negativa), de −1 a 1"
+          },
+          "mentions": {
+            "type": "boolean",
+            "title": "Mentions",
+            "description": "El titular menciona a la empresa: cuenta para el índice"
           }
         },
         "type": "object",
@@ -7442,7 +7645,10 @@
           "headline",
           "summary",
           "publisher",
-          "url"
+          "url",
+          "sentiment",
+          "sentiment_score",
+          "mentions"
         ],
         "title": "NewsItemOut"
       },
@@ -7458,6 +7664,9 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "sentiment": {
+            "$ref": "#/components/schemas/NewsSentimentOut"
           },
           "sources": {
             "items": {
@@ -7478,10 +7687,86 @@
         "required": [
           "ticker",
           "items",
+          "sentiment",
           "sources",
           "warnings"
         ],
         "title": "NewsOut"
+      },
+      "NewsSentimentOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Por qué hay titulares sin calificar"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names",
+            "description": "Ticker y nombres con los que se busca la mención"
+          },
+          "min_news": {
+            "type": "integer",
+            "title": "Min News",
+            "description": "Titulares necesarios para el promedio de una ventana"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Noticias de los últimos 30 días"
+          },
+          "mentioning": {
+            "type": "integer",
+            "title": "Mentioning",
+            "description": "De ellas, las que mencionan a la empresa"
+          },
+          "unscored": {
+            "type": "integer",
+            "title": "Unscored"
+          },
+          "week": {
+            "$ref": "#/components/schemas/SentimentWindowOut"
+          },
+          "month": {
+            "$ref": "#/components/schemas/SentimentWindowOut"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentDayOut"
+            },
+            "type": "array",
+            "title": "Daily",
+            "description": "30 días, del más antiguo al más reciente"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "note",
+          "names",
+          "min_news",
+          "total",
+          "mentioning",
+          "unscored",
+          "week",
+          "month",
+          "daily"
+        ],
+        "title": "NewsSentimentOut"
       },
       "OwnershipOut": {
         "properties": {
@@ -10146,6 +10431,16 @@
               }
             ]
           },
+          "beneish": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BeneishOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceInfo"
@@ -10169,6 +10464,7 @@
           "financial_company",
           "piotroski",
           "altman",
+          "beneish",
           "sources",
           "warnings"
         ],
@@ -10562,6 +10858,101 @@
           "values"
         ],
         "title": "SensitivityOut"
+      },
+      "SentimentDayOut": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Titulares calificados que mencionan a la empresa"
+          },
+          "positive": {
+            "type": "integer",
+            "title": "Positive"
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral"
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative"
+          },
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average",
+            "description": "Puntaje promedio; N/A con pocos titulares"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "positive",
+          "neutral",
+          "negative",
+          "average",
+          "date"
+        ],
+        "title": "SentimentDayOut"
+      },
+      "SentimentWindowOut": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Titulares calificados que mencionan a la empresa"
+          },
+          "positive": {
+            "type": "integer",
+            "title": "Positive"
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral"
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative"
+          },
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average",
+            "description": "Puntaje promedio; N/A con pocos titulares"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "positive",
+          "neutral",
+          "negative",
+          "average",
+          "days"
+        ],
+        "title": "SentimentWindowOut"
       },
       "SeriesOut": {
         "properties": {

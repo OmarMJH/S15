@@ -422,8 +422,18 @@ export function useCompanyEvents(ticker: string) {
   return useQuery(companyQuery<CompanyEvents>(ticker, 'events'))
 }
 
-export function useCompanyNews(ticker: string) {
-  return useQuery(companyQuery<CompanyNews>(ticker, 'news'))
+export function useCompanyNews(ticker: string, onlyMentions = false) {
+  return useQuery({
+    queryKey: ['news', ticker, onlyMentions],
+    queryFn: ({ signal }) =>
+      getJson<CompanyNews>(
+        `/companies/${encodeURIComponent(ticker)}/news`,
+        onlyMentions ? { only_mentions: 'true' } : undefined,
+        signal,
+      ),
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+  })
 }
 
 // --- Dashboard de mercado (2.7) -----------------------------------------------------------

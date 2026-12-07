@@ -6,6 +6,7 @@ guardado; si un proveedor falla, lo dice en `warnings` y sirve lo último que te
 
 import re
 from collections import defaultdict
+from dataclasses import asdict
 from datetime import date, timedelta
 from typing import Annotated, Literal
 
@@ -14,6 +15,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.analytics.news import MIN_NEWS, Scored, by_day, market_day, window
 from app.api.companies import RANGE_OFFSETS, _ensure_prices, _resolve, _source
 from app.api.deps import NowDep, ProvidersDep, SessionDep
 from app.api.schemas import (
@@ -29,10 +31,13 @@ from app.api.schemas import (
     InsiderTradeOut,
     NewsItemOut,
     NewsOut,
+    NewsSentimentOut,
     OwnershipOut,
     OwnershipSummaryOut,
     PriceTargetOut,
     RecommendationOut,
+    SentimentDayOut,
+    SentimentWindowOut,
     ShortInterestOut,
     SurpriseOut,
 )
@@ -53,6 +58,7 @@ from app.db.models import (
     ShortInterest,
 )
 from app.services import events as ev
+from app.services import sentiment
 from app.services.readers import load_dividends, load_prices
 
 router = APIRouter(prefix="/companies/{ticker}", tags=["analistas y eventos"])
@@ -90,6 +96,7 @@ INSIDER_CODES = {
 }
 INSIDER_LIMIT = 200
 NEWS_LIMIT = 60
+NEWS_DAYS = timedelta(days=30)
 
 
 SUFFIXES = frozenset({"JR", "SR", "II", "III", "IV"})
@@ -500,16 +507,32 @@ def events(
 
 
 @router.get("/news", response_model=NewsOut, summary="Noticias de los últimos 30 días")
-def news(ticker: TickerPath, session: SessionDep, providers: ProvidersDep, now: NowDep) -> NewsOut:
+def news(
+    ticker: TickerPath,
+    session: SessionDep,
+    providers: ProvidersDep,
+    now: NowDep,
+    only_mentions: Annotated[
+        bool, Query(description="Solo los titulares que mencionan a la empresa")
+    ] = False,
+) -> NewsOut:
     inst = _resolve(session, providers, ticker, now)
     outcomes = ev.refresh(session, providers, inst, now, (ev.NEWS,))
-    since = now - timedelta(days=30)
-    items = session.scalars(
+    scoring = sentiment.score_pending(session, inst, providers.sentiment, now)
+    matcher = sentiment.matcher_for(inst)
+    rows = session.scalars(
         select(News)
-        .where(News.instrument_id == inst.id, News.published_at >= since)
+        .where(News.instrument_id == inst.id, News.published_at >= now - NEWS_DAYS)
         .order_by(News.published_at.desc())
-        .limit(NEWS_LIMIT)
     ).all()
+    mentions = [matcher.mentions(n.headline) for n in rows]
+    scored = [
+        Scored(n.published_at, n.sentiment, n.sentiment_score, m)  # type: ignore[arg-type]
+        for n, m in zip(rows, mentions, strict=True)
+    ]
+    shown = [(n, m) for n, m in zip(rows, mentions, strict=True) if m or not only_mentions]
+    last_day = market_day(now)
+    unscored = sum(n.sentiment is None for n in rows)
     return NewsOut(
         ticker=inst.symbol,
         items=[
@@ -519,9 +542,26 @@ def news(ticker: TickerPath, session: SessionDep, providers: ProvidersDep, now: 
                 summary=n.summary,
                 publisher=n.publisher,
                 url=n.url,
+                sentiment=n.sentiment,
+                sentiment_score=n.sentiment_score,
+                mentions=m,
             )
-            for n in items
+            for n, m in shown[:NEWS_LIMIT]
         ],
+        sentiment=NewsSentimentOut(
+            model=providers.sentiment.name,
+            note=scoring.warning if unscored else None,
+            names=matcher.names,
+            min_news=MIN_NEWS,
+            total=len(rows),
+            mentioning=sum(mentions),
+            unscored=unscored,
+            week=SentimentWindowOut(days=7, **asdict(window(scored, last_day, 7))),
+            month=SentimentWindowOut(days=30, **asdict(window(scored, last_day, 30))),
+            daily=[
+                SentimentDayOut(date=day, **asdict(t)) for day, t in by_day(scored, last_day, 30)
+            ],
+        ),
         sources=[_source(session, inst.id, ev.NEWS)],
         warnings=ev.warnings(outcomes),
     )

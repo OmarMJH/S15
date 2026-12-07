@@ -44,6 +44,31 @@ describe('scores de calidad en Ratios', () => {
     expect(screen.getByText('27.4x')).toBeInTheDocument()
   })
 
+  it('muestra el M-Score de Beneish con sus índices contra el estudio', async () => {
+    mockFetchJson({ ...base, '/api/companies/DEMO/scores': { body: scores } })
+    renderRoute('/empresa/DEMO/ratios')
+
+    const section = await screen.findByRole('region', { name: 'Scores de calidad' })
+    expect(within(section).getByText('Beneish M-Score · FY2024')).toBeInTheDocument()
+    expect(within(section).getByText('-1.66')).toBeInTheDocument()
+    expect(within(section).getByText(/Posible manipulación \(M > -1\.78\)/)).toBeInTheDocument()
+    const table = within(section).getByRole('table', { name: 'Índices del M-Score de Beneish' })
+    const dsri = within(table).getByRole('row', { name: /Días de cobranza/ })
+    // 1.50 pasa el promedio de las manipuladoras (1.465): se resalta.
+    expect(within(dsri).getByText('Arriba del promedio de las manipuladoras:')).toBeInTheDocument()
+    expect(
+      within(dsri)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['▲ Arriba del promedio de las manipuladoras: 1.50', '1.03', '1.47', '1.38'])
+    expect(within(table).getByRole('columnheader', { name: /Manipuladoras/ })).toBeInTheDocument()
+    const sgai = within(table).getByRole('row', { name: /Gasto de venta/ })
+    expect(within(sgai).getByText('Sin datos (faltan datos): se usa 1')).toBeInTheDocument()
+    expect(
+      within(section).getByRole('img', { name: 'M-Score de Beneish por año fiscal' }),
+    ).toBeInTheDocument()
+  })
+
   it('sin fundamentales no muestra la sección', async () => {
     mockFetchJson({
       ...base,

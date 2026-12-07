@@ -1,4 +1,4 @@
-import type { Analysts, CompanyEvents, Ownership } from '../../../api/client'
+import type { Analysts, CompanyEvents, NewsSentiment, Ownership } from '../../../api/client'
 import { axisStyle, baseOption, type ChartOption } from '../../../components/charts/options'
 import { mix } from '../../../lib/color'
 import { abbreviate, formatChange, formatValue } from '../../../lib/format'
@@ -239,4 +239,80 @@ export function dividendsOption(
       },
     ],
   }
+}
+
+/** Titulares que mencionan a la empresa por día: positivos y neutrales arriba, negativos abajo. */
+export function newsSentimentOption(
+  colors: ChartColors,
+  daily: NewsSentiment['daily'],
+): ChartOption {
+  const day = (iso: string) => {
+    const [, m, d] = iso.split('-')
+    return `${String(Number(d))} ${MONTHS[Number(m) - 1]}`
+  }
+  const bar = { type: 'bar' as const, stack: 'tono', barMaxWidth: 14 }
+  return {
+    ...baseOption(colors),
+    tooltip: {
+      ...axisTooltip(colors),
+      axisPointer: { type: 'shadow' },
+      formatter: (items: { dataIndex: number }[]) => {
+        const d = daily[items[0]?.dataIndex ?? 0]
+        const avg = d.average == null ? 'sin titulares' : formatSigned(d.average)
+        return [
+          `<b>${day(d.date)}</b>`,
+          `▲ Positivos: ${String(d.positive)}`,
+          `● Neutrales: ${String(d.neutral)}`,
+          `▼ Negativos: ${String(d.negative)}`,
+          `Puntaje promedio: ${avg}`,
+        ].join('<br/>')
+      },
+    },
+    grid: { left: 8, right: 8, top: 36, bottom: 8, containLabel: true },
+    xAxis: {
+      type: 'category',
+      data: daily.map((d) => day(d.date)),
+      ...axisStyle(colors),
+      splitLine: { show: false },
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      ...axisStyle(colors),
+      axisLabel: {
+        color: colors.muted,
+        fontSize: 11,
+        formatter: (v: number) => String(Math.abs(v)),
+      },
+    },
+    series: [
+      {
+        ...bar,
+        name: 'Positivos',
+        data: daily.map((d) => d.positive),
+        itemStyle: { color: colors.up },
+      },
+      {
+        ...bar,
+        name: 'Neutrales',
+        data: daily.map((d) => d.neutral),
+        // En oscuro el gris de los ejes casi no se distingue del fondo.
+        itemStyle:
+          colors.theme === 'dark' ? { color: colors.muted, opacity: 0.6 } : { color: colors.axis },
+      },
+      {
+        ...bar,
+        name: 'Negativos',
+        data: daily.map((d) => -d.negative),
+        itemStyle: { color: colors.down },
+      },
+    ],
+  }
+}
+
+/** Puntaje de sentimiento con signo, como los cambios del resto de la app: "+0.25", "-0.40". */
+export function formatSigned(value: number): string {
+  const text = formatValue(Math.abs(value), 'ratio')
+  if (text === '0.00') return text
+  return `${value > 0 ? '+' : '-'}${text}`
 }

@@ -3,7 +3,14 @@
 import pytest
 
 from app.analytics.ratios import NA_FINANCIAL
-from app.analytics.scores import altman_z, is_manufacturer, piotroski, zone_for
+from app.analytics.scores import (
+    BENEISH_THRESHOLD,
+    altman_z,
+    beneish,
+    is_manufacturer,
+    piotroski,
+    zone_for,
+)
 
 PREV2 = {"total_assets": 1000.0}
 PREV = {
@@ -189,3 +196,152 @@ def test_anos_iguales_no_mejoran_por_ruido_de_punto_flotante() -> None:
     assert by_key["gross_margin_up"] is False
     assert by_key["current_ratio_up"] is False
     assert by_key["no_dilution"] is True
+
+
+# --- Beneish M-Score ---------------------------------------------------------------------
+
+B_PREV = {
+    "revenue": 1000.0,
+    "cost_of_revenue": 600.0,
+    "receivables": 100.0,
+    "current_assets": 400.0,
+    "ppe_net": 300.0,
+    "total_assets": 1000.0,
+    "depreciation_amortization": 50.0,
+    "sga": 150.0,
+    "current_liabilities": 200.0,
+    "long_term_debt": 200.0,
+}
+B_CUR = {
+    "revenue": 1300.0,
+    "cost_of_revenue": 819.0,
+    "receivables": 169.0,
+    "current_assets": 500.0,
+    "ppe_net": 330.0,
+    "total_assets": 1200.0,
+    "depreciation_amortization": 45.0,
+    "sga": 182.0,
+    "current_liabilities": 260.0,
+    "long_term_debt": 280.0,
+    "net_income": 100.0,
+    "operating_cash_flow": 40.0,
+}
+# Índices calculados a mano con B_CUR contra B_PREV.
+B_EXPECTED = {
+    "dsri": (169 / 1300) / (100 / 1000),  # 1.3
+    "gmi": (400 / 1000) / (481 / 1300),  # 0.40 / 0.37
+    "aqi": (1 - 830 / 1200) / (1 - 700 / 1000),
+    "sgi": 1300 / 1000,
+    "depi": (50 / 350) / (45 / 375),
+    "sgai": (182 / 1300) / (150 / 1000),
+    "lvgi": (540 / 1200) / (400 / 1000),  # 0.45 / 0.40
+    "tata": (100 - 40) / 1200,
+}
+
+
+def test_beneish_contra_calculo_a_mano() -> None:
+    result = beneish(B_CUR, B_PREV)
+
+    by_key = {i.key: i for i in result.indices}
+    assert list(by_key) == ["dsri", "gmi", "aqi", "sgi", "depi", "sgai", "lvgi", "tata"]
+    for key, expected in B_EXPECTED.items():
+        assert by_key[key].value == pytest.approx(expected), key
+        assert not by_key[key].neutral
+    e = B_EXPECTED
+    m = (
+        -4.84
+        + 0.920 * e["dsri"]
+        + 0.528 * e["gmi"]
+        + 0.404 * e["aqi"]
+        + 0.892 * e["sgi"]
+        + 0.115 * e["depi"]
+        - 0.172 * e["sgai"]
+        + 4.679 * e["tata"]
+        - 0.327 * e["lvgi"]
+    )
+    assert result.value == pytest.approx(m)
+    assert result.value == pytest.approx(-1.6559, abs=1e-4)
+    assert result.flagged is True  # −1.66 > −1.78
+    assert result.na_reason is None
+
+
+def test_beneish_sin_senal_con_devengos_negativos() -> None:
+    # Mismo año sin crecer y con más flujo que utilidad: TATA negativo, M muy bajo.
+    cur = {**B_PREV, "net_income": 80.0, "operating_cash_flow": 120.0}
+
+    result = beneish(cur, B_PREV)
+
+    by_key = {i.key: i.value for i in result.indices}
+    assert by_key["tata"] == pytest.approx(-0.04)
+    for key in ("dsri", "gmi", "aqi", "sgi", "depi", "sgai", "lvgi"):
+        assert by_key[key] == pytest.approx(1.0)
+    assert result.value == pytest.approx(
+        -4.84 + 0.920 + 0.528 + 0.404 + 0.892 + 0.115 - 0.172 - 0.327 + 4.679 * -0.04
+    )
+    assert result.value is not None
+    assert result.value < BENEISH_THRESHOLD
+    assert result.flagged is False
+
+
+def test_beneish_sustituye_hasta_dos_indices_con_1() -> None:
+    cur = {k: v for k, v in B_CUR.items() if k not in ("sga", "depreciation_amortization")}
+
+    result = beneish(cur, B_PREV)
+
+    by_key = {i.key: i for i in result.indices}
+    assert (by_key["sgai"].value, by_key["sgai"].neutral) == (1.0, True)
+    assert (by_key["depi"].value, by_key["depi"].neutral) == (1.0, True)
+    assert by_key["depi"].note == "faltan datos"
+    full = beneish(B_CUR, B_PREV).value
+    assert full is not None
+    assert result.value is not None
+    assert result.value == pytest.approx(
+        full + 0.115 * (1 - B_EXPECTED["depi"]) - 0.172 * (1 - B_EXPECTED["sgai"])
+    )
+
+
+def test_beneish_na_con_mas_de_dos_indices_sin_datos() -> None:
+    cur = {k: v for k, v in B_CUR.items() if k not in ("sga", "receivables", "ppe_net")}
+
+    result = beneish(cur, B_PREV)
+
+    assert result.value is None
+    assert result.flagged is None
+    assert result.na_reason == "faltan datos para DSRI, AQI, DEPI, SGAI"
+    # Los índices que sí se calcularon se muestran; los demás, sin valor ni sustituto.
+    by_key = {i.key: i for i in result.indices}
+    assert by_key["gmi"].value == pytest.approx(B_EXPECTED["gmi"])
+    assert by_key["dsri"].value is None
+    assert not by_key["dsri"].neutral
+
+
+@pytest.mark.parametrize(
+    ("cur", "prev", "financial", "reason"),
+    [
+        (B_CUR, None, False, "falta el año fiscal anterior"),
+        (B_CUR, B_PREV, True, NA_FINANCIAL),
+        ({**B_CUR, "revenue": 0.0}, B_PREV, False, "faltan los ingresos de los dos años"),
+        (
+            {k: v for k, v in B_CUR.items() if k != "operating_cash_flow"},
+            B_PREV,
+            False,
+            "faltan datos para TATA",
+        ),
+    ],
+)
+def test_beneish_na(
+    cur: dict[str, float], prev: dict[str, float] | None, financial: bool, reason: str
+) -> None:
+    result = beneish(cur, prev, financial_company=financial)
+
+    assert (result.value, result.flagged, result.na_reason) == (None, None, reason)
+
+
+def test_beneish_margen_bruto_negativo_no_da_un_indice() -> None:
+    prev = {**B_PREV, "cost_of_revenue": 1100.0}  # margen bruto anterior −10 %
+
+    result = beneish(B_CUR, prev)
+
+    gmi = next(i for i in result.indices if i.key == "gmi")
+    assert (gmi.value, gmi.neutral, gmi.note) == (1.0, True, "margen bruto del año anterior ≤ 0")
+    assert result.value is not None

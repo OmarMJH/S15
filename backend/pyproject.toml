@@ -8,6 +8,7 @@ dependencies = [
     "fastapi>=0.165.0",
     "httpx2>=2.16.2",
     "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "pandas>=3.1.1",
     "pandas-market-calendars>=5.6.1",
     "psycopg[binary]>=3.3.9",
@@ -15,6 +16,7 @@ dependencies = [
     "pyyaml>=6.0.4",
     "sqlalchemy>=2",
     "tenacity>=9.2.1",
+    "tokenizers>=0.23.3",
     "uvicorn[standard]>=0.54.0",
     "yfinance>=1.8.0",
 ]
@@ -66,7 +68,7 @@ plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["yfinance.*", "pandas_market_calendars.*"]
+module = ["yfinance.*", "pandas_market_calendars.*", "onnxruntime.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

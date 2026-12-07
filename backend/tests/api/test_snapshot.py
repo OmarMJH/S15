@@ -1,10 +1,14 @@
 """Snapshot de la lista de interés: mismos valores que la ficha, solo con datos guardados."""
 
+from datetime import UTC, datetime
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.db.models import News
 from app.services import company_data as cd
 from app.services.ratios import NA_ESTIMATES, RATIO_KEYS
 from app.services.snapshot import (
@@ -79,3 +83,37 @@ def test_snapshot_de_etf_y_guardado(client: TestClient, db_session: Session) -> 
     assert etf["sector"] is None
     assert snaps[demo.id]["values"]["pe"] > 0
     assert latest_snapshots(db_session, []) == {}
+
+
+@pytest.mark.db
+def test_snapshot_con_sentimiento_de_7_dias(
+    client: TestClient, db_session: Session, fakes: Fakes
+) -> None:
+    fakes.finnhub.extra_news = [
+        ("https://n/3", datetime(2025, 3, 3, 16, tzinfo=UTC), "Demo cae 3 %"),
+        ("https://n/4", datetime(2025, 2, 27, 16, tzinfo=UTC), "Demo firma un contrato"),
+        ("https://n/5", datetime(2025, 3, 2, 16, tzinfo=UTC), "El mercado sube"),  # no es DEMO
+    ]
+    inst = client.post("/api/watchlist", json={"ticker": "DEMO"}).json()
+    assert inst["na"]["news_sentiment_7d"] == "sin noticias descargadas"
+
+    client.get("/api/companies/DEMO/news")  # descarga y califica
+    demo = cd.get_instrument(db_session, "DEMO")
+    assert demo is not None
+    ctx = load_context(db_session, fakes.now)
+    snap = compute_snapshot(db_session, demo, ctx)
+
+    assert snap is not None
+    # 7 días que terminan hoy (3-mar): 3-mar (−0.7), 1-mar (+0.8) y 27-feb (+0.05). El 20-feb no.
+    assert snap["values"]["news_count_7d"] == 3
+    assert snap["values"]["news_sentiment_7d"] == pytest.approx((-0.7 + 0.8 + 0.05) / 3)
+
+    db_session.execute(delete(News).where(News.url == "https://n/3"))
+    snap = compute_snapshot(db_session, demo, ctx)
+    assert snap is not None
+    assert snap["values"]["news_sentiment_7d"] is None
+    assert snap["na"]["news_sentiment_7d"] == "menos de 3 titulares que la mencionen en 7 días"
+    assert snap["values"]["news_count_7d"] == 2
+
+    spy = client.post("/api/watchlist", json={"ticker": "SPY"}).json()
+    assert spy["na"]["news_sentiment_7d"] == "no aplica a ETF"

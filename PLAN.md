@@ -300,7 +300,7 @@ Visualización: valor, barra de zonas con un marcador y la serie histórica.
 #### Otros
 
 - **Magic Formula (Greenblatt):** ranking por `EBIT / EV` + ranking por `EBIT / (capital de trabajo neto + activos fijos netos)`. Se usa como preset del screener y excluye financieras y utilities.
-- **Beneish M-Score** *(fase 3, opcional)*: modelo de 8 variables para detectar manipulación contable. M > −1.78 es señal de alerta.
+- **Beneish M-Score** *(hecho, 3.4)*: modelo de 8 variables (Beneish, 1999) para detectar manipulación de utilidades: M = −4.84 + 0.920·DSRI + 0.528·GMI + 0.404·AQI + 0.892·SGI + 0.115·DEPI − 0.172·SGAI + 4.679·TATA − 0.327·LVGI. M > −1.78 es señal de alerta para revisar los estados, no una prueba. Se calcula con el último año fiscal contra el anterior y se muestra en Ratios junto al F-Score y la Z, con cada índice contra los promedios del estudio (empresas típicas y manipuladoras) y la historia por año. También es columna y filtro de la lista. Decisiones en 4.5.1.
 
 ---
 
@@ -392,7 +392,7 @@ Supuestos:
 | Insiders (Formulario 4) | Fecha, persona, cargo, tipo, acciones, precio, valor | Finnhub | Tabla + barras de compra/venta neta por mes + marcadores en la gráfica de precio |
 | Institucionales (13F) | % en manos institucionales, principales tenedores (trimestral, ~45 días de rezago) | yfinance (en Finnhub es de pago) | KPI + tabla de top holders con su cambio trimestral |
 | Short interest | % del float, días para cubrir (FINRA, quincenal) | yfinance (en Finnhub es de pago) | KPI + línea histórica |
-| Noticias | Titular, fuente, fecha, enlace | Finnhub | Lista cronológica (sentimiento con NLP en fase 3) |
+| Noticias | Titular, fuente, fecha, enlace; tono de cada titular (3.4) | Finnhub; modelo de lenguaje local | Lista cronológica con el tono de cada titular, índice de 7 y 30 días y barras de titulares por día según su tono |
 
 Fuentes confirmadas en el spike 0.5 (Anexo A).
 
@@ -609,7 +609,7 @@ Las versiones exactas quedan fijadas en `backend/uv.lock` y `frontend/pnpm-lock.
 |-----|--------|----------|
 | Precios y macro | Días hábiles de NYSE, 18:30 | Precios de la lista de interés, de las posiciones abiertas del portafolio y benchmarks, series de FRED. Recalcula indicadores, métricas y señales. |
 | Filings | Diario | Revisa en SEC `submissions` si hay 10-Q/10-K nuevos de la lista. Si los hay, descarga `companyfacts` y recalcula fundamentales, ratios y scores. Calcula los estados point-in-time que falten (3.3). |
-| Analistas y eventos | Diario | Recomendaciones, sorpresas, calendario, insiders y noticias (Finnhub). |
+| Analistas y eventos | Diario | Recomendaciones, sorpresas, calendario, insiders y noticias (Finnhub); califica el tono de los titulares nuevos (3.4). |
 | Perfiles y pares | Semanal | Perfil, industria y pares. |
 | Mantenimiento | Semanal | Limpieza de caché vencida y respaldo de la base (`pg_dump`). |
 
@@ -808,7 +808,7 @@ Los múltiplos de valoración (P/E, EV/EBITDA…) no se guardan por periodo porq
 | `insider_transactions` | `instrument_id` + id del proveedor | `filing_date`, `transaction_date`, `name`, `title`, `code`, `shares`, `price`, `value`, `shares_after` |
 | `institutional_holdings` | `instrument_id` + `report_date` + `holder` | `shares`, `value`, `pct_outstanding`, `change` |
 | `short_interest` | `instrument_id` + `settlement_date` | `short_shares`, `pct_float`, `days_to_cover` |
-| `news` | `instrument_id` + `url` | `published_at`, `headline`, `summary`, `publisher` |
+| `news` | `instrument_id` + `url` | `published_at`, `headline`, `summary`, `publisher`, `sentiment` (positiva / neutral / negativa), `sentiment_score` (−1 a 1), `sentiment_model` (modelo y versión con que se calificó; 3.4) |
 | `insider_roster` | `instrument_id` + `name` | `position`, `shares` (cargo de cada insider, de yfinance) |
 | `ownership_summary` | `instrument_id` + `as_of` | `insiders_pct`, `institutions_pct`, `institutions_float_pct`, `institutions_count` |
 
@@ -1138,10 +1138,11 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 | 3.4 | Sentimiento de noticias con NLP y Beneish M-Score | M |
 | 3.5 | Opcionales: migrar a un VPS, agregar un proveedor de pago | S cada uno |
 
-### 4.5.1 Estado de la fase 3 (2026-12-06)
+### 4.5.1 Estado de la fase 3 (2026-12-07)
 
 | # | Estado | Notas |
 |---|--------|-------|
+| 3.4 | Hecho (2026-12-07) | **M-Score de Beneish** en Ratios: valor, señal contra −1.78, cada índice con su valor, los promedios del estudio y lo que aporta (resalta los que pasan el promedio de las manipuladoras), e historia por año; también en la lista, el screener, la comparación de pares y el backtesting (point-in-time). **Sentimiento de noticias**: un modelo de lenguaje local califica cada titular (positivo, neutral o negativo, con un puntaje de −1 a 1); la tarjeta de noticias muestra el índice de 7 y 30 días, los titulares por día según su tono, el tono de cada titular y cuáles no mencionan a la empresa, con un filtro para ver solo las que sí. El índice de 7 días es columna y filtro de la lista. Revisado con una copia de la base real: el M-Score de las 6 empresas con datos coincide en los 87 años fiscales con un recálculo independiente en pandas (diferencia máx. 9e-16; NVDA −1.15 y DUOL −1.72 con señal); los 3,475 titulares guardados coinciden con una corrida independiente del modelo (mismas etiquetas, puntaje con diferencia máx. 5e-5) y el índice de 7 días de la lista es el mismo de la ficha. En la imagen de Docker, la descarga tarda 7 s y 60 titulares 0.4 s (244 MB de memoria máx.). Vista en claro, oscuro y a 390 px. |
 | 3.3 | Hecho (2026-12-06) | Fundamentales point-in-time en `fundamentals_pit` (un estado por fecha de filing, calculado con las respuestas guardadas) y vista `/backtesting`: cruce de medias o screener (presets y filtros guardados) con rebalanceo mensual, trimestral o anual, curva de capital, drawdown, métricas, operaciones y rebalanceos. Revisado con una copia de la base real: el cruce 50/200 de NVDA en 10 años coincide con un recálculo independiente en pandas (diferencia relativa máx. 5e-9); el último estado point-in-time reproduce exactamente los 63 campos fundamentales del snapshot en 10 empresas; en 46 de 617 trimestres los ingresos TTM originales difieren de los reexpresados de hoy y el backtest usa los originales (por ejemplo, la utilidad de AMD de 2017: +$43 M en el 10-K de febrero de 2018 y −$33 M desde el de 2019; los ingresos TTM de BALL a junio de 2023: $14,554 M entonces, $10,600 M hoy). ~2 s por empresa la primera vez; cada backtest, 1 a 3 s. Vista en claro, oscuro y a 390 px. |
 | 3.2 | Hecho (2026-12-05) | Vista `/alertas`: bandeja de avisos con contador de no leídos en el menú, formulario (también desde «Crear alerta» en la ficha), reglas con lo que vio cada una en la última revisión, pausa, cambio y borrado, y prueba de Telegram. Cinco tipos: precio, cruce de medias, RSI, score y resultados. Se revisan al final de los jobs y llegan por Telegram en un mensaje por revisión. Revisado con una copia de la base real: los cruces de precio (con el split 10:1 de NVDA), de la SMA 50/200 y del RSI 14 coinciden día por día con un recálculo independiente en pandas y TA-Lib en las 7 acciones de la lista con historia suficiente (42 avisos); vista en claro, oscuro y a 390 px. |
 | 3.1 | Hecho (2026-12-03) | Vista `/portafolio` con cuatro pestañas. Posiciones: totales, TWR, TIR, abiertas y cerradas. Análisis: base 100 contra SPY, valor contra aportado, rendimientos por periodo, asignación, riesgo en tres columnas y matriz de correlaciones. Dividendos: recibidos, proyectados, próximos y corrección por pago. Transacciones: captura, importación con vista previa y exportación CSV. Revisado con precios reales y 11 transacciones de ejemplo (con el split 10:1 de NVDA) en claro, oscuro y a 390 px; valor, TWR, TIR y riesgo coinciden con un recálculo independiente en pandas. |
@@ -1189,6 +1190,30 @@ La 0.5 se cerró el 2026-12-01 con las keys de FRED y Finnhub (ver Anexo A).
 - **Avisos del resultado:** sesgo de supervivencia, sesgo de selección de la lista de interés, historia más corta que el periodo, calentamiento de la SMA, tickers que entran tarde y tickers sin fundamentales (ETF, 20-F).
 - **Sin guardar:** los backtests no se guardan; cada corrida usa los datos de ese momento.
 - **Límites:** solo largos y en USD, sin impuestos; las empresas que reportan 20-F y los ETF no tienen fundamentales; el universo no incluye empresas deslistadas, y el campo PEG queda N/A como en el snapshot (requiere estimados).
+
+**Decisiones del 3.4:**
+
+- **Modelo de sentimiento:** DistilRoBERTa ajustado con noticias financieras (mrm8488, Apache 2.0), en la versión ONNX cuantizada de Xenova (83 MB), con onnxruntime en CPU: sin servicios externos ni costo por consulta. Se eligió con 2,388 titulares etiquetados que ninguno de los candidatos usó al entrenarse (zeroshot/twitter-financial-news-sentiment, validación), calificados uno por uno:
+
+  | Modelo | Aciertos | F1 macro | Positivo ↔ negativo | ms por titular |
+  |--------|----------|----------|---------------------|----------------|
+  | **DistilRoBERTa (elegido)** | 77.3 % | 0.725 | 2.0 % | 3.7 |
+  | FinBERT (ProsusAI) | 74.9 % | 0.672 | 2.4 % | 7.3 |
+  | VADER (diccionario) | 49.4 % | — | 5.2 % | — |
+
+- **Descarga:** la primera vez que hay algo que calificar, de una revisión fija de Hugging Face, a `MODELS_DIR` (en Docker, el volumen `models`); se verifica el SHA-256 de cada archivo y, si no coincide, no se usa. Con `NEWS_SENTIMENT=false` o sin descarga, las noticias se muestran sin calificar y la tarjeta lo dice.
+- **Telemetría:** onnxruntime 1.32 trae activada en Linux la telemetría de Microsoft; la app la apaga (`ORT_DISABLE_TELEMETRY=1` antes de importarlo, y en la imagen).
+- **Uno por uno:** la cuantización dinámica calcula su escala con todo el lote, así que en lote la calificación de un titular cambiaba según los que iban con él (en 400 titulares reales, 22 cambiaban de etiqueta). Calificar de uno en uno es determinista y sigue siendo rápido.
+- **Qué se califica:** solo el titular (el resumen de Finnhub suele venir cortado o ser genérico), una vez, al descargarlo (job `analistas_eventos` o al abrir la ficha). Cada calificación guarda el modelo y la versión del método; si cambian, se vuelve a calificar lo guardado (90 días).
+- **Memoria:** el modelo se carga para cada lote (0.1 s) y se libera al terminar, para no ocupar ~130 MB en la API ni en el worker entre una revisión y otra. La imagen crece 114 MB (onnxruntime y tokenizers).
+- **Relevancia:** Finnhub asigna a un ticker muchas notas que no hablan de él (en NVDA, 475 de 1,113 en 30 días lo mencionan). El índice cuenta solo los titulares que mencionan a la empresa: el ticker (con mayúsculas, sin buscar los de una letra) o su nombre sin sufijos legales («NVIDIA», «Exxon Mobil», «Exxon»), más los de `config/news_aliases.yaml` (Google, Facebook, Berkshire). La tarjeta muestra todas, marca las que no la mencionan y puede filtrarlas.
+- **Índice:** promedio del puntaje P(positivo) − P(negativo) de los titulares que la mencionan; N/A con menos de 3. Ventanas de 7 y 30 días que terminan hoy, con los días en hora de Nueva York. Las barras por día empiezan en el primer día con noticias guardadas.
+- **En la lista:** índice de 7 días y titulares que la mencionan, calculados al actualizar la foto (versión 5 del snapshot). No aplica a ETF.
+- **Fuera del backtesting:** las noticias se guardan 90 días, así que no hay historia; un backtest que filtra u ordena por sentimiento se rechaza con el motivo.
+- **Limitaciones del modelo:** califica el tono del titular, no a la empresa: «Broadcom Stocks Fall 3.75% Two Days Before a $21.7 Billion AI Test» sale negativo aunque se publique en la ficha de NVDA (por eso el filtro de menciones), y un titular sobre una caída del sector que la menciona cuenta como negativo para ella. Está entrenado en inglés.
+- **M-Score de Beneish:** las 8 variables del estudio de 1999 con el último año fiscal contra el anterior. AQI usa la definición original, 1 − (activo circulante + PP&E neto) / activo total; DEPI usa depreciación y amortización; LVGI suma deuda de largo plazo (0 si no hay) y pasivo circulante; TATA = (utilidad neta − flujo operativo) / activo total. Si faltan datos para un índice se usa 1 (neutral), como en la práctica habitual, hasta 2 índices y se avisa en la tabla; SGI y TATA son obligatorios. N/A para bancos y aseguradoras (sus estados no tienen esas partidas), ETF y emisores 20-F. Umbral −1.78 (el del modelo de 8 variables; −2.22 es el de 5 variables).
+- **Promedios de referencia:** cada índice se muestra junto al promedio de las empresas típicas y de las manipuladoras del estudio, y se resalta cuando un índice con peso positivo pasa el de las manipuladoras.
+- **Versiones:** el M-Score se guarda en `scores` junto al F-Score y la Z (se calcula para lo ya guardado al pedirlo); el point-in-time sube a `PIT_CODE_VERSION = 2` para incluirlo y el snapshot a la versión 5.
 
 ### 4.6 Dependencias clave
 
@@ -1324,6 +1349,8 @@ Desarrollo y uso diario usan bases de datos separadas, para no mezclar datos de 
 | `api` | Imagen propia (backend + frontend compilado) | Aplica migraciones al arrancar (`alembic upgrade head`), espera a que `db` esté sana, `restart: unless-stopped` |
 | `worker` | La misma imagen que `api`, con otro comando | Jobs programados, `restart: unless-stopped` |
 
+`api` y `worker` comparten el volumen `models`, donde se descarga una vez el modelo de sentimiento (83 MB, 3.4). No se respalda: se vuelve a descargar si falta.
+
 La imagen se construye en dos etapas: una de Node compila el frontend y otra de Python copia ese resultado junto con el backend. Un `Makefile` agrupa los comandos comunes: `up`, `down`, `logs`, `backup`, `restore`, `test`.
 
 ### 6.3 Docker en WSL
@@ -1346,7 +1373,8 @@ El job diario necesita que los contenedores estén corriendo a las 18:30 de Nuev
 
 ### 6.4 Configuración
 
-- `.env` (fuera de git): `DATABASE_URL`, API keys, `SEC_USER_AGENT`, zona horaria de los jobs, `BACKUP_COPY_DIR` (carpeta de Windows para la copia de respaldos), `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` (opcionales, 3.2).
+- `.env` (fuera de git): `DATABASE_URL`, API keys, `SEC_USER_AGENT`, zona horaria de los jobs, `BACKUP_COPY_DIR` (carpeta de Windows para la copia de respaldos), `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` (opcionales, 3.2), `NEWS_SENTIMENT` y `MODELS_DIR` (sentimiento de noticias, 3.4).
+- `config/news_aliases.yaml`: otros nombres con los que los titulares mencionan a una empresa (Google, Facebook), 3.4.
 - `config/providers.yaml`: prioridad de proveedores (2.4).
 - `normalization/concepts.yaml`: mapa XBRL (3.5).
 - Settings con pydantic-settings. Si falta una variable obligatoria, la app no arranca y lo dice con un mensaje claro.

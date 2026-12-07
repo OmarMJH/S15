@@ -729,7 +729,7 @@ sections:
     intro: >-
       Puntajes compuestos que resumen varios ratios en un número. Se calculan por año fiscal al
       normalizar los fundamentales; la Z de Altman actual usa además el último TTM y el precio
-      del día.
+      del día. El F-Score y el M-Score son los del último año fiscal.
     entries:
       - id: piotroski
         term: Piotroski F-Score
@@ -774,6 +774,39 @@ sections:
           - "falta algún componente (por ejemplo, utilidades retenidas)"
           - "empresa financiera: no aplica a bancos ni aseguradoras"
         keys: [altman_z, altman_zone]
+
+      - id: beneish-m
+        term: Beneish M-Score
+        aliases: [M-Score, Beneish, manipulación contable, calidad contable]
+        summary: >-
+          Modelo de 8 variables que estima si una empresa infló sus utilidades: cobranza más
+          lenta, margen que se deteriora, activos de menor calidad, ventas que crecen rápido,
+          depreciación más lenta, gastos que bajan, más apalancamiento y utilidades que no se
+          convierten en efectivo.
+        formula: "M = −4.84 + 0.920·DSRI + 0.528·GMI + 0.404·AQI + 0.892·SGI + 0.115·DEPI − 0.172·SGAI + 4.679·TATA − 0.327·LVGI"
+        details: >-
+          Cada índice compara el último año fiscal contra el anterior. DSRI = (cuentas por cobrar
+          / ventas) del año entre las del anterior; GMI = margen bruto anterior / actual; AQI =
+          [1 − (activo circulante + PP&E neto) / activo total] del año entre el del anterior;
+          SGI = ventas / ventas del año anterior; DEPI = tasa de depreciación anterior / actual,
+          con tasa = D&A / (D&A + PP&E neto); SGAI = (gasto de venta y administración / ventas)
+          del año entre el del anterior; LVGI = [(pasivo circulante + deuda de largo plazo) /
+          activo total] del año entre el del anterior; TATA = (utilidad neta − flujo operativo)
+          / activo total. Coeficientes de Beneish (1999). Diferencias con el original: la
+          depreciación incluye la amortización y TATA usa la utilidad neta (no solo la de
+          operaciones continuas). Si a un índice le faltan datos se usa 1 (sin cambio) y se marca,
+          hasta 2 índices; SGI y TATA siempre son necesarios.
+        reading: >-
+          Arriba de −1.78 el modelo marca a la empresa como posible manipuladora; abajo, sin
+          señal. No prueba nada: es una alerta para revisar los estados. Se estimó con
+          manufactureras de 1982–1992 y castiga el crecimiento rápido (SGI alto), así que las
+          empresas que crecen mucho salen marcadas con frecuencia. La ficha compara cada índice
+          con el promedio de las empresas manipuladoras y no manipuladoras del estudio.
+        na:
+          - "falta el año fiscal anterior o los ingresos de alguno de los dos años"
+          - "faltan datos para más de 2 índices, o para SGI o TATA"
+          - "empresa financiera: no aplica"
+        keys: [beneish_m]
 
   # --- Valoración intrínseca ---------------------------------------------------------------
   - key: valoracion-intrinseca
@@ -1374,10 +1407,10 @@ sections:
     label: Analistas, insiders y eventos
     where: [Ficha · Analistas e insiders, Ficha · Resumen]
     intro: >-
-      Qué esperan los analistas, qué hacen los directivos con sus acciones y qué viene en el
-      calendario. Recomendaciones, sorpresas, calendario, insiders y noticias salen de
-      Finnhub; precio objetivo, estimados, institucionales y short interest, de Yahoo Finance.
-      Se actualizan una vez al día (institucionales cada semana).
+      Qué esperan los analistas, qué hacen los directivos con sus acciones, qué viene en el
+      calendario y el tono de las noticias. Recomendaciones, sorpresas, calendario, insiders y
+      noticias salen de Finnhub; precio objetivo, estimados, institucionales y short interest,
+      de Yahoo Finance. Se actualizan una vez al día (institucionales cada semana).
     entries:
       - id: precio-objetivo
         term: Precio objetivo
@@ -1484,6 +1517,42 @@ sections:
           del cierre) y el EPS estimado. Las fechas de dividendo, de Yahoo Finance. Para cobrar
           un dividendo hay que tener la acción antes de la fecha ex-dividendo.
         keys: [events]
+
+      - id: sentimiento-noticias
+        term: Sentimiento de noticias
+        aliases: [sentimiento, NLP, tono de las noticias, news sentiment, titulares]
+        summary: >-
+          Tono de los titulares de los últimos días según un modelo de lenguaje entrenado con
+          noticias financieras: cuántos son positivos, neutrales y negativos, y su puntaje
+          promedio.
+        formula: "Puntaje de un titular = P(positivo) − P(negativo) · Índice = promedio de los titulares que mencionan a la empresa"
+        details: >-
+          Cada titular lo califica un modelo DistilRoBERTa ajustado con noticias financieras que
+          corre en tu computadora (sin servicios de pago). La etiqueta es la clase más probable.
+          Solo cuentan los titulares que mencionan a la empresa (su ticker, su nombre sin "Inc"
+          o "Corp", o los nombres de `config/news_aliases.yaml`, como Google para GOOG): Finnhub
+          asigna a cada ticker muchas notas que hablan de otras empresas. Los días se cuentan en
+          hora de Nueva York. El índice de la lista usa los 7 días que terminan el día en que se
+          actualizó la foto; la ficha muestra también 30 días y la serie por día.
+        reading: >-
+          De −1 (todo negativo) a 1 (todo positivo); cerca de 0 es neutral o mezclado. Sirve
+          para notar un cambio de tono, no como señal de compra o venta. El modelo califica el
+          tono del titular, no necesariamente hacia la empresa ("X sube mientras Nvidia cae"
+          puede salir positivo), y acertó 77 % en un conjunto de prueba de 2,388 titulares
+          financieros (confundió positivo con negativo en 2 %).
+        na:
+          - "menos de 3 titulares que mencionen a la empresa en la ventana"
+          - "modelo sin descargar o desactivado (NEWS_SENTIMENT=false)"
+          - "ETF: no tienen noticias"
+        keys: [news_sentiment_7d, news_sentiment]
+
+      - id: titulares-mencionan
+        term: Titulares que la mencionan
+        aliases: [menciones, noticias de la empresa]
+        summary: >-
+          Cuántos titulares de la ventana nombran a la empresa por su ticker o su nombre; mide
+          cuánta atención recibe, con o sin calificar.
+        keys: [news_count_7d]
 
   # --- Macro y mercado --------------------------------------------------------------------
   - key: macro

@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react'
 
-import type { Analysts, CompanyEvents, InsiderTrade, Ownership } from '../../api/client'
+import type {
+  Analysts,
+  CompanyEvents,
+  InsiderTrade,
+  NewsSentiment,
+  Ownership,
+} from '../../api/client'
 import { useAnalysts, useCompanyEvents, useCompanyNews, useOwnership } from '../../api/hooks'
 import { EChart } from '../../components/charts/EChart'
 import { GlossaryLink } from '../../components/glossary'
@@ -12,7 +18,9 @@ import { useChartColors } from '../../lib/theme-context'
 import { useTicker } from '../useTicker'
 import {
   dividendsOption,
+  formatSigned,
   insiderMonthsOption,
+  newsSentimentOption,
   recommendationsOption,
   shortInterestOption,
   surprisesOption,
@@ -673,36 +681,159 @@ function DividendsCard({ data }: { data: CompanyEvents }) {
 
 const NEWS_SHOWN = 12
 
+const TONES = {
+  positiva: { icon: '▲', label: 'Positiva', cls: 'text-up' },
+  neutral: { icon: '●', label: 'Neutral', cls: 'text-ink-muted' },
+  negativa: { icon: '▼', label: 'Negativa', cls: 'text-down' },
+} as const
+
+function scoreClass(value: number | null | undefined): string {
+  if (value == null || Math.abs(value) < 0.1) return 'text-ink'
+  return value > 0 ? 'text-up' : 'text-down'
+}
+
+function SentimentWindow({
+  title,
+  data,
+  minNews,
+}: {
+  title: string
+  data: NewsSentiment['week']
+  minNews: number
+}) {
+  return (
+    <div>
+      <p className="text-xs text-ink-2">{title}</p>
+      <p className={cx('text-2xl font-semibold', scoreClass(data.average))}>
+        {data.average == null ? (
+          <span
+            className="text-ink-muted"
+            title={`N/A: menos de ${String(minNews)} titulares que la mencionen`}
+          >
+            N/A
+          </span>
+        ) : (
+          formatSigned(data.average)
+        )}
+      </p>
+      <p className="text-xs text-ink-muted">
+        {data.count} titular{data.count === 1 ? '' : 'es'}
+      </p>
+      <p className="text-xs whitespace-nowrap">
+        <span className="text-up">▲ {data.positive}</span>
+        <span className="text-ink-muted"> · ● {data.neutral} · </span>
+        <span className="text-down">▼ {data.negative}</span>
+      </p>
+    </div>
+  )
+}
+
+function SentimentSummary({ ticker, s }: { ticker: string; s: NewsSentiment }) {
+  const colors = useChartColors()
+  // Sin los días vacíos del principio (antes de que hubiera noticias guardadas), con un mínimo
+  // de una semana.
+  const option = useMemo(() => {
+    const first = s.daily.findIndex((d) => d.count > 0)
+    const start = Math.max(0, Math.min(first, s.daily.length - 7))
+    return newsSentimentOption(colors, s.daily.slice(start))
+  }, [colors, s.daily])
+  return (
+    <div className="mb-3 space-y-2 border-b border-line pb-3">
+      {s.note && (
+        <p role="status" className="text-xs text-warn">
+          {s.note}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <SentimentWindow title="Sentimiento 7 días" data={s.week} minNews={s.min_news} />
+        <SentimentWindow title="Sentimiento 30 días" data={s.month} minNews={s.min_news} />
+      </div>
+      {s.month.count > 0 && (
+        <EChart option={option} height={170} label="Titulares por día según su tono" />
+      )}
+      <p className="text-xs text-ink-muted">
+        Puntaje de -1 (todo negativo) a 1 (todo positivo), calculado por un modelo de lenguaje (
+        {s.model}) con cada titular. Solo cuentan los que mencionan a {ticker} ({s.names.join(', ')}
+        ): {s.mentioning} de {s.total} en 30 días.
+      </p>
+    </div>
+  )
+}
+
 function NewsCard({ ticker }: { ticker: string }) {
-  const { data, isPending } = useCompanyNews(ticker)
+  const [onlyMentions, setOnlyMentions] = useState(false)
+  const { data, isPending } = useCompanyNews(ticker, onlyMentions)
   const [all, setAll] = useState(false)
   const items = data ? (all ? data.items : data.items.slice(0, NEWS_SHOWN)) : []
   const hidden = (data?.items.length ?? 0) - items.length
   return (
-    <Card title={`Noticias de ${ticker} (30 días)`}>
+    <Card
+      title={
+        <>
+          Noticias de {ticker} (30 días)
+          <GlossaryLink metric="news_sentiment" />
+        </>
+      }
+      actions={
+        data && data.sentiment.mentioning < data.sentiment.total ? (
+          <Toggle
+            label={`Solo las que mencionan a ${ticker}`}
+            checked={onlyMentions}
+            onChange={setOnlyMentions}
+          />
+        ) : undefined
+      }
+    >
       {isPending ? (
         <Loading />
       ) : !data?.items.length ? (
         <Empty>Sin noticias recientes.</Empty>
       ) : (
-        <ul className="divide-y divide-line/60">
-          {items.map((n) => (
-            <li key={n.url} className="py-2">
-              <a
-                href={n.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="text-sm font-medium text-ink hover:text-accent hover:underline"
-              >
-                {n.headline}
-              </a>
-              <p className="text-xs text-ink-muted">
-                {[n.publisher, formatDateTime(n.published_at)].filter(Boolean).join(' · ')}
-              </p>
-              {n.summary && <p className="mt-0.5 line-clamp-2 text-xs text-ink-2">{n.summary}</p>}
-            </li>
-          ))}
-        </ul>
+        <>
+          <SentimentSummary ticker={ticker} s={data.sentiment} />
+          <ul className="divide-y divide-line/60" aria-label={`Noticias de ${ticker}`}>
+            {items.map((n) => {
+              const tone = n.sentiment ? TONES[n.sentiment] : null
+              return (
+                <li key={n.url} className="flex gap-2 py-2">
+                  <span
+                    className={cx('w-4 shrink-0 pt-0.5 text-center text-xs', tone?.cls)}
+                    title={
+                      tone
+                        ? `${tone.label} (${formatSigned(n.sentiment_score ?? 0)})`
+                        : 'Sin calificar'
+                    }
+                  >
+                    <span aria-hidden>{tone?.icon ?? '–'}</span>
+                    <span className="sr-only">{tone ? `${tone.label}:` : 'Sin calificar:'}</span>
+                  </span>
+                  <div className={cx('min-w-0', !n.mentions && 'opacity-70')}>
+                    <a
+                      href={n.url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="text-sm font-medium text-ink hover:text-accent hover:underline"
+                    >
+                      {n.headline}
+                    </a>
+                    <p className="text-xs text-ink-muted">
+                      {[
+                        n.publisher,
+                        formatDateTime(n.published_at),
+                        n.mentions ? null : `no menciona a ${ticker}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    {n.summary && (
+                      <p className="mt-0.5 line-clamp-2 text-xs text-ink-2">{n.summary}</p>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </>
       )}
       {hidden > 0 && (
         <button

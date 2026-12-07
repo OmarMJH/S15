@@ -10,7 +10,8 @@ alguna alerta activa (`tracked_instruments`).
   ETFs sectoriales, las series de FRED del dashboard (incluidas DTB3 y DGS10) y el snapshot.
 - `analistas_eventos` (diario, 06:00): industria y pares (cada 7 días), recomendaciones,
   sorpresas, calendario, insiders y noticias (Finnhub), precio objetivo, estimados y short
-  interest (yfinance) e institucionales (semanal).
+  interest (yfinance) e institucionales (semanal). Califica el sentimiento de los titulares
+  nuevos (3.4).
 - `mantenimiento` (domingos, 03:00): limpieza de datos vencidos y respaldo con `pg_dump`
   (se conservan los últimos 8, con copia en una carpeta de Windows).
 
@@ -30,7 +31,7 @@ from app.core.config import get_settings
 from app.db.models import Instrument
 from app.providers.base import AllProvidersFailed, NotConfigured
 from app.providers.registry import Providers
-from app.services import alerts, events, pit, telegram
+from app.services import alerts, events, pit, sentiment, telegram
 from app.services import company_data as cd
 from app.services.backup import BackupError, run_backup
 from app.services.fundamentals import refresh_fundamentals
@@ -155,7 +156,7 @@ def prices_and_macro(session: Session, providers: Providers, ctx: JobContext) ->
                 stats["failed"] += 1
                 errors.append(f"{series}: {cd.describe_failure(exc)}")
 
-    stats["snapshots"] = refresh_snapshots(session, tracked_instruments(session))
+    stats["snapshots"] = refresh_snapshots(session, tracked_instruments(session), now=ctx.now)
     session.commit()
     check_alerts(session, ctx, stats, errors)
     return _outcome(stats, errors, ("fresh", "updated"))
@@ -205,7 +206,7 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
             stats["skipped"] += 1  # 20-F/40-F o sin CIK
 
     if changed:
-        stats["snapshots"] = refresh_snapshots(session, changed)
+        stats["snapshots"] = refresh_snapshots(session, changed, now=ctx.now)
         session.commit()
     refresh_pit(session, stats, errors)
     check_alerts(session, ctx, stats, errors)
@@ -215,17 +216,29 @@ def filings(session: Session, providers: Providers, ctx: JobContext) -> JobOutco
 def analysts_and_events(session: Session, providers: Providers, ctx: JobContext) -> JobOutcome:
     """Perfil y pares (cada 7 días), analistas, calendario, insiders, noticias, estimados
     (diario) y propiedad (semanal) de las acciones de la lista. Los ETF no aplican."""
-    stats = {"fresh": 0, "updated": 0, "failed": 0, "not_configured": 0, "snapshots": 0}
+    stats = {
+        "fresh": 0,
+        "updated": 0,
+        "failed": 0,
+        "not_configured": 0,
+        "snapshots": 0,
+        "sentiment_scored": 0,
+    }
     errors: list[str] = []
+    sentiment_errors: list[str] = []
     changed: list[Instrument] = []
     for inst in tracked_instruments(session):
         if inst.type == "etf":
             continue
         profile = refresh_watchlist_item(session, providers, inst, ctx.now)
-        outcomes = [
-            *profile,
-            *events.refresh(session, providers, inst, ctx.now, ages=events.WATCHLIST).values(),
-        ]
+        refreshed = events.refresh(session, providers, inst, ctx.now, ages=events.WATCHLIST)
+        outcomes = [*profile, *refreshed.values()]
+        scoring = sentiment.score_pending(session, inst, providers.sentiment, ctx.now)
+        stats["sentiment_scored"] += scoring.scored
+        # Desactivado a propósito (NEWS_SENTIMENT=false) no es una falla del job.
+        disabled = isinstance(providers.sentiment, sentiment.DisabledSentiment)
+        if scoring.warning and not disabled and scoring.warning not in sentiment_errors:
+            sentiment_errors.append(scoring.warning)
         status = classify(outcomes)
         if status == "failed":
             stats["failed"] += 1
@@ -236,10 +249,13 @@ def analysts_and_events(session: Session, providers: Providers, ctx: JobContext)
             stats["updated"] += 1
         else:
             stats["fresh"] += 1
-        if profile[0].status == "updated":  # la industria nueva puede cambiar el sector
+        # La industria nueva puede cambiar el sector; las noticias, el índice de sentimiento.
+        if profile[0].status == "updated" or scoring.scored:
             changed.append(inst)
-    stats["snapshots"] = refresh_snapshots(session, changed) if changed else 0
+    stats["snapshots"] = refresh_snapshots(session, changed, now=ctx.now) if changed else 0
     session.commit()
+    # Una falla del modelo (sin descarga) es la misma para todos: se reporta una vez.
+    errors += sentiment_errors
     check_alerts(session, ctx, stats, errors)
     return _outcome(stats, errors, ("fresh", "updated"))
 

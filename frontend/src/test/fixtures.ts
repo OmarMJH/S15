@@ -460,6 +460,53 @@ export const scores: Scores = {
     ],
     history: [{ fiscal_year: 2024, period_end: '2024-12-31', value: 4.2, zone: 'segura' }],
   },
+  beneish: {
+    fiscal_year: 2024,
+    period_end: '2024-12-31',
+    value: -1.66,
+    flagged: true,
+    threshold: -1.78,
+    na_reason: null,
+    indices: [
+      {
+        key: 'dsri',
+        label: 'Días de cobranza (DSRI)',
+        weight: 0.92,
+        value: 1.5,
+        contribution: 1.38,
+        neutral: false,
+        note: null,
+        typical: 1.031,
+        manipulators: 1.465,
+      },
+      {
+        key: 'sgai',
+        label: 'Gasto de venta y administración (SGAI)',
+        weight: -0.172,
+        value: 1,
+        contribution: -0.172,
+        neutral: true,
+        note: 'faltan datos',
+        typical: 1.054,
+        manipulators: 1.041,
+      },
+      {
+        key: 'tata',
+        label: 'Devengos / activo total (TATA)',
+        weight: 4.679,
+        value: -0.03,
+        contribution: -0.14,
+        neutral: false,
+        note: null,
+        typical: 0.018,
+        manipulators: 0.031,
+      },
+    ],
+    history: [
+      { fiscal_year: 2023, period_end: '2023-12-31', value: -2.4, zone: null },
+      { fiscal_year: 2024, period_end: '2024-12-31', value: -1.66, zone: null },
+    ],
+  },
   sources: [],
   warnings: [],
 }
@@ -876,6 +923,18 @@ export const companyEvents: CompanyEvents = {
   warnings: [],
 }
 
+const sentimentDay = (date: string, positive: number, neutral: number, negative: number) => {
+  const count = positive + neutral + negative
+  return {
+    date,
+    count,
+    positive,
+    neutral,
+    negative,
+    average: count ? (positive * 0.9 - negative * 0.8) / count : null,
+  }
+}
+
 export const companyNews: CompanyNews = {
   ticker: 'DEMO',
   items: [
@@ -885,8 +944,37 @@ export const companyNews: CompanyNews = {
       summary: 'Resumen',
       publisher: 'Reuters',
       url: 'https://example.com/n/1',
+      sentiment: 'positiva',
+      sentiment_score: 0.92,
+      mentions: true,
+    },
+    {
+      published_at: '2025-02-28T10:00:00Z',
+      headline: 'El petróleo cae',
+      summary: null,
+      publisher: 'Yahoo',
+      url: 'https://example.com/n/2',
+      sentiment: 'negativa',
+      sentiment_score: -0.81,
+      mentions: false,
     },
   ],
+  sentiment: {
+    model: 'DistilRoBERTa de noticias financieras',
+    note: null,
+    names: ['DEMO'],
+    min_news: 3,
+    total: 2,
+    mentioning: 1,
+    unscored: 0,
+    week: { days: 7, count: 4, positive: 2, neutral: 1, negative: 1, average: 0.25 },
+    month: { days: 30, count: 2, positive: 1, neutral: 1, negative: 0, average: null },
+    daily: [
+      sentimentDay('2025-02-28', 0, 1, 0),
+      sentimentDay('2025-03-01', 1, 0, 0),
+      sentimentDay('2025-03-02', 0, 0, 0),
+    ],
+  },
   sources: [],
   warnings: [],
 }

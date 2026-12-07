@@ -85,6 +85,8 @@ METRICS: list[CompareMetric] = [
     CompareMetric("interest_coverage", "salud", True),
     CompareMetric("piotroski", "salud", True),
     CompareMetric("altman_z", "salud", True),
+    # Solo importa si pasa el umbral: un M más bajo no es "mejor" empresa.
+    CompareMetric("beneish_m", "salud", None),
 ]
 SCORED_GROUPS = [g for g, _, scored in GROUPS if scored]
 

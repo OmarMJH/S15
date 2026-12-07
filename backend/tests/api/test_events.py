@@ -1,6 +1,6 @@
 """Analistas, insiders, eventos y noticias (2.6) con proveedores falsos."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pandas as pd
 import pytest
@@ -86,6 +86,60 @@ def test_noticias(client: TestClient) -> None:
 
     assert [n["headline"] for n in body["items"]] == ["Demo sube", "Demo reporta"]
     assert body["items"][0]["publisher"] == "Reuters"
+
+
+def test_noticias_con_sentimiento(client: TestClient, fakes: Fakes) -> None:
+    fakes.finnhub.extra_news = [
+        ("https://n/3", datetime(2025, 3, 3, 16, tzinfo=UTC), "Mercados: el petróleo cae"),
+        ("https://n/4", datetime(2025, 3, 2, 16, tzinfo=UTC), "DEMO beats estimates"),
+    ]
+
+    body = client.get("/api/companies/DEMO/news").json()
+
+    by_headline = {n["headline"]: n for n in body["items"]}
+    up = by_headline["Demo sube"]
+    assert (up["sentiment"], up["sentiment_score"], up["mentions"]) == ("positiva", 0.8, True)
+    # No menciona a DEMO: se califica pero no cuenta para el índice.
+    other = by_headline["Mercados: el petróleo cae"]
+    assert (other["sentiment"], other["mentions"]) == ("negativa", False)
+    s = body["sentiment"]
+    assert (s["model"], s["names"], s["min_news"]) == ("modelo de prueba", ["DEMO"], 3)
+    assert (s["total"], s["mentioning"], s["unscored"], s["note"]) == (4, 3, 0, None)
+    week = s["week"]
+    # 3-mar (hoy en Nueva York), 2-mar y 1-mar están en la semana; el 20-feb no.
+    assert (week["days"], week["count"], week["positive"], week["neutral"]) == (7, 2, 2, 0)
+    assert week["average"] is None  # menos de 3 titulares
+    month = s["month"]
+    assert (month["count"], month["positive"], month["neutral"]) == (3, 2, 1)
+    assert month["average"] == pytest.approx((0.8 + 0.8 + 0.05) / 3)
+    daily = s["daily"]
+    assert len(daily) == 30
+    assert daily[-1]["date"] == "2025-03-03"
+    assert (daily[-1]["count"], daily[-2]["count"], daily[-3]["count"]) == (0, 1, 1)
+    assert daily[-2]["average"] == pytest.approx(0.8)
+
+    only = client.get("/api/companies/DEMO/news", params={"only_mentions": True}).json()
+    assert [n["headline"] for n in only["items"]] == [
+        "DEMO beats estimates",
+        "Demo sube",
+        "Demo reporta",
+    ]
+
+
+def test_noticias_sin_modelo_lo_dicen(client: TestClient, fakes: Fakes) -> None:
+    fakes.sentiment.unavailable = "no se pudo descargar el modelo de sentimiento (ConnectError)"
+
+    body = client.get("/api/companies/DEMO/news").json()
+
+    assert [n["sentiment"] for n in body["items"]] == [None, None]
+    assert body["sentiment"]["unscored"] == 2
+    assert "ConnectError" in body["sentiment"]["note"]
+    assert body["sentiment"]["month"]["count"] == 0
+
+    fakes.sentiment.unavailable = None  # vuelve el modelo: se califican las pendientes
+    again = client.get("/api/companies/DEMO/news").json()
+    assert again["sentiment"]["note"] is None
+    assert [n["sentiment"] for n in again["items"]] == ["positiva", "neutral"]
 
 
 def test_un_etf_no_tiene_analistas(client: TestClient, fakes: Fakes) -> None:

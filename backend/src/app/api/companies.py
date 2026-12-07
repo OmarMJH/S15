@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics import risk, technical
 from app.analytics.ratios import Metric, valuation_metrics
+from app.analytics.scores import BENEISH_THRESHOLD, BENEISH_WEIGHTS
 from app.analytics.scores import MODELS as SCORE_MODELS
 from app.api.deps import NowDep, ProvidersDep, SessionDep
 from app.api.labels import RATIO_GROUPS, STATEMENT_LABELS, STATEMENTS, VALUATION_KEYS, Format
@@ -22,6 +23,8 @@ from app.api.schemas import (
     AltmanComponentOut,
     AltmanOut,
     Bar,
+    BeneishIndexOut,
+    BeneishOut,
     CompanySummary,
     CriterionOut,
     CumulativeOut,
@@ -75,6 +78,7 @@ from app.services.readers import (
 )
 from app.services.scores import (
     ALTMAN,
+    BENEISH,
     PIOTROSKI,
     current_altman,
     ensure_scores,
@@ -751,6 +755,19 @@ COMPONENT_LABELS = {
 }
 
 
+# (etiqueta, promedio de las no manipuladoras, promedio de las manipuladoras) en Beneish (1999).
+BENEISH_INDICES = {
+    "dsri": ("Días de cobranza (DSRI)", 1.031, 1.465),
+    "gmi": ("Margen bruto (GMI)", 1.014, 1.193),
+    "aqi": ("Calidad de los activos (AQI)", 1.039, 1.254),
+    "sgi": ("Crecimiento de ventas (SGI)", 1.134, 1.607),
+    "depi": ("Depreciación (DEPI)", 1.001, 1.077),
+    "sgai": ("Gasto de venta y administración (SGAI)", 1.054, 1.041),
+    "lvgi": ("Apalancamiento (LVGI)", 1.037, 1.111),
+    "tata": ("Devengos / activo total (TATA)", 0.018, 0.031),
+}
+
+
 def _zone(value: Any) -> Zone | None:
     return value if value in ("segura", "gris", "peligro") else None
 
@@ -786,6 +803,45 @@ def _piotroski_out(rows: list[Score]) -> PiotroskiOut | None:
     )
 
 
+def _beneish_out(rows: list[Score]) -> BeneishOut | None:
+    if not rows:
+        return None
+    last = rows[-1]
+    details = last.details
+    indices = {i["key"]: i for i in details.get("indices", [])}
+    out = []
+    for key, weight in BENEISH_WEIGHTS.items():
+        label, typical, manipulators = BENEISH_INDICES[key]
+        item = indices.get(key, {})
+        value = _clean(item.get("value"))
+        out.append(
+            BeneishIndexOut(
+                key=key,
+                label=label,
+                weight=weight,
+                value=value,
+                contribution=None if value is None else weight * value,
+                neutral=bool(item.get("neutral", False)),
+                note=item.get("note"),
+                typical=typical,
+                manipulators=manipulators,
+            )
+        )
+    return BeneishOut(
+        fiscal_year=last.fiscal_year,
+        period_end=last.period_end,
+        value=_clean(last.value),
+        flagged=details.get("flagged"),
+        threshold=BENEISH_THRESHOLD,
+        na_reason=details.get("na_reason"),
+        indices=out,
+        history=[
+            ScorePoint(fiscal_year=r.fiscal_year, period_end=r.period_end, value=_clean(r.value))
+            for r in rows
+        ],
+    )
+
+
 @router.get("/scores", response_model=ScoresOut, summary="Scores de calidad (módulo F)")
 def scores(
     ticker: TickerPath, session: SessionDep, providers: ProvidersDep, now: NowDep
@@ -806,6 +862,7 @@ def scores(
             financial_company=financial,
             piotroski=None,
             altman=None,
+            beneish=None,
             sources=sources,
             warnings=warnings,
         )
@@ -851,6 +908,7 @@ def scores(
         financial_company=financial,
         piotroski=_piotroski_out(stored.get(PIOTROSKI, [])),
         altman=altman,
+        beneish=_beneish_out(stored.get(BENEISH, [])),
         sources=sources,
         warnings=warnings,
     )

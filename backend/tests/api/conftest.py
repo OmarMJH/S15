@@ -1,7 +1,7 @@
 """Proveedores falsos y cliente de pruebas para la API (sin llamadas reales)."""
 
 import zlib
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
@@ -39,6 +39,7 @@ from app.providers.schemas import (
     ShortInterestIn,
     TickerEntry,
 )
+from app.services.sentiment import Classification, SentimentUnavailable
 from tests.normalization.factsbuilder import Facts
 
 # Lunes 3-mar-2025, 17:00 ET: ya cerró y se publicó la sesión del día.
@@ -272,6 +273,7 @@ class FakeFinnhub:
         self.peers = {"DEMO": ["OTRO", "FRGN", "NOEXISTE"]}
         self.calls: dict[str, int] = {}
         self.insider_since: list[date] = []
+        self.extra_news: list[tuple[str, datetime, str]] = []
 
     def _check(self) -> None:
         if not self.configured:
@@ -416,7 +418,12 @@ class FakeFinnhub:
         self._count("news")
         if symbol != "DEMO":
             return []
+        extra = [
+            NewsIn(url=url, published_at=at, headline=headline, publisher="Yahoo")
+            for url, at, headline in self.extra_news
+        ]
         return [
+            *extra,
             NewsIn(
                 url="https://n/1",
                 published_at=datetime(2025, 3, 1, 14, tzinfo=UTC),
@@ -513,6 +520,33 @@ class FakeYahooAnalysis:
         )
 
 
+class FakeSentiment:
+    """Califica por palabras clave, sin el modelo real (en CI no se descarga)."""
+
+    name = "modelo de prueba"
+    version = "prueba@1"
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+        self.unavailable: str | None = None
+
+    def classify(self, texts: Sequence[str]) -> list[Classification]:
+        if self.unavailable:
+            raise SentimentUnavailable(self.unavailable)
+        self.calls.append(list(texts))
+        out = []
+        for text in texts:
+            lower = text.lower()
+            if any(w in lower for w in ("sube", "beats", "surge")):
+                label, score = "positiva", 0.8
+            elif any(w in lower for w in ("cae", "falls", "tumble")):
+                label, score = "negativa", -0.7
+            else:
+                label, score = "neutral", 0.05
+            out.append(Classification(label, score, {label: 0.9}))  # type: ignore[arg-type]
+        return out
+
+
 class Fakes:
     def __init__(self) -> None:
         self.prices = FakePrices()
@@ -520,6 +554,7 @@ class Fakes:
         self.macro = FakeMacro()
         self.finnhub = FakeFinnhub()
         self.yahoo = FakeYahooAnalysis()
+        self.sentiment = FakeSentiment()
         self.now = NOW
 
     def providers(self) -> Providers:
@@ -535,6 +570,7 @@ class Fakes:
             news=ProviderChain("noticias", [self.finnhub]),
             estimates=ProviderChain("estimados", [self.yahoo]),
             ownership=ProviderChain("propiedad", [self.yahoo]),
+            sentiment=self.sentiment,
         )
 
     def advance(self, days: int) -> None:

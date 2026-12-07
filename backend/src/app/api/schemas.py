@@ -272,6 +272,29 @@ class AltmanOut(BaseModel):
     history: list[ScorePoint] = Field(description="Por año fiscal, al precio del cierre del año")
 
 
+class BeneishIndexOut(BaseModel):
+    key: str
+    label: str
+    weight: float = Field(description="Coeficiente del modelo")
+    value: float | None = Field(description="Valor que entra al modelo (1 si se sustituyó)")
+    contribution: float | None = Field(description="Coeficiente × valor")
+    neutral: bool = Field(description="Sin datos: se usó 1 (sin cambio contra el año anterior)")
+    note: str | None
+    typical: float = Field(description="Promedio de las empresas no manipuladoras (Beneish 1999)")
+    manipulators: float = Field(description="Promedio de las manipuladoras (Beneish 1999)")
+
+
+class BeneishOut(BaseModel):
+    fiscal_year: int
+    period_end: date
+    value: float | None
+    flagged: bool | None = Field(description="M mayor que el umbral: posible manipulación")
+    threshold: float
+    na_reason: str | None
+    indices: list[BeneishIndexOut]
+    history: list[ScorePoint]
+
+
 class ScoresOut(BaseModel):
     ticker: str
     available: bool
@@ -279,6 +302,7 @@ class ScoresOut(BaseModel):
     financial_company: bool
     piotroski: PiotroskiOut | None
     altman: AltmanOut | None
+    beneish: BeneishOut | None
     sources: list[SourceInfo]
     warnings: list[str]
 
@@ -967,17 +991,53 @@ class EventsOut(BaseModel):
     warnings: list[str]
 
 
+Sentiment = Literal["positiva", "neutral", "negativa"]
+
+
 class NewsItemOut(BaseModel):
     published_at: datetime
     headline: str
     summary: str | None
     publisher: str | None
     url: str
+    sentiment: Sentiment | None = Field(description="Tono del titular; None: sin calificar")
+    sentiment_score: float | None = Field(description="P(positiva) − P(negativa), de −1 a 1")
+    mentions: bool = Field(description="El titular menciona a la empresa: cuenta para el índice")
+
+
+class SentimentTallyOut(BaseModel):
+    count: int = Field(description="Titulares calificados que mencionan a la empresa")
+    positive: int
+    neutral: int
+    negative: int
+    average: float | None = Field(description="Puntaje promedio; N/A con pocos titulares")
+
+
+class SentimentWindowOut(SentimentTallyOut):
+    days: int
+
+
+class SentimentDayOut(SentimentTallyOut):
+    date: date
+
+
+class NewsSentimentOut(BaseModel):
+    model: str
+    note: str | None = Field(description="Por qué hay titulares sin calificar")
+    names: list[str] = Field(description="Ticker y nombres con los que se busca la mención")
+    min_news: int = Field(description="Titulares necesarios para el promedio de una ventana")
+    total: int = Field(description="Noticias de los últimos 30 días")
+    mentioning: int = Field(description="De ellas, las que mencionan a la empresa")
+    unscored: int
+    week: SentimentWindowOut
+    month: SentimentWindowOut
+    daily: list[SentimentDayOut] = Field(description="30 días, del más antiguo al más reciente")
 
 
 class NewsOut(BaseModel):
     ticker: str
     items: list[NewsItemOut]
+    sentiment: NewsSentimentOut
     sources: list[SourceInfo]
     warnings: list[str]
 

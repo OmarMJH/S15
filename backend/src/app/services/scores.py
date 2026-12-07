@@ -2,8 +2,8 @@
 
 - Por año fiscal: se calculan al normalizar los fundamentales y se guardan en `scores`. La Z de
   Altman de cada año usa el precio al cierre de ese año (Z original) o el capital en libros (Z″).
-- Actual: el F-Score es el del último año fiscal; la Z se recalcula con el último TTM y el
-  precio del día, como los múltiplos de valoración.
+- Actual: el F-Score y el M-Score de Beneish son los del último año fiscal; la Z se recalcula
+  con el último TTM y el precio del día, como los múltiplos de valoración.
 """
 
 from collections import defaultdict
@@ -12,11 +12,11 @@ from datetime import date
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import exists, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analytics.ratios import Values
-from app.analytics.scores import AltmanScore, altman_z, is_manufacturer, piotroski
+from app.analytics.scores import AltmanScore, altman_z, beneish, is_manufacturer, piotroski
 from app.db.models import Score
 from app.db.upsert import upsert
 from app.normalization.xbrl import FinancialRow
@@ -25,6 +25,8 @@ from app.services.readers import load_financials, load_prices
 
 PIOTROSKI = "piotroski"
 ALTMAN = "altman_z"
+BENEISH = "beneish_m"
+SCORE_KINDS = (PIOTROSKI, ALTMAN, BENEISH)
 
 
 def _altman_details(result: AltmanScore) -> dict[str, Any]:
@@ -101,6 +103,21 @@ def compute_score_rows(
                 "details": _altman_details(z),
             }
         )
+        m_score = beneish(cur, prev, financial_company=financial_company)
+        out.append(
+            {
+                "instrument_id": instrument_id,
+                "period_end": end,
+                "score": BENEISH,
+                "fiscal_year": fy,
+                "value": m_score.value,
+                "details": {
+                    "flagged": m_score.flagged,
+                    "na_reason": m_score.na_reason,
+                    "indices": [asdict(i) for i in m_score.indices],
+                },
+            }
+        )
     return out
 
 
@@ -119,12 +136,17 @@ def current_altman(
 
 
 def ensure_scores(session: Session, instrument_id: int, sic: str | None) -> int:
-    """Calcula los scores de una empresa con estados financieros guardados pero sin scores.
+    """Calcula los scores de una empresa con estados financieros guardados a la que le falta
+    alguno de los tipos de score.
 
-    Pasa con las empresas que se normalizaron antes de existir la tabla `scores`: se calculan
-    al pedirlos, sin esperar a su siguiente filing. Devuelve cuántas filas guardó.
+    Pasa con las empresas que se normalizaron antes de existir la tabla `scores` o el M-Score
+    (3.4): se calculan al pedirlos, sin esperar a su siguiente filing. Devuelve cuántas filas
+    guardó.
     """
-    if session.scalar(select(exists().where(Score.instrument_id == instrument_id))):
+    stored = set(
+        session.scalars(select(Score.score).where(Score.instrument_id == instrument_id).distinct())
+    )
+    if stored >= set(SCORE_KINDS):
         return 0
     table = load_financials(session, instrument_id, "FY")
     years: Years = {p.fiscal_year: (p.period_end, table.at(p.period_end)) for p in table.periods}

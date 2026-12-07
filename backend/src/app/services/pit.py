@@ -44,11 +44,17 @@ from app.services.fundamentals import (
     raw_company_facts,
 )
 from app.services.readers import FinancialTable, Period, StoredMetric
-from app.services.scores import PIOTROSKI, compute_score_rows, is_financial_company, years_from_rows
+from app.services.scores import (
+    BENEISH,
+    PIOTROSKI,
+    compute_score_rows,
+    is_financial_company,
+    years_from_rows,
+)
 from app.services.snapshot import STABILITY_MIN_YEARS, FundamentalInputs
 
 # Sube cuando cambia lo que se guarda en cada estado.
-PIT_CODE_VERSION = 1
+PIT_CODE_VERSION = 2  # 2: M-Score de Beneish (3.4)
 # Años fiscales cuyo margen operativo se guarda (los que usa la estabilidad del snapshot).
 MARGIN_YEARS = 5
 assert MARGIN_YEARS >= STABILITY_MIN_YEARS
@@ -144,10 +150,11 @@ def build_state(
         sic=sic,
         financial_company=financial,
     )
-    f_scores = sorted((s for s in scores if s["score"] == PIOTROSKI), key=lambda s: s["period_end"])
-    piotroski = (
-        [f_scores[-1]["value"], f_scores[-1]["details"].get("na_reason")] if f_scores else None
-    )
+
+    def last_score(kind: str) -> list[Any] | None:
+        rows = sorted((s for s in scores if s["score"] == kind), key=lambda s: s["period_end"])
+        return [rows[-1]["value"], rows[-1]["details"].get("na_reason")] if rows else None
+
     return {
         "ttm": {
             "period_end": end.isoformat(),
@@ -159,7 +166,8 @@ def build_state(
         },
         "metrics_ttm": metrics_ttm,
         "fy": fy,
-        "piotroski": piotroski,
+        "piotroski": last_score(PIOTROSKI),
+        "beneish": last_score(BENEISH),
     }
 
 
@@ -182,12 +190,17 @@ def inputs_from_state(state: dict[str, Any]) -> FundamentalInputs:
         }
         for item in state["fy"]
     }
-    f_score = state["piotroski"]
+
+    def score(key: str) -> Metric:
+        stored = state.get(key)
+        return Metric(stored[0], stored[1]) if stored else Metric.na("faltan datos")
+
     return FundamentalInputs(
         ttm=table,
         metrics_ttm=metrics_ttm,
         metrics_fy=metrics_fy,
-        piotroski=Metric(f_score[0], f_score[1]) if f_score else Metric.na("faltan datos"),
+        piotroski=score("piotroski"),
+        beneish=score("beneish"),
     )
 
 

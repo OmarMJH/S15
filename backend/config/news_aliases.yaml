@@ -1,0 +1,12 @@
+# Otros nombres con los que los titulares mencionan a una empresa (PLAN.md 3.4).
+#
+# El índice de sentimiento cuenta solo los titulares que mencionan a la empresa: su ticker, su
+# nombre (sin "Inc", "Corp"…) o la primera palabra del nombre si es distintiva ("Exxon" de
+# EXXON MOBIL CORP). Aquí van las marcas que no salen del nombre legal. Mayúsculas y
+# minúsculas dan igual. Un cambio aplica en la siguiente consulta (con Docker, después de
+# `make up`).
+GOOG: [Google]
+GOOGL: [Google]
+META: [Facebook]
+BRK.A: [Berkshire]
+BRK.B: [Berkshire]

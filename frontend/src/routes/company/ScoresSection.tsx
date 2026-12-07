@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-import type { Altman, Piotroski } from '../../api/client'
+import type { Altman, Beneish, Piotroski } from '../../api/client'
 import { useScores } from '../../api/hooks'
 import { EChart } from '../../components/charts/EChart'
 import { axisStyle, baseOption, type ChartOption } from '../../components/charts/options'
@@ -264,13 +264,13 @@ function AltmanCard({ z, colors }: { z: Altman; colors: ChartColors }) {
               <th scope="col" className="py-1 font-medium">
                 Componente
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
+              <th scope="col" className="py-1 pl-2 text-right font-medium whitespace-nowrap">
                 Valor
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
+              <th scope="col" className="py-1 pl-2 text-right font-medium whitespace-nowrap">
                 × Peso
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
+              <th scope="col" className="py-1 pl-2 text-right font-medium whitespace-nowrap">
                 Aporta
               </th>
             </tr>
@@ -281,11 +281,13 @@ function AltmanCard({ z, colors }: { z: Altman; colors: ChartColors }) {
                 <th scope="row" className="py-1 text-left font-normal">
                   <span className="text-ink-muted">{c.key.toUpperCase()}</span> {c.label}
                 </th>
-                <td className="py-1 text-right">
+                <td className="py-1 pl-2 text-right">
                   <MetricValue value={c.value} naReason="faltan datos" format="ratio" />
                 </td>
-                <td className="py-1 text-right text-ink-2">{formatValue(c.weight, 'ratio')}</td>
-                <td className="py-1 text-right">
+                <td className="py-1 pl-2 text-right text-ink-2">
+                  {formatValue(c.weight, 'ratio')}
+                </td>
+                <td className="py-1 pl-2 text-right">
                   {formatValue(c.value == null ? null : c.value * c.weight, 'ratio')}
                 </td>
               </tr>
@@ -303,6 +305,174 @@ function AltmanCard({ z, colors }: { z: Altman; colors: ChartColors }) {
           <EChart option={option} height={170} label="Z de Altman por año fiscal" />
         </div>
       )}
+    </Card>
+  )
+}
+
+function beneishHistory(colors: ChartColors, m: Beneish): ChartOption {
+  const fmt = (v: number) => formatValue(v, 'ratio')
+  return {
+    ...baseOption(colors),
+    legend: { show: false },
+    grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+    tooltip: { ...(baseOption(colors).tooltip as object), trigger: 'axis', valueFormatter: fmt },
+    xAxis: {
+      type: 'category',
+      data: m.history.map((h) => `FY${String(h.fiscal_year)}`),
+      ...axisStyle(colors),
+      splitLine: { show: false },
+    },
+    yAxis: { type: 'value', scale: true, ...axisStyle(colors) },
+    series: [
+      {
+        name: 'M-Score',
+        type: 'line',
+        data: m.history.map((h) => h.value),
+        showSymbol: true,
+        symbolSize: 8,
+        lineStyle: { width: 2, color: colors.series[0] },
+        itemStyle: { color: colors.series[0] },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          lineStyle: { type: 'dashed', width: 1, color: colors.muted },
+          label: { color: colors.ink2, position: 'insideEndTop' },
+          data: [{ yAxis: m.threshold, label: { formatter: `umbral ${fmt(m.threshold)}` } }],
+        },
+      },
+    ],
+  }
+}
+
+function BeneishCard({ m, colors }: { m: Beneish; colors: ChartColors }) {
+  const option = useMemo(() => beneishHistory(colors, m), [colors, m])
+  const threshold = formatValue(m.threshold, 'ratio')
+  return (
+    <Card
+      title={
+        <>
+          Beneish M-Score · FY{m.fiscal_year}
+          <GlossaryLink metric="beneish_m" />
+        </>
+      }
+      className="lg:col-span-2"
+    >
+      <div className="flex flex-wrap items-baseline gap-3">
+        <MetricValue
+          value={m.value}
+          naReason={m.na_reason}
+          format="ratio"
+          className="text-3xl font-semibold text-ink"
+        />
+        {m.flagged === true && (
+          <span className="rounded-full border border-warn/50 px-2 py-0.5 text-xs text-warn">
+            <span aria-hidden>▲</span> Posible manipulación (M &gt; {threshold})
+          </span>
+        )}
+        {m.flagged === false && (
+          <span className="rounded-full border border-up/40 px-2 py-0.5 text-xs text-up">
+            <span aria-hidden>●</span> Sin señal (M ≤ {threshold})
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-ink-2">
+        Arriba de {threshold} el modelo marca posible manipulación de utilidades. Es una alerta para
+        revisar los estados, no una prueba: el crecimiento rápido de las ventas también la dispara.
+      </p>
+      <div className="mt-3 grid gap-x-8 gap-y-3 lg:grid-cols-2">
+        <div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Índices del M-Score de Beneish</caption>
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-ink-2">
+                  <th scope="col" className="py-1 font-medium">
+                    Índice
+                  </th>
+                  <th scope="col" className="py-1 pl-2 text-right font-medium">
+                    Valor
+                  </th>
+                  <th scope="col" className="py-1 pl-2 text-right font-medium">
+                    <span title="Promedio de las empresas no manipuladoras en Beneish (1999)">
+                      Típico
+                    </span>
+                  </th>
+                  <th scope="col" className="py-1 pl-2 text-right font-medium">
+                    <span title="Promedio de las empresas manipuladoras en Beneish (1999)">
+                      <span className="hidden sm:inline">Manipuladoras</span>
+                      <span className="sm:hidden" aria-hidden>
+                        Manip.
+                      </span>
+                      <span className="sr-only sm:hidden">Manipuladoras</span>
+                    </span>
+                  </th>
+                  <th scope="col" className="hidden py-1 pl-2 text-right font-medium sm:table-cell">
+                    Aporta
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.indices.map((i) => {
+                  // Con peso positivo, pasar el promedio de las manipuladoras empuja hacia la señal.
+                  const high =
+                    i.value != null && !i.neutral && i.weight > 0 && i.value >= i.manipulators
+                  return (
+                    <tr key={i.key} className="border-b border-line/60 last:border-0">
+                      <th scope="row" className="py-1 pr-2 text-left font-normal">
+                        {i.label}
+                        {i.neutral && (
+                          <span className="block text-xs text-ink-muted">
+                            Sin datos ({i.note ?? 'faltan datos'}): se usa 1
+                          </span>
+                        )}
+                      </th>
+                      <td
+                        className={cx(
+                          'py-1 pl-2 text-right whitespace-nowrap',
+                          high && 'font-medium text-warn',
+                        )}
+                      >
+                        {high && (
+                          <>
+                            <span aria-hidden>▲ </span>
+                            <span className="sr-only">
+                              Arriba del promedio de las manipuladoras:{' '}
+                            </span>
+                          </>
+                        )}
+                        <MetricValue
+                          value={i.neutral ? null : i.value}
+                          naReason={i.note ?? 'faltan datos'}
+                          format="ratio"
+                        />
+                      </td>
+                      <td className="py-1 pl-2 text-right text-ink-2">
+                        {formatValue(i.typical, 'ratio')}
+                      </td>
+                      <td className="py-1 pl-2 text-right text-ink-2">
+                        {formatValue(i.manipulators, 'ratio')}
+                      </td>
+                      <td className="hidden py-1 pl-2 text-right sm:table-cell">
+                        {formatValue(i.contribution, 'ratio')}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-ink-muted">
+            Último año fiscal contra el anterior. Típico y Manipuladoras son los promedios del
+            estudio original (Beneish, 1999).
+          </p>
+        </div>
+        {m.history.some((h) => h.value != null) && (
+          <div>
+            <p className="text-xs text-ink-2">Por año fiscal</p>
+            <EChart option={option} height={240} label="M-Score de Beneish por año fiscal" />
+          </div>
+        )}
+      </div>
     </Card>
   )
 }
@@ -328,6 +498,7 @@ export function ScoresSection({ ticker }: { ticker: string }) {
           </Card>
         )}
         {data.altman && <AltmanCard z={data.altman} colors={colors} />}
+        {data.beneish && <BeneishCard m={data.beneish} colors={colors} />}
       </div>
     </section>
   )

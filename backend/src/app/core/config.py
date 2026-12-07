@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     telegram_bot_token: str | None = None
     telegram_chat_id: str | None = None
 
+    # Sentimiento de noticias (PLAN.md 3.4): modelo local que se descarga una vez (~83 MB) en
+    # `models_dir` (vacía: ~/.cache/s15/models). Con `news_sentiment=false` no se califica.
+    news_sentiment: bool = True
+    models_dir: Path | None = None
+
     jobs_timezone: str = "America/New_York"
     # Respaldo semanal del job `mantenimiento` (PLAN.md 6.5). Sin `backup_dir` no se respalda.
     backup_dir: Path | None = None
@@ -48,7 +53,7 @@ class Settings(BaseSettings):
     # Hosts con los que se abre la app, separados por coma (ver app/core/security.py).
     allowed_hosts: Annotated[list[str], NoDecode] = DEFAULT_ALLOWED_HOSTS
 
-    @field_validator("backup_dir", "backup_copy_dir", "frontend_dist", mode="before")
+    @field_validator("backup_dir", "backup_copy_dir", "frontend_dist", "models_dir", mode="before")
     @classmethod
     def _empty_path_is_none(cls, value: Any) -> Any:
         """Una variable vacía (`BACKUP_COPY_DIR=`) es "sin configurar", no la carpeta actual."""
@@ -61,6 +66,11 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [h.strip() for h in value.split(",") if h.strip()] or list(DEFAULT_ALLOWED_HOSTS)
         return value
+
+    @property
+    def models_path(self) -> Path:
+        """Carpeta de los modelos de NLP (se crea al descargar el primero)."""
+        return self.models_dir or Path.home() / ".cache" / "s15" / "models"
 
 
 class ConfigError(RuntimeError):

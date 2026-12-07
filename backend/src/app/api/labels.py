@@ -221,6 +221,15 @@ LIST_FIELD_GROUPS: list[tuple[str, str, list[tuple[str, str, Format]]]] = [
         [
             ("piotroski", "Piotroski F-Score", "count"),
             ("altman_z", "Altman Z", "ratio"),
+            ("beneish_m", "Beneish M-Score", "ratio"),
+        ],
+    ),
+    (
+        "noticias",
+        "Noticias",
+        [
+            ("news_sentiment_7d", "Sentimiento de noticias 7D", "ratio"),
+            ("news_count_7d", "Titulares que la mencionan 7D", "count"),
         ],
     ),
     (

@@ -30,7 +30,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH=/opt/venv/bin:$PATH \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    ORT_DISABLE_TELEMETRY=1
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
@@ -39,7 +40,7 @@ RUN uv sync --frozen --no-dev
 COPY --from=frontend /build/dist /app/frontend_dist
 ENV FRONTEND_DIST=/app/frontend_dist
 RUN useradd --system --uid 1000 --no-create-home app \
-    && install -d -o app /backups /backup-copy
+    && install -d -o app /backups /backup-copy /models
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -9,7 +9,7 @@ precios, después del de filings, al agregar un ticker y al pulsar "Actualizar a
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 import pandas as pd
@@ -18,11 +18,13 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.analytics import risk, technical
+from app.analytics.news import MIN_NEWS, market_day, tally
 from app.analytics.ratios import Metric, return_on_capital, stability
 from app.db.models import CompanyProfile, Instrument, MetricsSnapshot
 from app.db.upsert import upsert
 from app.normalization.sectors import industry_label, sector_for
 from app.services import company_data as cd
+from app.services import freshness, sentiment
 from app.services.fundamentals import FOREIGN_FILERS, renormalize_if_stale
 from app.services.macro import RISK_FREE_SHORT
 from app.services.ratios import RATIO_KEYS, current_ratios, dps_ttm
@@ -36,6 +38,7 @@ from app.services.readers import (
     load_prices,
 )
 from app.services.scores import (
+    BENEISH,
     PIOTROSKI,
     current_altman,
     ensure_scores,
@@ -44,7 +47,7 @@ from app.services.scores import (
 )
 
 # Sube cuando cambia el contenido: la API recalcula al vuelo las fotos de una versión anterior.
-SNAPSHOT_VERSION = 4
+SNAPSHOT_VERSION = 5
 # Sesiones desde el cruce de la SMA 50 sobre la SMA 200 para considerarlo reciente.
 RECENT_CROSS_SESSIONS = 20
 RETURN_PERIODS = {
@@ -58,25 +61,37 @@ RETURN_PERIODS = {
 }
 NA_ETF = "Los ETF no tienen estados financieros"
 # Métricas fundamentales del snapshot que no están en la pestaña Ratios.
-EXTRA_KEYS = ("piotroski", "altman_z", "return_on_capital", "operating_margin_stability")
+EXTRA_KEYS = (
+    "piotroski",
+    "altman_z",
+    "beneish_m",
+    "return_on_capital",
+    "operating_margin_stability",
+)
 # Años fiscales (de los últimos 5) necesarios para medir la estabilidad del margen.
 STABILITY_MIN_YEARS = 4
+# Sentimiento de noticias (3.4): días de la ventana, que termina en la fecha de la foto.
+NEWS_DAYS = 7
+NEWS_KEYS = ("news_sentiment_7d", "news_count_7d")
 
 
 @dataclass(frozen=True)
 class SnapshotContext:
-    """Datos comunes a todos los tickers de un lote: benchmark y tasa libre de riesgo."""
+    """Datos comunes a todos los tickers de un lote: benchmark, tasa libre de riesgo y el día
+    (en Nueva York) en que termina la ventana de noticias."""
 
     bench_adj: pd.Series
     risk_free: pd.Series  # % anual (DTB3); vacía si no hay
+    today: date | None = None  # None: el día en que se calcula
 
 
-def load_context(session: Session) -> SnapshotContext:
+def load_context(session: Session, now: datetime | None = None) -> SnapshotContext:
     bench = cd.get_instrument(session, cd.BENCHMARK)
     prices = load_prices(session, bench.id) if bench is not None else pd.DataFrame()
     return SnapshotContext(
         bench_adj=prices["adj_close"] if not prices.empty else pd.Series(dtype="float64"),
         risk_free=load_macro(session, RISK_FREE_SHORT),
+        today=market_day(now or datetime.now(UTC)),
     )
 
 
@@ -219,7 +234,8 @@ def _fundamentals_note(session: Session, inst: Instrument) -> str | None:
 @dataclass(frozen=True)
 class FundamentalInputs:
     """Lo que el snapshot toma de los fundamentales: el último TTM con sus métricas, las del
-    último año fiscal (y el margen operativo de los anteriores) y el último F-Score.
+    último año fiscal (y el margen operativo de los anteriores), el último F-Score y el último
+    M-Score de Beneish.
 
     Salen de las tablas (`stored_inputs`) o de un estado point-in-time (`services.pit`).
     """
@@ -228,6 +244,7 @@ class FundamentalInputs:
     metrics_ttm: dict[date, dict[str, StoredMetric]]
     metrics_fy: dict[date, dict[str, StoredMetric]]
     piotroski: Metric
+    beneish: Metric
 
     @property
     def period_end(self) -> date:
@@ -240,17 +257,20 @@ def stored_inputs(session: Session, inst: Instrument, sic: str | None) -> Fundam
     if not ttm.periods:
         return None
     ensure_scores(session, inst.id, sic)
-    f_scores = load_scores(session, inst.id).get(PIOTROSKI, [])
-    if f_scores:
-        last = f_scores[-1]
-        f_score = Metric(last.value, last.details.get("na_reason"))
-    else:
-        f_score = Metric.na("faltan datos")
+    scores = load_scores(session, inst.id)
+
+    def last_score(kind: str) -> Metric:
+        rows = scores.get(kind, [])
+        if not rows:
+            return Metric.na("faltan datos")
+        return Metric(rows[-1].value, rows[-1].details.get("na_reason"))
+
     return FundamentalInputs(
         ttm=ttm,
         metrics_ttm=load_metrics(session, inst.id, "TTM"),
         metrics_fy=load_metrics(session, inst.id, "FY"),
-        piotroski=f_score,
+        piotroski=last_score(PIOTROSKI),
+        beneish=last_score(BENEISH),
     )
 
 
@@ -286,9 +306,35 @@ def fundamental_ratios(
         [m.value if m else None for m in margins], min_points=STABILITY_MIN_YEARS
     )
     ratios["piotroski"] = inputs.piotroski
+    ratios["beneish_m"] = inputs.beneish
     z = current_altman(ttm.latest(), price=price, sic=sic, financial_company=financial)
     ratios["altman_z"] = Metric(z.value, z.na_reason)
     return ratios, z.zone
+
+
+def news_metrics(session: Session, inst: Instrument, last_day: date) -> dict[str, Metric]:
+    """Índice de sentimiento y titulares que mencionan a la empresa en los 7 días que terminan
+    en `last_day` (el día del cálculo, como en la ficha: las noticias no esperan al cierre)."""
+    if inst.type == "etf":
+        return {key: Metric.na("no aplica a ETF") for key in NEWS_KEYS}
+    fresh = freshness.get_freshness(session, inst.id, "news")
+    if fresh is None or fresh.last_success_at is None:
+        return {key: Metric.na("sin noticias descargadas") for key in NEWS_KEYS}
+    first = last_day - timedelta(days=NEWS_DAYS - 1)
+    since = datetime.combine(first - timedelta(days=1), time(), tzinfo=UTC)
+    items = [
+        i
+        for i in sentiment.load_scored(session, inst, since, sentiment.matcher_for(inst))
+        if first <= market_day(i.published_at) <= last_day and i.mentions
+    ]
+    week = tally(items)
+    if week.average is not None:
+        average = Metric(week.average)
+    elif len(items) >= MIN_NEWS:
+        average = Metric.na("titulares sin calificar")
+    else:
+        average = Metric.na(f"menos de {MIN_NEWS} titulares que la mencionen en 7 días")
+    return {"news_sentiment_7d": average, "news_count_7d": Metric(float(len(items)))}
 
 
 def merge_values(
@@ -334,6 +380,7 @@ def compute_snapshot(
         reason=note or "fundamentales no disponibles",
         sic=sic,
     )
+    ratios.update(news_metrics(session, inst, ctx.today or market_day(datetime.now(UTC))))
     merged, na = merge_values(values, ratios)
 
     return {
@@ -367,10 +414,13 @@ def store_snapshot(session: Session, inst: Instrument, data: dict[str, Any]) -> 
 
 
 def refresh_snapshots(
-    session: Session, instruments: Iterable[Instrument], ctx: SnapshotContext | None = None
+    session: Session,
+    instruments: Iterable[Instrument],
+    ctx: SnapshotContext | None = None,
+    now: datetime | None = None,
 ) -> int:
     """Recalcula y guarda la foto de cada instrumento. Devuelve cuántas se guardaron."""
-    ctx = ctx or load_context(session)
+    ctx = ctx or load_context(session, now)
     stored = 0
     for inst in instruments:
         data = compute_snapshot(session, inst, ctx)

@@ -386,7 +386,9 @@ def test_analistas_y_eventos_de_la_lista(db_session: Session, clock: Clock) -> N
         "updated": 1,
         "failed": 0,
         "not_configured": 0,
-        "snapshots": 0,  # el perfil ya estaba: el sector no cambió
+        # El perfil ya estaba, pero los 2 titulares nuevos cambian el índice de sentimiento.
+        "snapshots": 1,
+        "sentiment_scored": 2,
     }
     assert (fakes.finnhub.profile_calls, fakes.finnhub.peer_calls) == ([], ["DEMO"])
     daily = {"recommendation": 1, "earnings": 1, "calendar": 1, "insiders": 1, "news": 1}
@@ -401,6 +403,7 @@ def test_analistas_y_eventos_de_la_lista(db_session: Session, clock: Clock) -> N
         JobContext(now=clock.now + timedelta(hours=2), slot=clock.now),
     )
     assert (again.stats["fresh"], again.stats["updated"]) == (1, 0)
+    assert (again.stats["sentiment_scored"], again.stats["snapshots"]) == (0, 0)
 
     # Al día siguiente: lo diario se vuelve a pedir; pares (7 días) e institucionales no.
     clock.now = datetime(2025, 3, 5, 12, 0, tzinfo=UTC)

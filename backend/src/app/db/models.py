@@ -223,10 +223,11 @@ class FundamentalMetric(Base):
 
 
 class Score(Base):
-    """Scores de calidad por año fiscal (PLAN.md 1.8): `piotroski` y `altman_z`.
+    """Scores de calidad por año fiscal (PLAN.md 1.8): `piotroski`, `altman_z` y `beneish_m`.
 
-    `details` guarda los criterios (Piotroski) o los componentes, el modelo y la zona (Altman),
-    y el motivo si el valor es N/A. La Z de Altman usa el precio al cierre del año fiscal.
+    `details` guarda los criterios (Piotroski), los componentes, el modelo y la zona (Altman) o
+    los 8 índices y la señal (Beneish), y el motivo si el valor es N/A. La Z de Altman usa el
+    precio al cierre del año fiscal.
     """
 
     __tablename__ = "scores"
@@ -420,10 +421,17 @@ class ShortInterest(Base):
 
 class News(Base):
     """Noticias de cada ticker (se conservan 90 días). Llave: ticker + URL, porque una misma
-    nota puede ser de varias empresas de la lista."""
+    nota puede ser de varias empresas de la lista.
+
+    El sentimiento del titular (3.4) lo pone `services/sentiment.py`: la etiqueta, el puntaje
+    P(positiva) − P(negativa) y el modelo que lo calculó (si cambia, se vuelve a calificar).
+    """
 
     __tablename__ = "news"
-    __table_args__ = (Index("ix_news_instrument_published", "instrument_id", "published_at"),)
+    __table_args__ = (
+        Index("ix_news_instrument_published", "instrument_id", "published_at"),
+        CheckConstraint("sentiment IN ('positiva', 'neutral', 'negativa')", name="sentiment"),
+    )
 
     instrument_id: Mapped[int] = _instrument_pk()
     url: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -433,6 +441,9 @@ class News(Base):
     publisher: Mapped[str | None] = mapped_column(String(255))
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     loaded_at: Mapped[datetime] = _loaded_at()
+    sentiment: Mapped[str | None] = mapped_column(String(8))
+    sentiment_score: Mapped[float | None] = mapped_column(Double)
+    sentiment_model: Mapped[str | None] = mapped_column(String(64))
 
 
 # --- Macro -------------------------------------------------------------------------------

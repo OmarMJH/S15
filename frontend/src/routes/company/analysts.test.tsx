@@ -68,6 +68,29 @@ describe('pestaña Analistas e insiders', () => {
     expect(link).toHaveAttribute('rel', 'noreferrer noopener')
   })
 
+  it('califica el tono de las noticias y filtra las que mencionan a la empresa', async () => {
+    const user = userEvent.setup()
+    const fetchMock = mockFetchJson(base)
+    renderRoute('/empresa/DEMO/analistas')
+
+    const news = await screen.findByRole('list', { name: 'Noticias de DEMO' })
+    const [up, other] = within(news).getAllByRole('listitem')
+    expect(within(up).getByText('Positiva:')).toBeInTheDocument()
+    expect(within(up).getByTitle('Positiva (+0.92)')).toBeInTheDocument()
+    expect(within(other).getByText('Negativa:')).toBeInTheDocument()
+    expect(other).toHaveTextContent('no menciona a DEMO')
+    expect(screen.getByText('Sentimiento 7 días').nextElementSibling).toHaveTextContent('+0.25')
+    expect(screen.getByText('Sentimiento 30 días').nextElementSibling).toHaveTextContent('N/A')
+    expect(screen.getByText(/Solo cuentan los que mencionan a DEMO/)).toHaveTextContent(
+      '(DEMO): 1 de 2 en 30 días',
+    )
+    expect(screen.getByRole('img', { name: 'Titulares por día según su tono' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Solo las que mencionan a DEMO' }))
+    const urls = fetchMock.mock.calls.map(([url]) => url as string)
+    expect(urls).toContain('/api/companies/DEMO/news?only_mentions=true')
+  })
+
   it('un ETF dice que no aplica', async () => {
     mockFetchJson({
       ...base,

@@ -36,6 +36,7 @@ from app.providers.schemas import (
 )
 from app.providers.sec_edgar import SecEdgarProvider
 from app.providers.yfinance_provider import YFinanceProvider
+from app.services.sentiment import DisabledSentiment, OnnxSentiment, SentimentModel
 
 log = logging.getLogger(__name__)
 
@@ -125,6 +126,8 @@ class Providers:
     news: ProviderChain[NewsProvider] = field(default_factory=_empty("noticias"))
     estimates: ProviderChain[EstimatesProvider] = field(default_factory=_empty("estimados"))
     ownership: ProviderChain[OwnershipProvider] = field(default_factory=_empty("propiedad"))
+    # Modelo de lenguaje que califica los titulares (3.4). No es una cadena: corre en local.
+    sentiment: SentimentModel = field(default_factory=DisabledSentiment)
 
 
 def load_priorities(path: Path | None = None) -> dict[str, list[str]]:
@@ -188,6 +191,9 @@ def build_providers(
         news=ProviderChain("noticias", chain("noticias")),
         estimates=ProviderChain("estimados", chain("estimados")),
         ownership=ProviderChain("propiedad", chain("propiedad")),
+        sentiment=(
+            OnnxSentiment(settings.models_path) if settings.news_sentiment else DisabledSentiment()
+        ),
     )
 
 

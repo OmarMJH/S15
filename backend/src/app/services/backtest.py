@@ -35,6 +35,7 @@ from app.services.readers import load_dividends, load_macro, load_prices
 from app.services.snapshot import (
     EXTRA_KEYS,
     FLAG_KEYS,
+    NEWS_KEYS,
     RETURN_PERIODS,
     RETURNS,
     RISK,
@@ -395,6 +396,12 @@ def run_screen(
         raise InvalidBacktest("Agrega al menos un filtro: sin filtros es el universo completo")
     if req.max_positions is not None and not req.sort_field:
         raise InvalidBacktest("Para quedarse con los N primeros hace falta un orden")
+    used = {f["field"] for f in req.filters} | {req.sort_field}
+    if used & set(NEWS_KEYS):
+        raise InvalidBacktest(
+            "El sentimiento de noticias no tiene historia (las noticias se guardan 90 días):"
+            " quita ese filtro u orden para el backtesting"
+        )
     universe = _universe(session, providers, req, now)
     bench = _ticker(session, providers, cd.BENCHMARK, now)
     spy = load_prices(session, bench.id)

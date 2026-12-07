@@ -1351,6 +1351,70 @@ export interface components {
             /** Volume */
             volume: number | null;
         };
+        /** BeneishIndexOut */
+        BeneishIndexOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Weight
+             * @description Coeficiente del modelo
+             */
+            weight: number;
+            /**
+             * Value
+             * @description Valor que entra al modelo (1 si se sustituyó)
+             */
+            value: number | null;
+            /**
+             * Contribution
+             * @description Coeficiente × valor
+             */
+            contribution: number | null;
+            /**
+             * Neutral
+             * @description Sin datos: se usó 1 (sin cambio contra el año anterior)
+             */
+            neutral: boolean;
+            /** Note */
+            note: string | null;
+            /**
+             * Typical
+             * @description Promedio de las empresas no manipuladoras (Beneish 1999)
+             */
+            typical: number;
+            /**
+             * Manipulators
+             * @description Promedio de las manipuladoras (Beneish 1999)
+             */
+            manipulators: number;
+        };
+        /** BeneishOut */
+        BeneishOut: {
+            /** Fiscal Year */
+            fiscal_year: number;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Value */
+            value: number | null;
+            /**
+             * Flagged
+             * @description M mayor que el umbral: posible manipulación
+             */
+            flagged: boolean | null;
+            /** Threshold */
+            threshold: number;
+            /** Na Reason */
+            na_reason: string | null;
+            /** Indices */
+            indices: components["schemas"]["BeneishIndexOut"][];
+            /** History */
+            history: components["schemas"]["ScorePoint"][];
+        };
         /** ChartEventOut */
         ChartEventOut: {
             /**
@@ -2485,6 +2549,21 @@ export interface components {
             publisher: string | null;
             /** Url */
             url: string;
+            /**
+             * Sentiment
+             * @description Tono del titular; None: sin calificar
+             */
+            sentiment: ("positiva" | "neutral" | "negativa") | null;
+            /**
+             * Sentiment Score
+             * @description P(positiva) − P(negativa), de −1 a 1
+             */
+            sentiment_score: number | null;
+            /**
+             * Mentions
+             * @description El titular menciona a la empresa: cuenta para el índice
+             */
+            mentions: boolean;
         };
         /** NewsOut */
         NewsOut: {
@@ -2492,10 +2571,50 @@ export interface components {
             ticker: string;
             /** Items */
             items: components["schemas"]["NewsItemOut"][];
+            sentiment: components["schemas"]["NewsSentimentOut"];
             /** Sources */
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
             warnings: string[];
+        };
+        /** NewsSentimentOut */
+        NewsSentimentOut: {
+            /** Model */
+            model: string;
+            /**
+             * Note
+             * @description Por qué hay titulares sin calificar
+             */
+            note: string | null;
+            /**
+             * Names
+             * @description Ticker y nombres con los que se busca la mención
+             */
+            names: string[];
+            /**
+             * Min News
+             * @description Titulares necesarios para el promedio de una ventana
+             */
+            min_news: number;
+            /**
+             * Total
+             * @description Noticias de los últimos 30 días
+             */
+            total: number;
+            /**
+             * Mentioning
+             * @description De ellas, las que mencionan a la empresa
+             */
+            mentioning: number;
+            /** Unscored */
+            unscored: number;
+            week: components["schemas"]["SentimentWindowOut"];
+            month: components["schemas"]["SentimentWindowOut"];
+            /**
+             * Daily
+             * @description 30 días, del más antiguo al más reciente
+             */
+            daily: components["schemas"]["SentimentDayOut"][];
         };
         /** OwnershipOut */
         OwnershipOut: {
@@ -3320,6 +3439,7 @@ export interface components {
             financial_company: boolean;
             piotroski: components["schemas"]["PiotroskiOut"] | null;
             altman: components["schemas"]["AltmanOut"] | null;
+            beneish: components["schemas"]["BeneishOut"] | null;
             /** Sources */
             sources: components["schemas"]["SourceInfo"][];
             /** Warnings */
@@ -3465,6 +3585,51 @@ export interface components {
              * @description Valor por acción: fila WACC, columna g
              */
             values: (number | null)[][];
+        };
+        /** SentimentDayOut */
+        SentimentDayOut: {
+            /**
+             * Count
+             * @description Titulares calificados que mencionan a la empresa
+             */
+            count: number;
+            /** Positive */
+            positive: number;
+            /** Neutral */
+            neutral: number;
+            /** Negative */
+            negative: number;
+            /**
+             * Average
+             * @description Puntaje promedio; N/A con pocos titulares
+             */
+            average: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /** SentimentWindowOut */
+        SentimentWindowOut: {
+            /**
+             * Count
+             * @description Titulares calificados que mencionan a la empresa
+             */
+            count: number;
+            /** Positive */
+            positive: number;
+            /** Neutral */
+            neutral: number;
+            /** Negative */
+            negative: number;
+            /**
+             * Average
+             * @description Puntaje promedio; N/A con pocos titulares
+             */
+            average: number | null;
+            /** Days */
+            days: number;
         };
         /** SeriesOut */
         SeriesOut: {
@@ -4710,7 +4875,10 @@ export interface operations {
     };
     news_api_companies__ticker__news_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Solo los titulares que mencionan a la empresa */
+                only_mentions?: boolean;
+            };
             header?: never;
             path: {
                 ticker: string;

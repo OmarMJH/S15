@@ -43,6 +43,7 @@ Abre `.env` con cualquier editor y completa estas variables:
 | `BACKUP_COPY_DIR` | Opcional | Carpeta de Windows (ruta de WSL, ej. `/mnt/c/Users/<usuario>/Documents/S15-DATA`) donde se copia el respaldo semanal | Los respaldos quedan solo dentro de Docker |
 | `FINNHUB_API_KEY` | Recomendable, gratis ([pedirla](https://finnhub.io/register)) | Industria de cada empresa (sector más preciso) y sus pares | El sector sale del código SIC y la pestaña Pares queda vacía |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Opcional | Recibir las alertas en el celular (pasos en [Alertas](#alertas)) | Los avisos quedan solo en la vista Alertas |
+| `NEWS_SENTIMENT` | Ya viene en `true` | Califica el tono de cada titular con un modelo de lenguaje local (83 MB, se descarga solo la primera vez) | Con `false`, las noticias se muestran sin calificar |
 | `ALPACA_*`, `TIINGO_API_KEY` | Todavía no | Respaldo de precios si yfinance falla | Nada cambia por ahora |
 
 `JOBS_TIMEZONE` y `LOG_LEVEL` ya traen el valor correcto. `.env` no se sube a git.
@@ -139,6 +140,7 @@ La normalización resuelve años fiscales no calendario (NVIDIA cierra en enero)
 - **Ratios** de valoración, rentabilidad, crecimiento, liquidez, solvencia, eficiencia y retorno al accionista. Cada uno muestra su valor actual, una sparkline de 10 años y su percentil contra su propia historia. Al hacer clic se abre su serie con la media y una banda de ±1σ.
 - **Piotroski F-Score** (0–9) con el checklist de cada criterio y su evolución por año.
 - **Z de Altman** (Z original para manufactura, Z″ para el resto) con barra de zonas segura, gris y de peligro.
+- **M-Score de Beneish:** señal de posible manipulación de utilidades cuando pasa de −1.78 (NVDA: −1.15, por el crecimiento de sus ventas y activos). Cada uno de sus 8 índices aparece junto a los promedios de las empresas típicas y de las manipuladoras del estudio original, con los que superan a estas últimas resaltados. Es una alerta para revisar los estados, no una prueba.
 - Los ratios que no aplican (ej. ROE con capital contable negativo, o scores de bancos) salen como N/A y explican el motivo.
 
 #### Valoración
@@ -186,7 +188,7 @@ Responde «¿qué esperan los analistas y qué hacen los directivos?»:
 - **Próximos eventos:** reporte de resultados (con la hora y el EPS estimado), ex-dividendo y pago. También aparecen en el Resumen.
 - **Insiders:** compras y ventas en mercado por mes y la tabla de Formularios 4 con el cargo de cada persona.
 - **Institucionales** (principales tenedores 13F), **short interest** y **dividendo por acción** por año.
-- **Noticias** de los últimos 30 días.
+- **Noticias** de los últimos 30 días con su **sentimiento**: un modelo de lenguaje que corre en tu computadora califica cada titular como positivo ▲, neutral ● o negativo ▼. Arriba, el puntaje de 7 y 30 días (de −1 a 1) y los titulares por día según su tono. Solo cuentan los que mencionan a la empresa: Finnhub mezcla notas de otras (en NVDA, 475 de 1,113 la mencionan), que se marcan y se pueden ocultar.
 
 Las fuentes son Finnhub y Yahoo Finance; los ETF no tienen esta pestaña.
 
@@ -329,6 +331,12 @@ Las variables de cada proveedor están en la tabla del [inicio rápido](#2-desca
 - **Reprocesar:** cada empresa guarda la versión de la normalización con la que se calculó (una huella de los dos YAML y de `NORMALIZATION_CODE_VERSION` en `services/fundamentals.py`). Si cambia, se vuelve a normalizar sola con las respuestas guardadas la próxima vez que se abre su ficha o se arma su snapshot, sin llamar a la SEC. Al cambiar el cálculo en Python hay que subir `NORMALIZATION_CODE_VERSION`. `make renormalize` (o `make renormalize TICKERS="XOM MCD"`) sigue disponible para forzarlo.
 - **Point-in-time (backtesting):** la tabla `fundamentals_pit` guarda, por empresa y fecha de filing, lo que se conocía ese día (normalizando solo los hechos presentados hasta entonces). Cada estado lleva la versión de la normalización, `PIT_CODE_VERSION` (en `services/pit.py`) y los splits; si alguna cambia, se recalcula solo en el siguiente job `filings` o backtest.
 - **Validación:** la tabla contra los 10-K está en [`docs/validacion-muestra.md`](docs/validacion-muestra.md). Los fixtures de regresión se regeneran con `backend/scripts/build_sec_fixtures.py`.
+
+### Sentimiento de noticias
+
+- **Modelo:** DistilRoBERTa ajustado con noticias financieras, en ONNX (83 MB). La API o el worker lo descargan de Hugging Face la primera vez que hay titulares que calificar, a `MODELS_DIR` (por omisión `~/.cache/s15/models`; en Docker, el volumen `models`), y verifican su SHA-256. La telemetría de onnxruntime está apagada.
+- **Otros nombres de una empresa:** si los titulares la mencionan con un nombre que no sale de su razón social (Google por Alphabet), agrégalo en `backend/config/news_aliases.yaml`. Se lee en cada consulta.
+- **Cambiar de modelo o de método:** cada titular guarda con qué modelo y versión se calificó (`MODEL` y `SCORING_VERSION` en `services/sentiment.py`); al cambiarlos, lo guardado se vuelve a calificar solo.
 
 ### Glosario
 

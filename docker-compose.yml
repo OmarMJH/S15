@@ -14,6 +14,10 @@ x-app: &app
   environment:
     # Uso diario: base `s15`. El .env apunta a `s15_dev` para correr desde la terminal.
     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    # Modelo de sentimiento de noticias (PLAN.md 3.4): se descarga una vez en el volumen.
+    MODELS_DIR: /models
+  volumes:
+    - models:/models
   restart: unless-stopped
   logging: *logging
 
@@ -58,12 +62,14 @@ services:
     command: ["python", "-m", "app.worker"]
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      MODELS_DIR: /models
       # Respaldo semanal (PLAN.md 6.5): volumen `backups` + copia en la carpeta de Windows de
       # BACKUP_COPY_DIR (ruta de WSL, ej. /mnt/c/Users/<usuario>/Documents/S15-DATA). Sin esa
       # variable no hay copia (el volumen se monta dos veces y la copia se omite).
       BACKUP_DIR: /backups
       BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:+/backup-copy}
     volumes:
+      - models:/models
       - backups:/backups
       - ${BACKUP_COPY_DIR:-backups}:/backup-copy
     depends_on:
@@ -74,3 +80,4 @@ services:
 volumes:
   pgdata:
   backups:
+  models:
