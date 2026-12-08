@@ -1336,7 +1336,9 @@ sections:
           en Yahoo. La línea punteada es el cierre anterior al rango y el cambio se mide contra él
           (en Semana, contra el cierre previo a la primera sesión). Cada gráfica tiene su propia
           escala para que se vea el movimiento de cada ticker; para comparar tamaños usa el
-          porcentaje. Se guardan 14 días de barras.
+          porcentaje. Se guardan 14 días de barras. Los rangos 1D y 1S de la ficha (Resumen y
+          Gráfica) usan las mismas barras, de cualquier ticker: si están viejas, se descargan al
+          abrirlos.
 
       - id: snapshot
         term: Foto diaria (snapshot)

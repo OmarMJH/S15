@@ -64,7 +64,7 @@ from app.api.schemas import (
 from app.db.models import CompanyProfile, Instrument, Score
 from app.normalization.sectors import industry_label, sector_for
 from app.services import company_data as cd
-from app.services import freshness
+from app.services import freshness, intraday, quotes
 from app.services.macro import RISK_FREE_SHORT
 from app.services.peers import ensure_profile
 from app.services.ratios import current_ratios, dps_ttm, valuation_history
@@ -335,20 +335,32 @@ def prices(
     inst = _resolve(session, providers, ticker, now)
     warnings = _ensure_prices(session, providers, inst, now)
     raw = load_prices(session, inst.id)
-    ohlc = (
-        technical.adjust_ohlc(raw) if adjusted else raw[["open", "high", "low", "close", "volume"]]
-    )
-    data = _aggregate(ohlc, interval)
+    sources = [_source(session, inst.id, "prices")]
+    intraday_range = range in intraday.RANGE_SESSIONS
+    if intraday_range:
+        # Barras de 15 min sin ajustar; los indicadores se calculan sobre ellas.
+        warnings = [*warnings, *quotes.ensure_intraday(session, providers, inst, now)]
+        data, start = intraday.load_bars(session, inst.id, range)
+        adjusted = False
+        sources.append(_source(session, inst.id, quotes.DATASET))
+    else:
+        ohlc = (
+            technical.adjust_ohlc(raw)
+            if adjusted
+            else raw[["open", "high", "low", "close", "volume"]]
+        )
+        data = _aggregate(ohlc, interval)
+        start = _range_start(pd.DatetimeIndex(data.index), range)
 
     computed: dict[str, pd.Series] = {}
     for name in requested:
-        if name in INDICATORS:
+        if name in INDICATORS and not data.empty:  # 1D/1S sin barras todavía
             computed.update(INDICATORS[name](data))
-    start = _range_start(pd.DatetimeIndex(data.index), range)
     visible = data if start is None else data.loc[start:]
     bars = [
         Bar(
             date=ts.date(),
+            time=ts.tz_convert("UTC").to_pydatetime() if intraday_range else None,
             open=_clean(o),
             high=_clean(h),
             low=_clean(lo),
@@ -376,6 +388,7 @@ def prices(
         range=range,
         interval=interval,
         adjusted=adjusted,
+        bar_minutes=intraday.BAR_MINUTES if intraday_range else None,
         bars=bars,
         indicators={k: _series_values(v.loc[visible.index]) for k, v in computed.items()},
         levels=[
@@ -395,7 +408,7 @@ def prices(
         signals=_signals(technical.adjust_ohlc(raw))
         if not raw.empty
         else SignalSummary(rows=[], counts={"alcista": 0, "bajista": 0, "neutral": 0}),
-        sources=[_source(session, inst.id, "prices")],
+        sources=sources,
         warnings=warnings,
     )
 

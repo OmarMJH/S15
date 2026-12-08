@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
+import pandas as pd
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
@@ -131,3 +132,35 @@ def intraday_view(
         updated_at=updated_at,
         live=window[-1].open <= now < window[-1].close,
     )
+
+
+def load_bars(
+    session: Session, instrument_id: int, range_: str
+) -> tuple[pd.DataFrame, pd.Timestamp | None]:
+    """Barras de 15 minutos guardadas (índice en hora de Nueva York) e inicio del rango.
+
+    Devuelve todas las guardadas para que los indicadores tengan con qué calentar; el rango
+    visible empieza en la apertura de la última sesión (`1D`) o de la quinta más reciente (`1S`).
+    """
+    rows = session.execute(
+        select(
+            IntradayBar.ts,
+            IntradayBar.open,
+            IntradayBar.high,
+            IntradayBar.low,
+            IntradayBar.close,
+            IntradayBar.volume,
+        )
+        .where(IntradayBar.instrument_id == instrument_id)
+        .order_by(IntradayBar.ts)
+    ).all()
+    columns = ["open", "high", "low", "close", "volume"]
+    if not rows:
+        empty = pd.DatetimeIndex([], tz=NEW_YORK, name="ts")
+        return pd.DataFrame(columns=columns, index=empty, dtype=float), None
+    frame = pd.DataFrame(rows, columns=["ts", *columns])
+    frame.index = pd.DatetimeIndex(pd.to_datetime(frame.pop("ts"), utc=True)).tz_convert(NEW_YORK)
+    frame = frame.astype(float)
+    last_day = frame.index[-1].date()
+    window = sessions(last_day - timedelta(days=14), last_day)[-RANGE_SESSIONS[range_] :]
+    return frame, pd.Timestamp(window[0].open) if window else None

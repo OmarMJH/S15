@@ -321,3 +321,52 @@ def test_rejilla_de_15_min_con_cierre_anticipado() -> None:
     friday = sessions(date(2025, 11, 28), date(2025, 11, 28))
     slots = slots_for(friday)
     assert (len(slots), slots[0].hour, slots[-1].hour, slots[-1].minute) == (14, 9, 12, 45)
+
+
+def test_ficha_en_1d_y_1s_con_barras_de_15_min(
+    client: TestClient, fakes: Fakes, db_session: Session
+) -> None:
+    """Cualquier ticker (no hace falta que esté en la lista), al ritmo de las cotizaciones."""
+    url = "/api/companies/DEMO/prices"
+    assert client.get(url, params={"range": "1A"}).status_code == 200
+    _, close = last_close(db_session, "DEMO")
+    week = [(2, 26), (2, 27), (2, 28), (3, 3)]
+    earlier = [b for month, day in week for b in session_bars(month, day, [close] * 26)]
+    tuesday = [close * (1 + r / 100) for r in range(1, 7)]  # 9:30-10:45
+    fakes.prices.intraday["DEMO"] = intraday(
+        close, et(4, 10, 59), [*earlier, *session_bars(3, 4, tuesday)]
+    )
+    fakes.now = et(4, 11, 5)
+
+    day = client.get(url, params={"range": "1D", "indicators": ["sma_20", "rsi_14"]}).json()
+
+    assert (day["range"], day["bar_minutes"], day["adjusted"]) == ("1D", 15, False)
+    assert [b["close"] for b in day["bars"]] == pytest.approx(tuesday)
+    assert (day["bars"][0]["date"], day["bars"][0]["time"]) == (
+        "2025-03-04",
+        "2025-03-04T14:30:00Z",
+    )
+    # Los indicadores calientan con las sesiones anteriores guardadas.
+    assert len(day["indicators"]["sma_20"]) == 6
+    assert None not in day["indicators"]["sma_20"]
+    assert "quotes" in [s["dataset"] for s in day["sources"]]
+    assert fakes.prices.intraday_calls == ["DEMO"]
+
+    # Dentro de la misma hora no se vuelve a pedir; la semana sale de lo guardado.
+    week_view = client.get(url, params={"range": "1S", "indicators": []}).json()
+    assert len(week_view["bars"]) == 4 * 26 + 6
+    assert week_view["bars"][0]["time"] == "2025-02-26T14:30:00Z"
+    assert fakes.prices.intraday_calls == ["DEMO"]
+
+    # Pasado el horario de las 12:00, la ficha trae las barras nuevas.
+    fakes.now = et(4, 12, 1)
+    client.get(url, params={"range": "1D", "indicators": []})
+    assert fakes.prices.intraday_calls == ["DEMO", "DEMO"]
+
+
+def test_ficha_en_1d_sin_barras(client: TestClient) -> None:
+    body = client.get("/api/companies/DEMO/prices", params={"range": "1D"}).json()
+
+    assert (body["bars"], body["indicators"], body["bar_minutes"]) == ([], {}, 15)
+    assert any(w.startswith("Barras de 15 min:") for w in body["warnings"])
+    assert body["signals"]["rows"]  # las señales siguen con datos diarios

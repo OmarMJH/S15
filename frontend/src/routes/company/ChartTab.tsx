@@ -7,6 +7,7 @@ import { PriceChart } from '../../components/charts/PriceChart'
 import {
   OVERLAYS,
   PANES,
+  isIntradayRange,
   RANGES,
   type ChartType,
   type PaneKey,
@@ -165,14 +166,17 @@ export function ChartTab() {
     ],
     [overlayIds, panes, levelIds],
   )
-  const { data, error, isPending } = usePrices(ticker, range, interval, indicators)
-  const chartEvents = useChartEvents(ticker, range, eventGroups.length > 0)
+  // 1D y 1S van en barras de 15 min: sin intervalo ni eventos (son diarios).
+  const intraday = isIntradayRange(range)
+  const { data, error, isPending } = usePrices(ticker, range, intraday ? 'D' : interval, indicators)
+  const chartEvents = useChartEvents(ticker, range, eventGroups.length > 0 && !intraday)
   const events = useMemo(() => {
+    if (intraday) return []
     const types = new Set(
       EVENT_GROUPS.filter((g) => eventGroups.includes(g.id)).flatMap((g) => g.types),
     )
     return (chartEvents.data?.events ?? []).filter((e) => types.has(e.type))
-  }, [chartEvents.data, eventGroups])
+  }, [chartEvents.data, eventGroups, intraday])
 
   return (
     <div className="space-y-4">
@@ -190,7 +194,7 @@ export function ChartTab() {
             <Segmented
               label="Intervalo"
               value={interval}
-              options={INTERVALS}
+              options={INTERVALS.map((o) => ({ ...o, disabled: intraday }))}
               onChange={setIntervalKind}
             />
             <Segmented label="Rango" value={range} options={RANGES} onChange={setRange} />
@@ -227,16 +231,20 @@ export function ChartTab() {
           </div>
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Eventos">
             <span className="mr-1 text-xs text-ink-2">Eventos:</span>
-            {EVENT_GROUPS.map((g) => (
-              <Toggle
-                key={g.id}
-                label={g.label}
-                checked={eventGroups.includes(g.id)}
-                onChange={() => {
-                  setEventGroups((ids) => toggle(ids, g.id))
-                }}
-              />
-            ))}
+            {intraday ? (
+              <span className="text-xs text-ink-muted">solo con barras diarias (1M o más)</span>
+            ) : (
+              EVENT_GROUPS.map((g) => (
+                <Toggle
+                  key={g.id}
+                  label={g.label}
+                  checked={eventGroups.includes(g.id)}
+                  onChange={() => {
+                    setEventGroups((ids) => toggle(ids, g.id))
+                  }}
+                />
+              ))
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Paneles">
             <span className="mr-1 text-xs text-ink-2">Paneles:</span>
@@ -272,8 +280,11 @@ export function ChartTab() {
           </>
         )}
         <p className="mt-2 text-xs text-ink-muted">
-          Precios ajustados por splits y dividendos. Los paneles comparten el eje de tiempo; usa la
-          rueda del ratón o arrastra para hacer zoom. Qué mide y cómo se calcula cada indicador:{' '}
+          {intraday
+            ? 'Los indicadores se calculan sobre las barras de 15 min.'
+            : 'Precios ajustados por splits y dividendos.'}{' '}
+          Los paneles comparten el eje de tiempo; usa la rueda del ratón o arrastra para hacer zoom.
+          Qué mide y cómo se calcula cada indicador:{' '}
           <Link to={glossaryHref(sectionAnchor('tecnico'))} className="text-accent underline">
             glosario de análisis técnico
           </Link>

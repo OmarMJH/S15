@@ -1375,6 +1375,11 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Time
+             * @description Inicio de la barra de 15 min (1D y 1S); null en barras diarias
+             */
+            time?: string | null;
             /** Open */
             open: number | null;
             /** High */
@@ -3118,7 +3123,7 @@ export interface components {
              * Range
              * @enum {string}
              */
-            range: "1M" | "6M" | "YTD" | "1A" | "5A" | "MAX";
+            range: "1D" | "1S" | "1M" | "6M" | "YTD" | "1A" | "5A" | "MAX";
             /**
              * Interval
              * @enum {string}
@@ -3129,6 +3134,11 @@ export interface components {
              * @description OHLC ajustado por splits y dividendos
              */
             adjusted: boolean;
+            /**
+             * Bar Minutes
+             * @description 15 en 1D y 1S (barras intradía sin ajustar; se ignora `interval`); null si no
+             */
+            bar_minutes?: number | null;
             /** Bars */
             bars: components["schemas"]["Bar"][];
             /**
@@ -4408,7 +4418,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Rango visible */
-                range?: "1M" | "6M" | "YTD" | "1A" | "5A" | "MAX";
+                range?: "1D" | "1S" | "1M" | "6M" | "YTD" | "1A" | "5A" | "MAX";
                 /** @description D diario, W semanal, M mensual */
                 interval?: "D" | "W" | "M";
                 /** @description Opciones: sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, macd, rsi_14, stochastic, adx, atr_14, obv, rvol_20, sr, fibonacci */

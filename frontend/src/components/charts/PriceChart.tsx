@@ -15,21 +15,28 @@ import {
   type SeriesMarkerShape,
   type SeriesType,
   type Time,
+  type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ChartEvent, FibonacciLevels, PriceLevel, PriceSeries } from '../../api/client'
 import { barDateFor } from '../../lib/chartEvents'
-import { abbreviate, formatDate, formatValue } from '../../lib/format'
+import { abbreviate, formatDate, formatMarketMoment, formatValue } from '../../lib/format'
 import type { ChartColors } from '../../lib/theme-context'
-import { OVERLAYS, PANES, type ChartType, type PaneKey } from './priceChartConfig'
+import {
+  marketClockSeconds,
+  OVERLAYS,
+  PANES,
+  type ChartType,
+  type PaneKey,
+} from './priceChartConfig'
 
 const MAIN_HEIGHT = 360
 const PANE_HEIGHT = 120
 
 type Point = { time: Time; value: number } | { time: Time }
 
-function linePoints(dates: string[], values: (number | null)[] | undefined): Point[] {
+function linePoints(dates: Time[], values: (number | null)[] | undefined): Point[] {
   if (!values) return []
   return dates.map((time, i) => {
     const v = values[i]
@@ -37,8 +44,16 @@ function linePoints(dates: string[], values: (number | null)[] | undefined): Poi
   })
 }
 
+/** Llave de una barra: "AAAA-MM-DD" (diaria) o segundos (15 min). */
+function timeKey(time: Time): string {
+  if (typeof time !== 'object') return String(time)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${String(time.year)}-${pad(time.month)}-${pad(time.day)}`
+}
+
 interface Hover {
   date: string
+  time?: string | null
   open: number | null
   high: number | null
   low: number | null
@@ -98,7 +113,16 @@ export function PriceChart({
   const last = data.bars.at(-1)
   const height = MAIN_HEIGHT + panes.length * PANE_HEIGHT
 
-  const byDate = useMemo(() => new Map(data.bars.map((b) => [b.date, b])), [data.bars])
+  const intraday = data.bar_minutes != null
+  // Barras diarias: fecha "AAAA-MM-DD"; de 15 min: segundos con la hora de Nueva York.
+  const times = useMemo<Time[]>(
+    () => data.bars.map((b) => (b.time ? (marketClockSeconds(b.time) as UTCTimestamp) : b.date)),
+    [data.bars],
+  )
+  const byTime = useMemo(
+    () => new Map(data.bars.map((b, i) => [timeKey(times[i]), b])),
+    [data.bars, times],
+  )
 
   useEffect(() => {
     const el = container.current
@@ -114,7 +138,7 @@ export function PriceChart({
       },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
       rightPriceScale: { borderColor: colors.axis },
-      timeScale: { borderColor: colors.axis },
+      timeScale: { borderColor: colors.axis, timeVisible: intraday, secondsVisible: false },
       crosshair: { mode: CrosshairMode.Normal },
       localization: { locale: 'es-MX' },
     })
@@ -131,8 +155,8 @@ export function PriceChart({
         borderVisible: false,
       })
       main.setData(
-        data.bars.map((b) => ({
-          time: b.date,
+        data.bars.map((b, i) => ({
+          time: times[i],
           open: b.open ?? b.close,
           high: b.high ?? b.close,
           low: b.low ?? b.close,
@@ -151,7 +175,7 @@ export function PriceChart({
               priceLineVisible: false,
             })
           : chart.addSeries(LineSeries, options)
-      main.setData(data.bars.map((b) => ({ time: b.date, value: b.close })))
+      main.setData(data.bars.map((b, i) => ({ time: times[i], value: b.close })))
     }
 
     for (const level of levels) {
@@ -175,7 +199,7 @@ export function PriceChart({
         title: `Fib ${(fib.ratio * 100).toFixed(1)} %`,
       })
     }
-    if (events.length) {
+    if (events.length && !intraday) {
       const placed: { time: string; marker: BarMarker }[] = []
       for (const event of events) {
         const time = barDateFor(dates, event.date)
@@ -198,7 +222,7 @@ export function PriceChart({
         lastValueVisible: false,
         crosshairMarkerVisible: false,
       })
-      series.setData(linePoints(dates, ind[key]))
+      series.setData(linePoints(times, ind[key]))
     }
 
     panes.forEach((pane, i) => {
@@ -211,7 +235,7 @@ export function PriceChart({
         )
         volume.setData(
           data.bars.map((b, k) => ({
-            time: b.date,
+            time: times[k],
             value: b.volume ?? 0,
             color:
               k > 0 && b.close < data.bars[k - 1].close
@@ -230,7 +254,7 @@ export function PriceChart({
             paneIndex,
           )
           hist.setData(
-            dates.map((time, j) => {
+            times.map((time, j) => {
               const v = key in ind ? ind[key][j] : null
               return v === null
                 ? { time }
@@ -253,7 +277,7 @@ export function PriceChart({
           },
           paneIndex,
         )
-        line.setData(linePoints(dates, ind[key]))
+        line.setData(linePoints(times, ind[key]))
         if (k === 0 && (pane === 'rsi' || pane === 'stochastic')) {
           const [lo, hi] = pane === 'rsi' ? [30, 70] : [20, 80]
           for (const price of [lo, hi]) {
@@ -280,15 +304,14 @@ export function PriceChart({
         setHover(null)
         return
       }
-      const bar = typeof param.time === 'string' ? byDate.get(param.time) : undefined
-      setHover(bar ? { ...bar } : null)
+      setHover(byTime.get(timeKey(param.time)) ?? null)
     }
     chart.subscribeCrosshairMove(onMove)
     return () => {
       chart.unsubscribeCrosshairMove(onMove)
       chart.remove()
     }
-  }, [data, overlays, panes, chartType, colors, byDate, levels, fibonacci, events])
+  }, [data, overlays, panes, chartType, colors, times, byTime, intraday, levels, fibonacci, events])
 
   const shown = hover ?? (last ? { ...last } : null)
   return (
@@ -296,7 +319,9 @@ export function PriceChart({
       <div className="mb-2 flex min-h-5 flex-wrap gap-x-3 text-xs text-ink-2" aria-live="polite">
         {shown && (
           <>
-            <span className="font-medium text-ink">{formatDate(shown.date)}</span>
+            <span className="font-medium text-ink">
+              {shown.time ? formatMarketMoment(shown.time) : formatDate(shown.date)}
+            </span>
             <span>A {formatValue(shown.open, 'per_share')}</span>
             <span>Máx {formatValue(shown.high, 'per_share')}</span>
             <span>Mín {formatValue(shown.low, 'per_share')}</span>
@@ -305,13 +330,26 @@ export function PriceChart({
           </>
         )}
       </div>
-      <div
-        ref={container}
-        style={{ height }}
-        className="w-full"
-        role="img"
-        aria-label={`Gráfica de precios de ${data.ticker} con ${String(data.bars.length)} periodos`}
-      />
+      {intraday && data.bars.length === 0 ? (
+        <p className="flex h-40 items-center justify-center text-center text-sm text-ink-2">
+          Todavía no hay barras de 15 min de {data.ticker}.
+        </p>
+      ) : (
+        <div
+          ref={container}
+          style={{ height }}
+          className="w-full"
+          role="img"
+          aria-label={`Gráfica de precios de ${data.ticker} con ${String(data.bars.length)} ${intraday ? 'barras de 15 min' : 'periodos'}`}
+        />
+      )}
+      {intraday && (
+        <p className="mt-1 text-xs text-ink-muted">
+          Barras de 15 min sin ajustar, en hora de Nueva York (las noches y los fines de semana no
+          ocupan espacio). Se actualizan al ritmo de las cotizaciones de la lista, cada hora por
+          omisión.
+        </p>
+      )}
     </div>
   )
 }

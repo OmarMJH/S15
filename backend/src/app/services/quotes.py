@@ -27,8 +27,8 @@ from app.db.upsert import upsert
 from app.providers.base import AllProvidersFailed, ChainResult
 from app.providers.registry import Providers
 from app.providers.schemas import IntradayIn, QuoteIn
+from app.services import app_settings, freshness
 from app.services import company_data as cd
-from app.services import freshness
 from app.services.prices import last_price_date
 from app.services.snapshot import (
     SNAPSHOT_VERSION,
@@ -38,6 +38,7 @@ from app.services.snapshot import (
     latest_snapshots,
     refresh_snapshots,
 )
+from app.worker.schedule import DuringSession
 
 log = logging.getLogger(__name__)
 
@@ -120,6 +121,29 @@ def _complete_bars(
         return fetched
     session.commit()
     return QuoteOutcome("updated")
+
+
+def ensure_intraday(
+    session: Session, providers: Providers, inst: Instrument, now: datetime
+) -> list[str]:
+    """Barras de 15 minutos al día para la ficha (rangos 1D y 1S), de cualquier ticker.
+
+    Van al ritmo de las cotizaciones de la lista: se piden si la última descarga es anterior al
+    último horario del intervalo elegido (cada hora por omisión, también con «solo al cierre»),
+    o si nunca se descargaron. Así un ticker de la lista casi nunca cuesta una llamada más.
+    """
+    minutes = app_settings.quote_interval(session) or app_settings.DEFAULT_QUOTE_INTERVAL
+    due = DuringSession(minutes).last_slot(now)
+    loaded = session.scalar(
+        select(func.max(IntradayBar.loaded_at)).where(IntradayBar.instrument_id == inst.id)
+    )
+    if loaded is not None and (due is None or loaded >= due):
+        return []
+    fetched = _fetch(session, providers, inst, now)
+    if isinstance(fetched, QuoteOutcome):
+        return [f"Barras de 15 min: {fetched.warning}"]
+    session.commit()
+    return []
 
 
 def refresh_quote(

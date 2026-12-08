@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.api.labels import Format
 
 Signal = Literal["alcista", "bajista", "neutral"]
-PriceRange = Literal["1M", "6M", "YTD", "1A", "5A", "MAX"]
+PriceRange = Literal["1D", "1S", "1M", "6M", "YTD", "1A", "5A", "MAX"]
 Interval = Literal["D", "W", "M"]
 IntradayRange = Literal["1D", "1S"]
 PeriodKind = Literal["annual", "quarterly", "ttm"]
@@ -100,6 +100,9 @@ class CompanySummary(BaseModel):
 
 class Bar(BaseModel):
     date: date
+    time: datetime | None = Field(
+        default=None, description="Inicio de la barra de 15 min (1D y 1S); null en barras diarias"
+    )
     open: float | None
     high: float | None
     low: float | None
@@ -133,6 +136,10 @@ class PriceSeriesOut(BaseModel):
     range: PriceRange
     interval: Interval
     adjusted: bool = Field(description="OHLC ajustado por splits y dividendos")
+    bar_minutes: int | None = Field(
+        default=None,
+        description="15 en 1D y 1S (barras intradía sin ajustar; se ignora `interval`); null si no",
+    )
     bars: list[Bar]
     indicators: dict[str, list[float | None]] = Field(
         description="Series alineadas con `bars`; null durante el calentamiento"

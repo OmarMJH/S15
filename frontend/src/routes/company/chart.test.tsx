@@ -87,4 +87,46 @@ describe('pestaña Gráfica: niveles y eventos', () => {
     expect(await screen.findByText('▲ Soporte')).toBeInTheDocument()
     expect(screen.getByText('38.2 %: $104.72')).toBeInTheDocument()
   })
+
+  it('en 1D pide barras de 15 min, sin intervalo ni eventos', async () => {
+    const user = userEvent.setup()
+    const intraday: PriceSeries = {
+      ...prices,
+      range: '1D',
+      adjusted: false,
+      bar_minutes: 15,
+      bars: [
+        {
+          date: '2025-03-04',
+          time: '2025-03-04T14:30:00Z',
+          open: 290,
+          high: 292,
+          low: 289,
+          close: 291,
+          volume: 10_000,
+        },
+      ],
+    }
+    const fetchMock = mockFetchJson({
+      '/api/health': { body: { status: 'ok', database: 'ok', version: '0.1.0' } },
+      '/api/glossary': { body: glossary },
+      '/api/watchlist': { body: { items: [], tags: [] } },
+      '/api/companies/DEMO/summary': { body: summary },
+      '/api/companies/DEMO/prices': { body: prices },
+      '/api/companies/DEMO/prices?range=1D': { body: intraday },
+      '/api/companies/DEMO/chart-events': { body: { ticker: 'DEMO', warnings: [], events: [] } },
+    })
+    renderRoute('/empresa/DEMO/grafica')
+    await screen.findByText('Resumen de señales')
+
+    await user.click(screen.getByRole('radio', { name: '1D' }))
+
+    expect(await screen.findByText(/solo con barras diarias/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Resultados' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Semanal' })).toBeDisabled()
+    expect(screen.getByText(/se calculan sobre las barras de 15 min/)).toBeInTheDocument()
+    const urls = fetchMock.mock.calls.map(([url]) => url as string)
+    expect(urls.some((u) => u.includes('/prices?range=1D&interval=D'))).toBe(true)
+    expect(urls.some((u) => u.includes('chart-events?range=1D'))).toBe(false)
+  })
 })

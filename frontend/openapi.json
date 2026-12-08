@@ -147,6 +147,8 @@
             "required": false,
             "schema": {
               "enum": [
+                "1D",
+                "1S",
                 "1M",
                 "6M",
                 "YTD",
@@ -4009,6 +4011,19 @@
             "type": "string",
             "format": "date",
             "title": "Date"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time",
+            "description": "Inicio de la barra de 15 min (1D y 1S); null en barras diarias"
           },
           "open": {
             "anyOf": [
@@ -9331,6 +9346,8 @@
           "range": {
             "type": "string",
             "enum": [
+              "1D",
+              "1S",
               "1M",
               "6M",
               "YTD",
@@ -9353,6 +9370,18 @@
             "type": "boolean",
             "title": "Adjusted",
             "description": "OHLC ajustado por splits y dividendos"
+          },
+          "bar_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bar Minutes",
+            "description": "15 en 1D y 1S (barras intradía sin ajustar; se ignora `interval`); null si no"
           },
           "bars": {
             "items": {

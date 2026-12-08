@@ -26,6 +26,8 @@ export const PANES: Record<PaneKey, { label: string; series: string[] }> = {
 }
 
 export const RANGES: { value: PriceRange; label: string }[] = [
+  { value: '1D', label: '1D' },
+  { value: '1S', label: '1S' },
   { value: '1M', label: '1M' },
   { value: '6M', label: '6M' },
   { value: 'YTD', label: 'YTD' },
@@ -33,3 +35,29 @@ export const RANGES: { value: PriceRange; label: string }[] = [
   { value: '5A', label: '5A' },
   { value: 'MAX', label: 'Máx' },
 ]
+
+/** Rangos con barras de 15 minutos (sin ajustar, en hora de Nueva York). */
+export function isIntradayRange(range: PriceRange): boolean {
+  return range === '1D' || range === '1S'
+}
+
+const nyParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/**
+ * Hora de reloj de Nueva York como segundos "UTC": lightweight-charts muestra las marcas de
+ * tiempo en UTC, así que el eje queda en hora del mercado ("2025-03-04T14:30:00Z" → 9:30).
+ */
+export function marketClockSeconds(iso: string): number {
+  const parts = Object.fromEntries(
+    nyParts.formatToParts(new Date(iso)).map((p) => [p.type, Number(p.value)]),
+  )
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) / 1000
+}
