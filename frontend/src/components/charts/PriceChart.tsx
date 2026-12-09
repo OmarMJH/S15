@@ -21,9 +21,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ChartEvent, FibonacciLevels, PriceLevel, PriceSeries } from '../../api/client'
 import { barDateFor } from '../../lib/chartEvents'
-import { abbreviate, formatDate, formatMarketMoment, formatValue } from '../../lib/format'
+import {
+  abbreviate,
+  formatDate,
+  formatMarketMoment,
+  formatMarketTime,
+  formatValue,
+} from '../../lib/format'
 import type { ChartColors } from '../../lib/theme-context'
 import {
+  INTRADAY_HIDDEN_PANES,
   marketClockSeconds,
   OVERLAYS,
   PANES,
@@ -49,6 +56,12 @@ function timeKey(time: Time): string {
   if (typeof time !== 'object') return String(time)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${String(time.year)}-${pad(time.month)}-${pad(time.day)}`
+}
+
+/** Tramo de una barra intradía: "lunes 7 de dic, 15:45–16:00" (solo la hora si es hoy). */
+function barSpan(iso: string, minutes: number): string {
+  const end = new Date(Date.parse(iso) + minutes * 60_000).toISOString()
+  return `${formatMarketMoment(iso)}–${formatMarketTime(end)}`
 }
 
 interface Hover {
@@ -92,7 +105,7 @@ function markerFor(event: ChartEvent, colors: ChartColors): BarMarker {
 export function PriceChart({
   data,
   overlays,
-  panes,
+  panes: requestedPanes,
   chartType,
   colors,
   levels = NO_LEVELS,
@@ -111,9 +124,13 @@ export function PriceChart({
   const container = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<Hover | null>(null)
   const last = data.bars.at(-1)
-  const height = MAIN_HEIGHT + panes.length * PANE_HEIGHT
-
   const intraday = data.bar_minutes != null
+  // En 1D y 1S no hay volumen confiable: ni su panel ni el OBV.
+  const panes = useMemo(
+    () => (intraday ? requestedPanes.filter((p) => !INTRADAY_HIDDEN_PANES.has(p)) : requestedPanes),
+    [intraday, requestedPanes],
+  )
+  const height = MAIN_HEIGHT + panes.length * PANE_HEIGHT
   // Barras diarias: fecha "AAAA-MM-DD"; de 15 min: segundos con la hora de Nueva York.
   const times = useMemo<Time[]>(
     () => data.bars.map((b) => (b.time ? (marketClockSeconds(b.time) as UTCTimestamp) : b.date)),
@@ -320,13 +337,13 @@ export function PriceChart({
         {shown && (
           <>
             <span className="font-medium text-ink">
-              {shown.time ? formatMarketMoment(shown.time) : formatDate(shown.date)}
+              {shown.time ? barSpan(shown.time, data.bar_minutes ?? 15) : formatDate(shown.date)}
             </span>
             <span>A {formatValue(shown.open, 'per_share')}</span>
             <span>Máx {formatValue(shown.high, 'per_share')}</span>
             <span>Mín {formatValue(shown.low, 'per_share')}</span>
             <span>C {formatValue(shown.close, 'per_share')}</span>
-            <span>Vol {shown.volume != null ? abbreviate(shown.volume) : '—'}</span>
+            {!intraday && <span>Vol {shown.volume != null ? abbreviate(shown.volume) : '—'}</span>}
           </>
         )}
       </div>
@@ -347,7 +364,7 @@ export function PriceChart({
         <p className="mt-1 text-xs text-ink-muted">
           Barras de 15 min sin ajustar, en hora de Nueva York (las noches y los fines de semana no
           ocupan espacio). Se actualizan al ritmo de las cotizaciones de la lista, cada hora por
-          omisión.
+          omisión. Sin volumen: el de 15 min de Yahoo no cuadra con el del día (ver 1M o más).
         </p>
       )}
     </div>

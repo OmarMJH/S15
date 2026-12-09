@@ -293,13 +293,14 @@ def test_intradia_con_la_cotizacion_del_metadato() -> None:
     assert recorder.raws == []  # no guarda respuesta cruda
 
 
-def test_sin_datos_del_dia_en_el_metadato_usa_las_barras() -> None:
+def test_sin_datos_del_dia_en_el_metadato_usa_las_barras_menos_el_volumen() -> None:
     # Hora en segundos Unix (otra versión de yfinance) y sin máximo, mínimo ni volumen.
     at = int(pd.Timestamp("2026-12-07 11:00:01-05:00").timestamp())
     quote = provider(FakeTicker(FIFTEEN, {"regularMarketPrice": 349.46, "regularMarketTime": at}))
     data = quote.get_intraday("X").quote
     assert data.quote_at == datetime(2026, 12, 7, 16, 0, 1, tzinfo=UTC)
-    assert (data.high, data.low, data.volume) == (352.0, 345.0, 1_000 + 500_000 + 70_000)
+    # El volumen de las barras no se suma: no cuadra con el del día.
+    assert (data.high, data.low, data.volume) == (352.0, 345.0, None)
 
 
 def test_antes_de_abrir_el_dia_es_el_de_la_cotizacion() -> None:

@@ -36,6 +36,9 @@ export const RANGES: { value: PriceRange; label: string }[] = [
   { value: 'MAX', label: 'Máx' },
 ]
 
+/** Paneles que en 1D y 1S no se dibujan: el volumen de 15 min de Yahoo no es confiable. */
+export const INTRADAY_HIDDEN_PANES: ReadonlySet<PaneKey> = new Set<PaneKey>(['volume', 'obv'])
+
 /** Rangos con barras de 15 minutos (sin ajustar, en hora de Nueva York). */
 export function isIntradayRange(range: PriceRange): boolean {
   return range === '1D' || range === '1S'

@@ -121,10 +121,14 @@ describe('pestaña Gráfica: niveles y eventos', () => {
 
     await user.click(screen.getByRole('radio', { name: '1D' }))
 
-    expect(await screen.findByText(/solo con barras diarias/)).toBeInTheDocument()
+    expect(await screen.findByText(/^solo con barras diarias/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Resultados' })).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Semanal' })).toBeDisabled()
     expect(screen.getByText(/se calculan sobre las barras de 15 min/)).toBeInTheDocument()
+    // Sin volumen de 15 min: ni su panel ni el OBV.
+    expect(screen.getByText(/Volumen y OBV: solo con barras diarias/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Volumen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'OBV' })).not.toBeInTheDocument()
     const urls = fetchMock.mock.calls.map(([url]) => url as string)
     expect(urls.some((u) => u.includes('/prices?range=1D&interval=D'))).toBe(true)
     expect(urls.some((u) => u.includes('chart-events?range=1D'))).toBe(false)

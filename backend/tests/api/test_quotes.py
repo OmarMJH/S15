@@ -350,6 +350,7 @@ def test_ficha_en_1d_y_1s_con_barras_de_15_min(
     assert len(day["indicators"]["sma_20"]) == 6
     assert None not in day["indicators"]["sma_20"]
     assert "quotes" in [s["dataset"] for s in day["sources"]]
+    assert {b["volume"] for b in day["bars"]} == {None}  # el de 15 min no es confiable
     assert fakes.prices.intraday_calls == ["DEMO"]
 
     # Dentro de la misma hora no se vuelve a pedir; la semana sale de lo guardado.

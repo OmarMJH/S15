@@ -341,6 +341,10 @@ def prices(
         # Barras de 15 min sin ajustar; los indicadores se calculan sobre ellas.
         warnings = [*warnings, *quotes.ensure_intraday(session, providers, inst, now)]
         data, start = intraday.load_bars(session, inst.id, range)
+        # El volumen de 15 min de Yahoo no cuadra con el del día (las barras suman de 0.4 a 2.8
+        # veces el diario y traen picos de casi todo el día en 15 min): no se muestra ni entra
+        # al OBV.
+        data = data.assign(volume=np.nan)
         adjusted = False
         sources.append(_source(session, inst.id, quotes.DATASET))
     else:

@@ -7,6 +7,7 @@ import { PriceChart } from '../../components/charts/PriceChart'
 import {
   OVERLAYS,
   PANES,
+  INTRADAY_HIDDEN_PANES,
   isIntradayRange,
   RANGES,
   type ChartType,
@@ -158,16 +159,20 @@ export function ChartTab() {
     () => OVERLAY_TOGGLES.filter((t) => overlayIds.includes(t.id)).flatMap((t) => t.keys),
     [overlayIds],
   )
+  // 1D y 1S van en barras de 15 min: sin intervalo ni eventos (son diarios) ni volumen.
+  const intraday = isIntradayRange(range)
+  const shownPanes = useMemo(
+    () => (intraday ? panes.filter((p) => !INTRADAY_HIDDEN_PANES.has(p)) : panes),
+    [intraday, panes],
+  )
   const indicators = useMemo(
     () => [
       ...OVERLAY_TOGGLES.filter((t) => overlayIds.includes(t.id)).map((t) => t.request),
-      ...panes.map((p) => PANE_REQUEST[p]).filter((r): r is string => r !== null),
+      ...shownPanes.map((p) => PANE_REQUEST[p]).filter((r): r is string => r !== null),
       ...levelIds,
     ],
-    [overlayIds, panes, levelIds],
+    [overlayIds, shownPanes, levelIds],
   )
-  // 1D y 1S van en barras de 15 min: sin intervalo ni eventos (son diarios).
-  const intraday = isIntradayRange(range)
   const { data, error, isPending } = usePrices(ticker, range, intraday ? 'D' : interval, indicators)
   const chartEvents = useChartEvents(ticker, range, eventGroups.length > 0 && !intraday)
   const events = useMemo(() => {
@@ -248,16 +253,23 @@ export function ChartTab() {
           </div>
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Paneles">
             <span className="mr-1 text-xs text-ink-2">Paneles:</span>
-            {(Object.keys(PANES) as PaneKey[]).map((p) => (
-              <Toggle
-                key={p}
-                label={PANES[p].label}
-                checked={panes.includes(p)}
-                onChange={() => {
-                  setPanes((list) => toggle(list, p))
-                }}
-              />
-            ))}
+            {(Object.keys(PANES) as PaneKey[])
+              .filter((p) => !intraday || !INTRADAY_HIDDEN_PANES.has(p))
+              .map((p) => (
+                <Toggle
+                  key={p}
+                  label={PANES[p].label}
+                  checked={panes.includes(p)}
+                  onChange={() => {
+                    setPanes((list) => toggle(list, p))
+                  }}
+                />
+              ))}
+            {intraday && (
+              <span className="text-xs text-ink-muted">
+                Volumen y OBV: solo con barras diarias (1M o más)
+              </span>
+            )}
           </div>
         </div>
         {error ? (
@@ -269,7 +281,7 @@ export function ChartTab() {
             <PriceChart
               data={data}
               overlays={overlays}
-              panes={panes}
+              panes={shownPanes}
               chartType={chartType}
               colors={colors}
               levels={data.levels}

@@ -157,8 +157,9 @@ def parse_intraday(symbol: str, frame: pd.DataFrame, meta: dict[str, Any]) -> In
     """Barras de 15 minutos y cotización de `history(period="5d", interval="15m")`.
 
     El precio, la hora, el máximo, el mínimo y el volumen del día salen del metadato
-    (`regularMarket*`); la apertura, de la primera barra de esa sesión. Si al metadato le
-    falta algo, se arma con las barras de la sesión.
+    (`regularMarket*`); la apertura, de la primera barra de esa sesión. Si al metadato le falta
+    el máximo o el mínimo, salen de las barras; el volumen no, porque el de las barras de 15 min
+    no cuadra con el del día (llega a sumar casi el triple).
     """
     quote_at = _moment(meta.get("regularMarketTime"))
     if quote_at is None:
@@ -177,7 +178,6 @@ def parse_intraday(symbol: str, frame: pd.DataFrame, meta: dict[str, Any]) -> In
         return None
     highs = [b.high for b in today if b.high is not None]
     lows = [b.low for b in today if b.low is not None]
-    volumes = [b.volume for b in today if b.volume is not None]
     quote = QuoteIn(
         symbol=symbol,
         price=price,
@@ -185,7 +185,7 @@ def parse_intraday(symbol: str, frame: pd.DataFrame, meta: dict[str, Any]) -> In
         open=today[0].open if today else None,
         high=high or (max(highs) if highs else None),
         low=low or (min(lows) if lows else None),
-        volume=int(volume) if volume is not None else (sum(volumes) if volumes else None),
+        volume=int(volume) if volume is not None else None,
     )
     return IntradayIn(symbol=symbol, quote=quote, bars=bars)
 

@@ -113,7 +113,7 @@ La captura de arriba. Responde «¿qué es la empresa y cómo está hoy?»:
 Gráfica financiera interactiva (TradingView Lightweight Charts):
 
 - Velas, línea o área, en velas diarias, semanales o mensuales, de 1 mes al historial completo.
-- **1D y 1S** (también en Resumen): barras de 15 min de la última sesión o de las últimas 5, en hora de Nueva York y sin ajustar, con los mismos superpuestos y paneles calculados sobre esas barras. Sirven para cualquier ticker: al abrirlos se descargan si la última descarga es anterior al último horario de cotizaciones (cada hora por omisión). Sin eventos (son diarios).
+- **1D y 1S** (también en Resumen): barras de 15 min de la última sesión o de las últimas 5, en hora de Nueva York y sin ajustar, con los mismos superpuestos y paneles calculados sobre esas barras. Sirven para cualquier ticker: al abrirlos se descargan si la última descarga es anterior al último horario de cotizaciones (cada hora por omisión). Sin eventos (son diarios) ni volumen: el de 15 min de Yahoo no cuadra con el del día (sus barras suman de 0.4 a 2.8 veces el diario), así que el volumen solo se ve de 1M en adelante.
 - **Superpuestos:** SMA 20/50/200, EMA 12/26 y bandas de Bollinger (20, 2).
 - **Paneles:** volumen, RSI (14), MACD (12, 26, 9), estocástico (14, 3), ADX (14), OBV y ATR (14).
 - **Niveles:** soportes y resistencias (zonas donde el precio dio la vuelta varias veces, con sus toques) y retrocesos de Fibonacci del rango visible.
